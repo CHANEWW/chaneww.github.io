@@ -2980,3 +2980,511 @@ Object.assign(window.SVL_I18N_DICT, {
  ]
 });
 /* ==== /element_crafting_table i18n ==== */
+
+/* ==== science_lab_tycoon_3d i18n ==== */
+/* 나만의 3D 과학 실험실 타이쿤(game/science_lab_tycoon_3d.html) — 실험·퀴즈·장비·연구원 문구 */
+Object.assign(window.SVL_I18N_DICT, {
+ "나만의 3D 과학 실험실 타이쿤 3D": [
+  "My 3D Science Lab Tycoon 3D",
+  "わたしの3D科学実験室タイクーン 3D",
+  "我的 3D 科学实验室大亨 3D",
+  "Mi laboratorio científico 3D Tycoon 3D"
+ ],
+ "🏭 나만의 3D 과학 실험실": [
+  "🏭 My 3D Science Lab",
+  "🏭 わたしの3D科学実験室",
+  "🏭 我的 3D 科学实验室",
+  "🏭 Mi laboratorio científico 3D"
+ ],
+ "연구실을 돌려 보세요 · 직접 실험으로 코인을 모읍니다": [
+  "Drag to orbit the lab · run experiments to earn coins",
+  "実験室を回して見られます・実験してコインを集めます",
+  "拖动可旋转实验室 · 做实验收集金币",
+  "Arrastra para girar el laboratorio · haz experimentos para ganar monedas"
+ ],
+ "🧪 연구 노트": [
+  "🧪 Lab notes",
+  "🧪 研究ノート",
+  "🧪 研究笔记",
+  "🧪 Notas de laboratorio"
+ ],
+ "연구 코인": [
+  "Research coins",
+  "研究コイン",
+  "研究金币",
+  "Monedas de investigación"
+ ],
+ "직접 실험하기": [
+  "Run an experiment",
+  "自分で実験する",
+  "亲手做实验",
+  "Hacer un experimento"
+ ],
+ "과학 퀴즈 도전": [
+  "Science quiz challenge",
+  "科学クイズに挑戦",
+  "挑战科学问答",
+  "Reto de preguntas de ciencia"
+ ],
+ "코인을 모아 장비를 해금하면 실험실에 실제로 세워지고, 초당 수익이 늘어납니다.": [
+  "Save coins to unlock equipment: it is really built inside the lab and raises your income per second.",
+  "コインを集めて設備を解放すると実験室に実際に建ち、毎秒の収入が増えます。",
+  "攒够金币解锁设备后，设备会真的立在实验室里，每秒收益随之增加。",
+  "Ahorra monedas para desbloquear equipo: se construye de verdad en el laboratorio y sube los ingresos por segundo."
+ ],
+ "🔬 장비": [
+  "🔬 Equipment",
+  "🔬 設備",
+  "🔬 设备",
+  "🔬 Equipo"
+ ],
+ "👩‍🔬 연구원": [
+  "👩‍🔬 Staff",
+  "👩‍🔬 研究員",
+  "👩‍🔬 研究员",
+  "👩‍🔬 Personal"
+ ],
+ "📊 통계": [
+  "📊 Stats",
+  "📊 記録",
+  "📊 统计",
+  "📊 Estadísticas"
+ ],
+ "이전 장비를 해금해야 다음 장비가 열립니다. 레벨을 올릴수록 초당 수익과 3D 연출이 강해져요.": [
+  "Unlock the previous item to open the next one. Each level raises income per second and makes the 3D effect stronger.",
+  "前の設備を解放すると次が開きます。レベルが上がるほど毎秒収入と3D演出が強くなります。",
+  "解锁前一件设备才能打开下一件。等级越高，每秒收益与 3D 效果越强。",
+  "Desbloquea el equipo anterior para abrir el siguiente. Cada nivel sube los ingresos por segundo y refuerza el efecto 3D."
+ ],
+ "고용한 연구원과 로봇이 실험실 안을 걸어 다니며 자동 수익 배율을 올려 줍니다.": [
+  "The researchers and robots you hire walk around the lab and raise your automatic income multiplier.",
+  "雇った研究員とロボットが実験室内を歩き回り、自動収入の倍率を上げます。",
+  "雇来的研究员和机器人会在实验室里走动，提高自动收益倍率。",
+  "Los investigadores y robots contratados pasean por el laboratorio y suben el multiplicador de ingresos automáticos."
+ ],
+ "전체 획득 코인": [
+  "Coins earned in total",
+  "これまでの獲得コイン",
+  "累计获得金币",
+  "Monedas ganadas en total"
+ ],
+ "직접 실험 횟수": [
+  "Experiments run",
+  "実験した回数",
+  "实验次数",
+  "Experimentos realizados"
+ ],
+ "퀴즈 정답": [
+  "Correct quiz answers",
+  "クイズ正解数",
+  "问答答对数",
+  "Aciertos en preguntas"
+ ],
+ "해금한 장비": [
+  "Equipment unlocked",
+  "解放した設備",
+  "已解锁设备",
+  "Equipo desbloqueado"
+ ],
+ "자동 수익 배율": [
+  "Auto income multiplier",
+  "自動収入の倍率",
+  "自动收益倍率",
+  "Multiplicador automático"
+ ],
+ "이 브라우저에 자동 저장됩니다. 자리를 비운 동안에도 연구원들이 코인을 모아 두었다가 돌아오면 알려 줘요.": [
+  "Saved automatically in this browser. Even while you are away the staff keep collecting coins, and you are told when you come back.",
+  "このブラウザに自動保存されます。離席中も研究員がコインを集めておき、戻ると知らせてくれます。",
+  "会自动保存在此浏览器中。你离开时研究员也会继续收集金币，回来后会告知。",
+  "Se guarda automáticamente en este navegador. Mientras estás fuera el personal sigue reuniendo monedas y te avisa al volver."
+ ],
+ "빈 연구실에서 시작해 장비를 해금하고 업그레이드하며 나만의 3D 과학 실험실을 키우는 경영 게임입니다. 직접 실험하고 과학 퀴즈를 풀어 연구 코인을 모으고, 연구원과 로봇을 고용해 자동 수익을 늘립니다.": [
+  "A management game where you start from an empty lab, unlock and upgrade equipment and grow your own 3D science laboratory. Run experiments and answer science quizzes to earn research coins, and hire researchers and robots to raise automatic income.",
+  "空の実験室から始めて設備を解放・アップグレードし、自分だけの3D科学実験室を育てる経営ゲームです。実験や科学クイズで研究コインを集め、研究員とロボットを雇って自動収入を増やします。",
+  "从空荡的实验室开始，解锁并升级设备，经营属于自己的 3D 科学实验室。做实验、答科学问答来收集研究金币，雇用研究员和机器人提高自动收益。",
+  "Un juego de gestión en el que empiezas con un laboratorio vacío, desbloqueas y mejoras equipo y haces crecer tu laboratorio científico 3D. Haz experimentos y responde preguntas para ganar monedas de investigación, y contrata investigadores y robots para subir los ingresos automáticos."
+ ],
+ "현미경": [
+  "Microscope",
+  "顕微鏡",
+  "显微镜",
+  "Microscopio"
+ ],
+ "작은 세계를 들여다보는 첫 장비입니다.": [
+  "Your first instrument for looking into the tiny world.",
+  "小さな世界をのぞく最初の設備です。",
+  "用来观察微小世界的第一件设备。",
+  "Tu primer instrumento para mirar el mundo diminuto."
+ ],
+ "화학 반응기": [
+  "Chemical reactor",
+  "化学反応器",
+  "化学反应器",
+  "Reactor químico"
+ ],
+ "시약이 끓으며 새 물질을 만들어 냅니다.": [
+  "Reagents boil and produce new substances.",
+  "試薬が沸騰して新しい物質をつくります。",
+  "试剂沸腾，生成新的物质。",
+  "Los reactivos hierven y producen sustancias nuevas."
+ ],
+ "태양전지 패널": [
+  "Solar panel",
+  "太陽電池パネル",
+  "太阳能电池板",
+  "Panel solar"
+ ],
+ "햇빛을 받아 스스로 전기를 만듭니다.": [
+  "Turns sunlight into electricity on its own.",
+  "太陽の光を受けて自ら電気をつくります。",
+  "接收阳光自行发电。",
+  "Convierte la luz del sol en electricidad."
+ ],
+ "테슬라 코일": [
+  "Tesla coil",
+  "テスラコイル",
+  "特斯拉线圈",
+  "Bobina de Tesla"
+ ],
+ "고전압 방전으로 번쩍이는 스파크를 뿜습니다.": [
+  "Fires flashing sparks with high-voltage discharges.",
+  "高電圧放電でまばゆい火花を飛ばします。",
+  "用高压放电喷出闪亮的火花。",
+  "Lanza chispas brillantes con descargas de alto voltaje."
+ ],
+ "천체망원경": [
+  "Telescope",
+  "天体望遠鏡",
+  "天文望远镜",
+  "Telescopio astronómico"
+ ],
+ "밤하늘을 추적하며 관측 기록을 쌓습니다.": [
+  "Tracks the night sky and records observations.",
+  "夜空を追いながら観測記録を積み上げます。",
+  "追踪夜空，积累观测记录。",
+  "Sigue el cielo nocturno y acumula registros."
+ ],
+ "로켓 발사대": [
+  "Rocket launch pad",
+  "ロケット発射台",
+  "火箭发射台",
+  "Plataforma de lanzamiento"
+ ],
+ "카운트다운 끝에 로켓을 쏘아 올립니다.": [
+  "Counts down and launches a rocket.",
+  "カウントダウンのあとロケットを打ち上げます。",
+  "倒计时结束后发射火箭。",
+  "Cuenta atrás y lanza un cohete."
+ ],
+ "입자가속기": [
+  "Particle accelerator",
+  "加速器",
+  "粒子加速器",
+  "Acelerador de partículas"
+ ],
+ "입자를 빛의 속도 가까이 가속합니다.": [
+  "Accelerates particles close to the speed of light.",
+  "粒子を光の速さ近くまで加速します。",
+  "把粒子加速到接近光速。",
+  "Acelera partículas casi a la velocidad de la luz."
+ ],
+ "연구원": [
+  "Researcher",
+  "研究員",
+  "研究员",
+  "Investigador"
+ ],
+ "실험실을 걸어 다니며 자동 수익을 10% 올립니다.": [
+  "Walks around the lab and raises automatic income by 10%.",
+  "実験室を歩き回って自動収入を10%上げます。",
+  "在实验室里走动，使自动收益提高 10%。",
+  "Pasea por el laboratorio y sube los ingresos automáticos un 10 %."
+ ],
+ "자동 채집 로봇이 자동 수익을 25% 올립니다.": [
+  "A collecting robot that raises automatic income by 25%.",
+  "自動収集ロボットが自動収入を25%上げます。",
+  "自动采集机器人使自动收益提高 25%。",
+  "Un robot recolector que sube los ingresos automáticos un 25 %."
+ ],
+ "물(H₂O)을 전기 분해하면 (-)극에서 수소, (+)극에서 산소가 2:1의 부피비로 나옵니다.": [
+  "Electrolysis of water gives hydrogen at the (−) electrode and oxygen at the (+) electrode in a 2:1 volume ratio.",
+  "水(H₂O)を電気分解すると、(-)極から水素、(+)極から酸素が2:1の体積比で発生します。",
+  "电解水(H₂O)时，(−) 极产生氢气、(+) 极产生氧气，体积比为 2:1。",
+  "Al electrolizar agua (H₂O) sale hidrógeno en el electrodo (−) y oxígeno en el (+), en proporción de volumen 2:1."
+ ],
+ "전압이 6 V, 저항이 3 Ω일 때 흐르는 전류의 세기는?": [
+  "With 6 V across 3 Ω, how much current flows?",
+  "電圧6 V、抵抗3 Ωのとき流れる電流の大きさは？",
+  "电压 6 V、电阻 3 Ω 时流过的电流是？",
+  "Con 6 V y 3 Ω, ¿cuánta corriente circula?"
+ ],
+ "옴의 법칙 I = V ÷ R 이므로 6 ÷ 3 = 2 A입니다.": [
+  "Ohm’s law gives I = V ÷ R, so 6 ÷ 3 = 2 A.",
+  "オームの法則 I = V ÷ R より、6 ÷ 3 = 2 Aです。",
+  "由欧姆定律 I = V ÷ R 得 6 ÷ 3 = 2 A。",
+  "La ley de Ohm da I = V ÷ R, así que 6 ÷ 3 = 2 A."
+ ],
+ "조수 간만의 차가 생긴다": [
+  "The tides rise and fall",
+  "潮の満ち引きが起こる",
+  "产生潮汐涨落",
+  "Se producen las mareas"
+ ],
+ "지구가 하루에 한 번 자전하기 때문에 낮과 밤이 되풀이됩니다. 계절 변화는 공전 때문입니다.": [
+  "Earth turns once a day, so day and night repeat. The seasons come from its orbit around the Sun.",
+  "地球が一日に一度自転するので昼と夜が繰り返されます。季節の変化は公転によるものです。",
+  "地球一天自转一次，所以昼夜交替。季节变化则来自公转。",
+  "La Tierra gira una vez al día, por eso se repiten el día y la noche. Las estaciones vienen de su órbita."
+ ],
+ "금성은 두꺼운 이산화 탄소 대기와 온실 효과로 표면 온도가 약 460 °C나 됩니다.": [
+  "Venus has a thick carbon dioxide atmosphere and a greenhouse effect that keeps its surface near 460 °C.",
+  "金星は厚い二酸化炭素の大気と温室効果で、表面温度が約460 °Cにもなります。",
+  "金星有浓厚的二氧化碳大气和温室效应，表面温度约达 460 °C。",
+  "Venus tiene una atmósfera densa de dióxido de carbono y un efecto invernadero que deja su superficie cerca de 460 °C."
+ ],
+ "광합성은 물과 이산화 탄소를 재료로 포도당과 산소를 만듭니다. 물은 재료로 쓰일 뿐 만들어지지 않아요.": [
+  "Photosynthesis uses water and carbon dioxide to make glucose and oxygen. Water is a raw material, not a product.",
+  "光合成は水と二酸化炭素を材料にブドウ糖と酸素をつくります。水は材料として使われるだけで、つくられません。",
+  "光合作用用水和二氧化碳制造葡萄糖和氧气。水只是原料，不会被制造出来。",
+  "La fotosíntesis usa agua y dióxido de carbono para formar glucosa y oxígeno. El agua es materia prima, no producto."
+ ],
+ "산성 수용액에 공통으로 들어 있는 이온은?": [
+  "Which ion is common to all acidic solutions?",
+  "酸性水溶液に共通して含まれるイオンは？",
+  "酸性溶液中共有的离子是？",
+  "¿Qué ion comparten todas las disoluciones ácidas?"
+ ],
+ "산은 물에 녹아 수소 이온(H⁺)을 내놓는 물질입니다. 수산화 이온은 염기의 공통 이온이에요.": [
+  "An acid releases hydrogen ions (H⁺) in water. Hydroxide ions are the common ion of bases.",
+  "酸は水に溶けて水素イオン(H⁺)を出す物質です。水酸化物イオンは塩基に共通するイオンです。",
+  "酸是溶于水后放出氢离子(H⁺)的物质。氢氧根离子是碱共有的离子。",
+  "Un ácido libera iones hidrógeno (H⁺) en agua. Los iones hidróxido son el ion común de las bases."
+ ],
+ "소리가 공기 중에서 전달되는 까닭은?": [
+  "Why does sound travel through air?",
+  "音が空気中を伝わるのはなぜ？",
+  "声音为什么能在空气中传播？",
+  "¿Por qué se propaga el sonido por el aire?"
+ ],
+ "공기 입자가 진동하며 에너지를 전달해서": [
+  "Air particles vibrate and pass the energy along",
+  "空気の粒子が振動してエネルギーを伝えるから",
+  "空气粒子振动并传递能量",
+  "Las partículas del aire vibran y transmiten la energía"
+ ],
+ "공기가 없어도 소리는 그대로 전달되어서": [
+  "Sound travels the same way even without air",
+  "空気がなくても音はそのまま伝わるから",
+  "即使没有空气声音也照常传播",
+  "El sonido se propaga igual aunque no haya aire"
+ ],
+ "빛이 소리를 밀어 주기 때문에": [
+  "Light pushes the sound along",
+  "光が音を押しているから",
+  "因为光在推动声音",
+  "La luz empuja el sonido"
+ ],
+ "온도가 소리를 만들기 때문에": [
+  "Temperature creates the sound",
+  "温度が音をつくるから",
+  "因为温度制造了声音",
+  "La temperatura crea el sonido"
+ ],
+ "소리는 물질의 진동이 이웃한 입자로 전달되는 종파입니다. 공기가 없는 곳에서는 전달되지 않아요.": [
+  "Sound is a longitudinal wave: vibrations pass to neighbouring particles. It cannot travel where there is no air.",
+  "音は物質の振動が隣の粒子へ伝わる縦波です。空気がない場所では伝わりません。",
+  "声音是物质振动传给相邻粒子的纵波。没有空气的地方无法传播。",
+  "El sonido es una onda longitudinal: las vibraciones pasan a las partículas vecinas. No se propaga donde no hay aire."
+ ],
+ "물체의 밀도가 물보다 클 때 물에 넣으면 어떻게 될까?": [
+  "What happens when an object denser than water is put in water?",
+  "物体の密度が水より大きいとき、水に入れるとどうなる？",
+  "物体密度大于水时放入水中会怎样？",
+  "¿Qué pasa si un objeto más denso que el agua se mete en agua?"
+ ],
+ "물 위에 뜬다": [
+  "It floats on the surface",
+  "水面に浮く",
+  "浮在水面上",
+  "Flota en la superficie"
+ ],
+ "물에 가라앉는다": [
+  "It sinks",
+  "水に沈む",
+  "沉入水中",
+  "Se hunde"
+ ],
+ "물속에서 멈춘다": [
+  "It stops inside the water",
+  "水中で止まる",
+  "在水中停住",
+  "Se detiene dentro del agua"
+ ],
+ "녹아 버린다": [
+  "It dissolves",
+  "溶けてしまう",
+  "溶解掉",
+  "Se disuelve"
+ ],
+ "물체의 밀도가 물보다 크면 물체에 작용하는 무게가 부력보다 커서 가라앉습니다.": [
+  "If an object is denser than water, its weight is greater than the buoyant force, so it sinks.",
+  "物体の密度が水より大きいと、はたらく重さが浮力より大きいので沈みます。",
+  "物体密度大于水时，重力大于浮力，因此下沉。",
+  "Si un objeto es más denso que el agua, su peso supera al empuje y se hunde."
+ ],
+ "{0} · 레벨 {1} · 초당 {2}": [
+  "{0} · Lv. {1} · {2}/s",
+  "{0}・レベル{1}・毎秒{2}",
+  "{0} · 等级 {1} · 每秒 {2}",
+  "{0} · Nivel {1} · {2}/s"
+ ],
+ "해금하면 초당 {0}": [
+  "Unlocks {0}/s",
+  "解放すると毎秒{0}",
+  "解锁后每秒 {0}",
+  "Desbloquea {0}/s"
+ ],
+ "잠김": [
+  "Locked",
+  "ロック中",
+  "未开启",
+  "Bloqueado"
+ ],
+ "이전 장비 먼저": [
+  "Previous first",
+  "前の設備を先に",
+  "先解锁前一件",
+  "Primero el anterior"
+ ],
+ "해금": [
+  "Unlock",
+  "解放",
+  "解锁",
+  "Desbloquear"
+ ],
+ "최고 레벨": [
+  "Max level",
+  "最大レベル",
+  "最高等级",
+  "Nivel máximo"
+ ],
+ "레벨 {0}": [
+  "Lv. {0}",
+  "レベル{0}",
+  "等级 {0}",
+  "Nivel {0}"
+ ],
+ "초당 {0}": [
+  "{0}/s",
+  "毎秒{0}",
+  "每秒 {0}",
+  "{0}/s"
+ ],
+ "업그레이드": [
+  "Upgrade",
+  "アップグレード",
+  "升级",
+  "Mejorar"
+ ],
+ "자동 수익 +{0}%": [
+  "Auto income +{0}%",
+  "自動収入 +{0}%",
+  "自动收益 +{0}%",
+  "Ingresos automáticos +{0} %"
+ ],
+ "고용": [
+  "Hire",
+  "雇う",
+  "雇用",
+  "Contratar"
+ ],
+ "콤보 {0}! 코인이 더 빠르게 쌓여요": [
+  "Combo {0}! Coins pile up faster",
+  "コンボ{0}！コインがもっと速くたまります",
+  "连击 {0}！金币积累得更快",
+  "¡Combo {0}! Las monedas se acumulan más rápido"
+ ],
+ "이전 장비를 먼저 해금해야 해요.": [
+  "Unlock the previous equipment first.",
+  "先に前の設備を解放してください。",
+  "请先解锁前一件设备。",
+  "Primero desbloquea el equipo anterior."
+ ],
+ "코인이 {0}개 더 필요해요.": [
+  "You need {0} more coins.",
+  "コインがあと{0}枚必要です。",
+  "还差 {0} 枚金币。",
+  "Te faltan {0} monedas."
+ ],
+ "{0}을(를) 해금했어요! 실험실에 세워졌습니다.": [
+  "{0} unlocked! It now stands in your lab.",
+  "{0}を解放しました！実験室に建ちました。",
+  "已解锁{0}！它已经立在实验室里。",
+  "¡{0} desbloqueado! Ya está en tu laboratorio."
+ ],
+ "{0} 레벨 {1} 달성 · 초당 {2}": [
+  "{0} reached level {1} · {2}/s",
+  "{0}がレベル{1}になりました・毎秒{2}",
+  "{0} 达到等级 {1} · 每秒 {2}",
+  "{0} alcanza el nivel {1} · {2}/s"
+ ],
+ "{0}은(는) 더 고용할 수 없어요.": [
+  "You cannot hire any more {0}.",
+  "{0}はこれ以上雇えません。",
+  "无法再雇用{0}。",
+  "No puedes contratar más {0}."
+ ],
+ "{0}을(를) 고용했어요 · 자동 수익 ×{1}": [
+  "Hired {0} · auto income ×{1}",
+  "{0}を雇いました・自動収入×{1}",
+  "已雇用{0} · 自动收益 ×{1}",
+  "Has contratado {0} · ingresos automáticos ×{1}"
+ ],
+ "정답! 코인 {0}개와 20초 연구 부스트 ×2를 받았어요.": [
+  "Correct! You get {0} coins and a 20-second ×2 research boost.",
+  "正解！コイン{0}枚と20秒の研究ブースト×2を獲得しました。",
+  "正确！获得 {0} 枚金币和 20 秒研究加成 ×2。",
+  "¡Correcto! Ganas {0} monedas y un impulso de investigación ×2 durante 20 segundos."
+ ],
+ "아쉬워요. 해설을 읽고 다시 도전해 보세요.": [
+  "Not quite. Read the explanation and try again.",
+  "残念。解説を読んでまた挑戦してみましょう。",
+  "差一点。看看解析再试一次吧。",
+  "Casi. Lee la explicación e inténtalo otra vez."
+ ],
+ "모은 코인, 장비, 연구원 기록이 모두 지워집니다. 처음부터 다시 시작할까요?": [
+  "All coins, equipment and staff records are erased. Start over from the beginning?",
+  "集めたコイン・設備・研究員の記録がすべて消えます。最初からやり直しますか？",
+  "已收集的金币、设备和研究员记录都会被清除。要重新开始吗？",
+  "Se borran las monedas, el equipo y el personal. ¿Empezar de nuevo desde el principio?"
+ ],
+ "자리를 비운 동안 연구원들이 코인 {0}개를 모았어요.": [
+  "While you were away your staff collected {0} coins.",
+  "離席中に研究員がコイン{0}枚を集めました。",
+  "你离开时研究员收集了 {0} 枚金币。",
+  "Mientras estabas fuera, el personal reunió {0} monedas."
+ ],
+ "직접 실험을 눌러 코인을 모으고, 첫 장비인 현미경을 해금해 보세요.": [
+  "Press Run an experiment to gather coins, then unlock your first item, the microscope.",
+  "「自分で実験する」を押してコインを集め、最初の設備である顕微鏡を解放してみましょう。",
+  "点击「亲手做实验」收集金币，再解锁第一件设备显微镜。",
+  "Pulsa Hacer un experimento para reunir monedas y desbloquea tu primer equipo, el microscopio."
+ ]
+});
+/* ==== /science_lab_tycoon_3d i18n ==== */
+
+/* ==== science_lab_tycoon_3d i18n (goal card) ==== */
+Object.assign(window.SVL_I18N_DICT, {
+ "다음 목표": [
+  "Next goal",
+  "次の目標",
+  "下一个目标",
+  "Siguiente meta"
+ ],
+ "모든 장비를 최고 레벨로 키웠어요": [
+  "Every piece of equipment is at max level",
+  "すべての設備を最大レベルにしました",
+  "所有设备都升到最高等级了",
+  "Todo el equipo está al nivel máximo"
+ ]
+});
