@@ -414,7 +414,8 @@ Object.assign(window.SVL_I18N_DICT, {
         'solarsystem.html': { '수성': '수성 행성' },
         'timetable_swap.html': { '월': '월요일', '화': '화요일', '수': '수요일', '목': '목요일', '금': '금요일' },
         'digestion.html': { '위': '위 기관' },
-        'school_today.html': { '눈': '눈(날씨)' }   /* 급식·학사일정·날씨 대시보드: 눈은 snow */
+        'school_today.html': { '눈': '눈(날씨)' },   /* 급식·학사일정·날씨 대시보드: 눈은 snow */
+        'voxel_science_obby.html': { '수성': '수성 행성' }   /* 복셀 오비 퀴즈: 행성 Mercury */
     };
     var SITE_FILE = '', SITE_SUBJECT = '';
     try {
@@ -1840,4 +1841,458 @@ Object.assign(window.SVL_I18N_DICT, {
   "{0} 범위": ["{0} scope", "{0}の範囲", "{0} 范围", "Alcance de {0}"],
   "선생님이 과목별 범위를 넣으면 여기에 떠요.": ["Your teacher's subject-by-subject scope appears here.", "先生が教科ごとの範囲を入れるとここに出ます。", "老师填入各科范围后会显示在这里。", "El alcance por asignatura que ponga el docente aparece aquí."],
   "선생님이 공지를 남기면 여기에 떠요.": ["Your teacher's notice appears here.", "先生がお知らせを残すとここに出ます。", "老师留下公告后会显示在这里。", "Los avisos del docente aparecen aquí."]
+});
+
+/* 복셀 과학 탈출 오비 3D(game/voxel_science_obby.html) */
+Object.assign(window.SVL_I18N_DICT, {
+ "코인": [
+  "Coins",
+  "コイン",
+  "金币",
+  "Monedas"
+ ],
+ "체크포인트": [
+  "Checkpoint",
+  "チェックポイント",
+  "检查点",
+  "Punto de control"
+ ],
+ "스테이지": [
+  "Stage",
+  "ステージ",
+  "关卡",
+  "Etapa"
+ ],
+ "실험실": [
+  "Lab",
+  "実験室",
+  "实验室",
+  "Laboratorio"
+ ],
+ "용암 지대": [
+  "Lava Zone",
+  "溶岩地帯",
+  "熔岩地带",
+  "Zona de lava"
+ ],
+ "무중력 우주": [
+  "Zero-G Space",
+  "無重力宇宙",
+  "失重宇宙",
+  "Espacio sin gravedad"
+ ],
+ "복셀 과학 탈출 오비 3D": [
+  "Voxel Science Escape Obby 3D",
+  "ボクセル科学脱出オビー 3D",
+  "体素科学逃脱跑酷 3D",
+  "Obby de escape científico voxel 3D"
+ ],
+ "복셀 과학 탈출 오비": [
+  "Voxel Science Escape Obby",
+  "ボクセル科学脱出オビー",
+  "体素科学逃脱跑酷",
+  "Obby de escape científico voxel"
+ ],
+ "WASD·방향키로 이동, Space 점프 · 마우스 드래그로 시점을 돌려요": [
+  "Move with WASD or the arrow keys and jump with Space · drag the mouse to turn the camera",
+  "WASD・矢印キーで移動、Spaceでジャンプ・マウスドラッグで視点を回します",
+  "用 WASD 或方向键移动，空格跳跃 · 拖动鼠标转动视角",
+  "Muévete con WASD o las flechas y salta con Espacio · arrastra el ratón para girar la cámara"
+ ],
+ "블록으로 만든 실험실·용암·무중력 우주 구간을 뛰어넘어 탈출하는 3D 파쿠르입니다. 체크포인트 깃발을 밟으면 저장되고, 스테이지 끝 과학 퀴즈를 맞혀야 문이 열립니다.": [
+  "A 3D parkour escape across block-built lab, lava and zero-gravity space sections. Step on a checkpoint flag to save your spot, and answer the science quiz at the end of each stage to open the door.",
+  "ブロックで作られた実験室・溶岩・無重力宇宙の区間を飛び越えて脱出する3Dパルクールです。チェックポイントの旗を踏むとセーブされ、ステージの最後の科学クイズに正解すると扉が開きます。",
+  "跳过由方块搭成的实验室、熔岩和失重宇宙区段的 3D 跑酷。踩上检查点旗帜即可保存，答对每关最后的科学问答才能开门。",
+  "Un parkour 3D de escape por secciones de laboratorio, lava y espacio sin gravedad hechas de bloques. Pisa una bandera de punto de control para guardar y responde el cuestionario de ciencias al final de cada etapa para abrir la puerta."
+ ],
+ "이동 — WASD · 방향키, 모바일은 왼쪽 조이스틱": [
+  "Move — WASD or the arrow keys; on mobile, the left joystick",
+  "移動 — WASD・矢印キー、モバイルは左のジョイスティック",
+  "移动 — WASD 或方向键，手机用左侧摇杆",
+  "Moverse — WASD o las flechas; en el móvil, el joystick izquierdo"
+ ],
+ "점프 — Space · 모바일은 오른쪽 점프 버튼": [
+  "Jump — Space; on mobile, the jump button on the right",
+  "ジャンプ — Space、モバイルは右のジャンプボタン",
+  "跳跃 — 空格，手机用右侧跳跃按钮",
+  "Saltar — Espacio; en el móvil, el botón de salto a la derecha"
+ ],
+ "시점 — 마우스 드래그, 휠로 거리 조절": [
+  "Camera — drag the mouse, use the wheel to change the distance",
+  "視点 — マウスドラッグ、ホイールで距離を調整",
+  "视角 — 拖动鼠标，滚轮调整距离",
+  "Cámara — arrastra el ratón y usa la rueda para cambiar la distancia"
+ ],
+ "체크포인트 깃발을 밟으면 저장, 떨어지면 그곳에서 다시 시작해요.": [
+  "Step on a checkpoint flag to save; if you fall, you restart there.",
+  "チェックポイントの旗を踏むとセーブされ、落ちるとそこからやり直せます。",
+  "踩上检查点旗帜即可保存，掉落后会从那里重新开始。",
+  "Pisa una bandera de punto de control para guardar; si caes, vuelves a empezar allí."
+ ],
+ "코인을 모아 스킨을 열고, 관문 과학 퀴즈를 맞혀 다음 스테이지로 넘어가요.": [
+  "Collect coins to unlock skins, and answer the science gate quiz to move on to the next stage.",
+  "コインを集めてスキンを解放し、ゲートの科学クイズに正解して次のステージへ進みます。",
+  "收集金币解锁皮肤，答对关卡的科学问答即可进入下一关。",
+  "Reúne monedas para desbloquear aspectos y responde el cuestionario de la puerta para pasar a la siguiente etapa."
+ ],
+ "배경 음악": [
+  "Background music",
+  "BGM",
+  "背景音乐",
+  "Música de fondo"
+ ],
+ "끔": [
+  "Off",
+  "オフ",
+  "关闭",
+  "Apagado"
+ ],
+ "우주": [
+  "Space",
+  "宇宙",
+  "宇宙",
+  "Espacio"
+ ],
+ "스킨": [
+  "Skin",
+  "スキン",
+  "皮肤",
+  "Aspecto"
+ ],
+ "▶ 이어서 시작": [
+  "▶ Continue",
+  "▶ 続きから",
+  "▶ 继续",
+  "▶ Continuar"
+ ],
+ "▶ 처음부터 시작": [
+  "▶ Start over",
+  "▶ 最初から",
+  "▶ 从头开始",
+  "▶ Empezar de nuevo"
+ ],
+ "과학 관문": [
+  "Science Gate",
+  "科学ゲート",
+  "科学关卡",
+  "Puerta científica"
+ ],
+ "정답! 관문이 열립니다": [
+  "Correct! The gate opens",
+  "正解！ゲートが開きます",
+  "正确！关卡开启",
+  "¡Correcto! La puerta se abre"
+ ],
+ "아쉬워요. 다른 답을 골라 보세요": [
+  "Not quite — try another answer",
+  "残念。別の答えを選んでみましょう",
+  "差一点，请换个答案试试",
+  "Casi: prueba otra respuesta"
+ ],
+ "관문 열림!": [
+  "Gate open!",
+  "ゲート開放！",
+  "关卡开启！",
+  "¡Puerta abierta!"
+ ],
+ "탈출 성공!": [
+  "Escaped!",
+  "脱出成功！",
+  "逃脱成功！",
+  "¡Escapaste!"
+ ],
+ "세 스테이지를 모두 지나 마지막 문을 열었습니다.": [
+  "You cleared all three stages and opened the last door.",
+  "3つのステージをすべて抜けて最後の扉を開けました。",
+  "你通过了全部三个关卡并打开了最后的大门。",
+  "Superaste las tres etapas y abriste la última puerta."
+ ],
+ "기록": [
+  "Time",
+  "記録",
+  "记录",
+  "Tiempo"
+ ],
+ "🎨 스킨": [
+  "🎨 Skins",
+  "🎨 スキン",
+  "🎨 皮肤",
+  "🎨 Aspectos"
+ ],
+ "모은 코인": [
+  "Coins collected",
+  "集めたコイン",
+  "已收集金币",
+  "Monedas reunidas"
+ ],
+ "진행 초기화": [
+  "Reset progress",
+  "進行を初期化",
+  "重置进度",
+  "Reiniciar progreso"
+ ],
+ "🎵 BGM": [
+  "🎵 BGM",
+  "🎵 BGM",
+  "🎵 BGM",
+  "🎵 BGM"
+ ],
+ "🎵 BGM 끔": [
+  "🎵 BGM off",
+  "🎵 BGM オフ",
+  "🎵 BGM 关闭",
+  "🎵 BGM apagado"
+ ],
+ "저장한 체크포인트·코인·스킨을 모두 지우고 처음부터 시작할까요?": [
+  "Delete your saved checkpoints, coins and skins and start from the beginning?",
+  "保存したチェックポイント・コイン・スキンをすべて消して最初から始めますか？",
+  "要清除已保存的检查点、金币和皮肤，从最开始重新开始吗？",
+  "¿Borrar los puntos de control, monedas y aspectos guardados y empezar desde el principio?"
+ ],
+ "진행을 처음으로 되돌렸어요": [
+  "Progress reset",
+  "進行を最初に戻しました",
+  "进度已重置",
+  "Progreso reiniciado"
+ ],
+ "코인 {0}개를 모으면 열리는 스킨이에요": [
+  "Collect {0} coins to unlock this skin",
+  "コイン{0}枚を集めると解放されるスキンです",
+  "集满 {0} 枚金币即可解锁的皮肤",
+  "Reúne {0} monedas para desbloquear este aspecto"
+ ],
+ "새 스킨을 열었어요": [
+  "New skin unlocked",
+  "新しいスキンを解放しました",
+  "已解锁新皮肤",
+  "Nuevo aspecto desbloqueado"
+ ],
+ "떨어졌어요! 체크포인트에서 다시 시작합니다": [
+  "You fell! Restarting from the checkpoint",
+  "落ちました！チェックポイントからやり直します",
+  "掉下去了！将从检查点重新开始",
+  "¡Caíste! Vuelves al punto de control"
+ ],
+ "레이저에 닿았어요! 다시 도전합니다": [
+  "Hit by the laser! Try again",
+  "レーザーに当たりました！もう一度挑戦します",
+  "碰到激光了！重新挑战",
+  "¡Te dio el láser! Inténtalo otra vez"
+ ],
+ "체크포인트 {0} 저장!": [
+  "Checkpoint {0} saved!",
+  "チェックポイント{0}を保存！",
+  "检查点 {0} 已保存！",
+  "¡Punto de control {0} guardado!"
+ ],
+ "탐구복": [
+  "Lab coat",
+  "白衣",
+  "实验服",
+  "Bata"
+ ],
+ "우주비행사": [
+  "Astronaut",
+  "宇宙飛行士",
+  "宇航员",
+  "Astronauta"
+ ],
+ "화학자": [
+  "Chemist",
+  "化学者",
+  "化学家",
+  "Químico"
+ ],
+ "로봇": [
+  "Robot",
+  "ロボット",
+  "机器人",
+  "Robot"
+ ],
+ "물체에 힘이 작용하지 않을 때 물체의 운동은 어떻게 되는가?": [
+  "What happens to an object's motion when no force acts on it?",
+  "物体に力がはたらかないとき、物体の運動はどうなるか？",
+  "当物体不受力作用时，它的运动会怎样？",
+  "¿Qué ocurre con el movimiento de un cuerpo cuando no actúa ninguna fuerza sobre él?"
+ ],
+ "정지한 물체는 계속 정지하고, 움직이는 물체는 같은 빠르기로 직선 운동을 계속한다": [
+  "A body at rest stays at rest, and a moving body keeps moving in a straight line at the same speed",
+  "止まっている物体は止まり続け、動いている物体は同じ速さで直線運動を続ける",
+  "静止的物体保持静止，运动的物体以同样的速度继续做直线运动",
+  "Un cuerpo en reposo sigue en reposo y uno en movimiento sigue en línea recta a la misma velocidad"
+ ],
+ "반드시 곧바로 멈춘다": [
+  "It always stops at once",
+  "必ずすぐに止まる",
+  "一定会立刻停下",
+  "Siempre se detiene de inmediato"
+ ],
+ "점점 더 빨라진다": [
+  "It keeps speeding up",
+  "だんだん速くなる",
+  "会越来越快",
+  "Se acelera cada vez más"
+ ],
+ "항상 원을 그리며 돈다": [
+  "It always moves in a circle",
+  "いつも円を描いて回る",
+  "总是沿圆周运动",
+  "Siempre se mueve en círculo"
+ ],
+ "같은 크기의 힘을 질량이 다른 두 물체에 가할 때, 가속도가 더 큰 것은?": [
+  "When the same force acts on two bodies of different mass, which one accelerates more?",
+  "同じ大きさの力を質量の違う2つの物体に加えるとき、加速度が大きいのは？",
+  "用同样大小的力作用于质量不同的两个物体，哪个加速度更大？",
+  "Si la misma fuerza actúa sobre dos cuerpos de distinta masa, ¿cuál acelera más?"
+ ],
+ "질량이 작은 물체": [
+  "The lighter body",
+  "質量が小さい物体",
+  "质量较小的物体",
+  "El cuerpo de menor masa"
+ ],
+ "질량이 큰 물체": [
+  "The heavier body",
+  "質量が大きい物体",
+  "质量较大的物体",
+  "El cuerpo de mayor masa"
+ ],
+ "두 물체가 같다": [
+  "Both are the same",
+  "2つとも同じ",
+  "两者相同",
+  "Los dos son iguales"
+ ],
+ "알 수 없다": [
+  "Cannot be known",
+  "わからない",
+  "无法确定",
+  "No se puede saber"
+ ],
+ "고체가 액체로 변할 때 부피는 보통 어떻게 되는가?": [
+  "What usually happens to the volume when a solid melts into a liquid?",
+  "固体が液体になるとき、体積はふつうどうなるか？",
+  "固体变成液体时，体积通常怎样变化？",
+  "¿Qué suele pasar con el volumen cuando un sólido se funde en líquido?"
+ ],
+ "대부분 늘어난다": [
+  "It usually increases",
+  "たいてい増える",
+  "大多会变大",
+  "Normalmente aumenta"
+ ],
+ "항상 줄어든다": [
+  "It always decreases",
+  "必ず減る",
+  "一定会变小",
+  "Siempre disminuye"
+ ],
+ "변하지 않는다": [
+  "It does not change",
+  "変わらない",
+  "保持不变",
+  "No cambia"
+ ],
+ "정확히 절반이 된다": [
+  "It halves exactly",
+  "ちょうど半分になる",
+  "正好减半",
+  "Se reduce exactamente a la mitad"
+ ],
+ "열에너지는 온도가 다른 두 물체 사이에서 어떻게 이동하는가?": [
+  "How does heat energy move between two bodies at different temperatures?",
+  "熱エネルギーは温度の違う2つの物体の間でどのように移動するか？",
+  "热能如何在温度不同的两个物体之间传递？",
+  "¿Cómo se transfiere la energía térmica entre dos cuerpos a distinta temperatura?"
+ ],
+ "온도가 높은 곳에서 낮은 곳으로 이동한다": [
+  "From the hotter body to the cooler one",
+  "温度が高い方から低い方へ移動する",
+  "从温度高的地方传向温度低的地方",
+  "Del cuerpo más caliente al más frío"
+ ],
+ "온도가 낮은 곳에서 높은 곳으로 이동한다": [
+  "From the cooler body to the hotter one",
+  "温度が低い方から高い方へ移動する",
+  "从温度低的地方传向温度高的地方",
+  "Del más frío al más caliente"
+ ],
+ "항상 양쪽에서 같은 양이 이동한다": [
+  "Always the same amount both ways",
+  "いつも両方へ同じ量が移動する",
+  "总是双向传递相同的量",
+  "Siempre la misma cantidad en ambos sentidos"
+ ],
+ "온도와 관계없이 이동하지 않는다": [
+  "It never moves, whatever the temperature",
+  "温度に関係なく移動しない",
+  "与温度无关，不会传递",
+  "No se transfiere, sea cual sea la temperatura"
+ ],
+ "전압이 일정할 때 저항이 커지면 전류의 세기는?": [
+  "At constant voltage, what happens to the current when resistance increases?",
+  "電圧が一定のとき、抵抗が大きくなると電流の大きさは？",
+  "电压一定时，电阻变大，电流会怎样？",
+  "A voltaje constante, ¿qué pasa con la corriente si aumenta la resistencia?"
+ ],
+ "작아진다": [
+  "It decreases",
+  "小さくなる",
+  "变小",
+  "Disminuye"
+ ],
+ "커진다": [
+  "It increases",
+  "大きくなる",
+  "变大",
+  "Aumenta"
+ ],
+ "정확히 두 배가 된다": [
+  "It doubles exactly",
+  "ちょうど2倍になる",
+  "正好变为两倍",
+  "Se duplica exactamente"
+ ],
+ "지구가 자전하기 때문에 나타나는 현상은?": [
+  "Which phenomenon appears because Earth rotates?",
+  "地球が自転しているために起こる現象は？",
+  "因为地球自转产生的现象是？",
+  "¿Qué fenómeno se produce porque la Tierra rota?"
+ ],
+ "낮과 밤이 바뀐다": [
+  "Day and night alternate",
+  "昼と夜が入れ替わる",
+  "昼夜交替",
+  "El día y la noche se alternan"
+ ],
+ "계절이 바뀐다": [
+  "The seasons change",
+  "季節が変わる",
+  "季节变化",
+  "Cambian las estaciones"
+ ],
+ "달의 모양이 바뀐다": [
+  "The Moon changes shape",
+  "月の形が変わる",
+  "月亮的形状变化",
+  "Cambia la forma de la Luna"
+ ],
+ "조수 간만이 사라진다": [
+  "The tides disappear",
+  "潮の満ち引きがなくなる",
+  "潮汐消失",
+  "Desaparecen las mareas"
+ ],
+ "태양계에서 표면 온도가 가장 높은 행성은?": [
+  "Which planet in the Solar System has the highest surface temperature?",
+  "太陽系で表面温度が最も高い惑星は？",
+  "太阳系中表面温度最高的行星是？",
+  "¿Qué planeta del Sistema Solar tiene la mayor temperatura superficial?"
+ ],
+ "식물이 광합성으로 직접 만들 수 없는 것은?": [
+  "What can a plant not make directly by photosynthesis?",
+  "植物が光合成で直接つくることができないものは？",
+  "植物无法通过光合作用直接制造的是？",
+  "¿Qué no puede fabricar una planta directamente con la fotosíntesis?"
+ ]
 });
