@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="ko" data-mzoom="0.95">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>도플러 효과와 소리의 공명 3D</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<script src="../../common/lib/three.min.js"></script>
+<script src="../../common/lib/OrbitControls.js"></script>
+<link rel="stylesheet" href="../../common/qr-modal.css">
+<link rel="stylesheet" href="../../common/ui-layout.css">
+<style>
+
+    @font-face {
+        font-family: 'SeoulNamsan';
+        src: local('SeoulNamsan M'), local('SeoulNamsanM'), local('서울남산체 M'),
+             url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff') format('woff');
+        font-weight: 400; font-style: normal; font-display: swap;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+        font-family: 'SeoulNamsan', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: radial-gradient(120% 100% at 50% 6%, #ffffff 0%, #eef3fa 48%, #e2eaf4 100%);
+        color: #1c1c1e; touch-action: none; user-select: none; -webkit-user-select: none;
+        transition: background .35s ease, color .35s ease;
+    }
+    body.dark-mode {
+        background: radial-gradient(120% 100% at 50% 6%, #1a2433 0%, #101725 55%, #080c14 100%);
+        color: #eef3fa;
+    }
+    #canvas-container { position: fixed; inset: 0; z-index: 1; touch-action: none; }
+    #canvas-container canvas { display: block; }
+
+    .glass-panel {
+        background: rgba(255, 255, 255, 0.76);
+        backdrop-filter: blur(22px) saturate(180%);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        box-shadow: 0 10px 30px rgba(16, 32, 64, 0.10);
+        z-index: 11;
+    }
+    body.dark-mode .glass-panel {
+        background: rgba(22, 29, 42, 0.78);
+        border-color: rgba(255, 255, 255, 0.12);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+        color: #eaf1fb;
+    }
+
+    /* ---------- 좌상단 ---------- */
+    .top-left-bar { position: fixed; top: 18px; left: 20px; display: flex; align-items: center; gap: 9px; z-index: 12; }
+    .back-btn {
+        display: flex; align-items: center; gap: 6px; padding: 9px 16px;
+        font-family: inherit; font-size: 14px; font-weight: 700; color: #1c1c1e;
+        text-decoration: none; cursor: pointer; border-radius: 999px; border: none;
+        transition: transform .18s ease, background .18s ease;
+    }
+    .back-btn span:first-child { font-weight: 900; font-size: 15px; }
+    .back-btn:hover { transform: translateY(-1px); }
+    body.dark-mode .back-btn { color: #ecf2fd; }
+    .tag-badge {
+        display: flex; align-items: center; gap: 8px; padding: 9px 16px;
+        border-radius: 999px; font-size: 14px; font-weight: 800; color: #111;
+        white-space: nowrap;
+    }
+    body.dark-mode .tag-badge { color: #f2f7ff; }
+    .tag-pill { background: rgba(10, 132, 255, 0.16); color: #0a84ff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; }
+    body.dark-mode .tag-pill { background: rgba(10, 132, 255, 0.26); color: #79bdff; }
+    .qr-btn { padding: 9px 14px; }
+
+    /* ---------- 우상단 ---------- */
+    .top-right-bar { position: fixed; top: 18px; right: 20px; display: flex; align-items: center; gap: 9px; z-index: 12; }
+    .tr-util { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+        width: 40px; height: 40px; min-width: 40px; border: none; border-radius: 999px;
+        font-size: 16px; line-height: 1; cursor: pointer; display: flex; align-items: center;
+        justify-content: center; font-family: inherit; color: #1c1c1e;
+    }
+    body.dark-mode .icon-btn { color: #eaf1fb; }
+    .data-card { display: flex; align-items: center; gap: 15px; padding: 9px 16px; border-radius: 999px; }
+    .data-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+    .data-label { font-size: 10.5px; font-weight: 700; color: #7b8794; white-space: nowrap; }
+    body.dark-mode .data-label { color: #93a3b8; }
+    .data-value { font-size: 13.5px; font-weight: 800; color: #1c1c1e; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    body.dark-mode .data-value { color: #f2f7ff; }
+    .data-sep { width: 1px; height: 22px; background: rgba(0, 0, 0, 0.08); }
+    body.dark-mode .data-sep { background: rgba(255, 255, 255, 0.14); }
+
+    /* ---------- 중앙 안내 ---------- */
+    #guide-tooltip {
+        position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
+        padding: 9px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+        color: #fff; background: rgba(24, 30, 42, .82); border: none;
+        white-space: nowrap; pointer-events: none; z-index: 12;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+        transition: opacity .5s ease;
+    }
+    body.dark-mode #guide-tooltip { color: #eef4ff; background: rgba(8, 12, 20, .88); }
+    #guide-tooltip.fade { opacity: 0; }
+
+    /* ---------- 좌측 데이터 패널 ---------- */
+    .left-panel {
+        position: fixed; left: 20px; top: 132px; width: 236px;
+        max-height: calc(100vh - 210px); overflow-y: auto;
+        padding: 12px 13px; border-radius: 18px;
+        display: flex; flex-direction: column; gap: 8px;
+    }
+    .lp-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; color: #334155; padding-bottom: 6px; border-bottom: 1px solid rgba(0, 0, 0, .07); }
+    body.dark-mode .lp-title { color: #dce7f7; border-bottom-color: rgba(255, 255, 255, .12); }
+    .lp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .lp-k { color: #6b7684; font-weight: 700; white-space: nowrap; }
+    body.dark-mode .lp-k { color: #9db0c9; }
+    .lp-v { font-weight: 800; color: #1c1c1e; font-variant-numeric: tabular-nums; text-align: right; }
+    body.dark-mode .lp-v { color: #f2f7ff; }
+    .lp-note { font-size: 10.8px; line-height: 1.45; color: #7b8794; word-break: keep-all; }
+    body.dark-mode .lp-note { color: #93a3b8; }
+    .lp-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .lp-tbl th { font-size: 10.3px; color: #7b8794; font-weight: 800; text-align: left; padding: 3px 2px; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+    .lp-tbl td { padding: 3px 2px; border-bottom: 1px dashed rgba(0, 0, 0, .07); font-weight: 700; color: #334155; font-variant-numeric: tabular-nums; }
+    body.dark-mode .lp-tbl th { color: #93a3b8; border-bottom-color: rgba(255, 255, 255, .16); }
+    body.dark-mode .lp-tbl td { color: #dbe6f6; border-bottom-color: rgba(255, 255, 255, .09); }
+    canvas.lp-canvas { width: 100%; height: 104px; display: block; border-radius: 10px; background: rgba(248, 251, 255, .7); }
+    body.dark-mode canvas.lp-canvas { background: rgba(255, 255, 255, .06); }
+    .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.4px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #eaf2ff; color: #0a84ff; white-space: nowrap; }
+    body.dark-mode .chip { background: rgba(10, 132, 255, .22); color: #8cc7ff; }
+    .chip.ok { background: #e6f8ee; color: #1a9e54; }
+    body.dark-mode .chip.ok { background: rgba(26, 158, 84, .22); color: #6ddfa1; }
+    .chip.warn { background: #fff2e5; color: #d97706; }
+    body.dark-mode .chip.warn { background: rgba(217, 119, 6, .22); color: #ffc974; }
+    .lp-bar { height: 7px; border-radius: 999px; background: rgba(0, 0, 0, .08); overflow: hidden; }
+    body.dark-mode .lp-bar { background: rgba(255, 255, 255, .14); }
+    .lp-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34c759, #0a84ff); transition: width .3s; }
+
+    /* ---------- 우측 조절 패널 ---------- */
+    .side-ctrl-panel {
+        position: fixed; right: 20px; bottom: 74px; width: 226px;
+        max-height: calc(100vh - 150px); overflow-y: auto;
+        padding: 12px; border-radius: 18px;
+        display: flex; flex-direction: column; gap: 9px;
+    }
+    .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; color: #334155; padding-bottom: 6px; border-bottom: 1px solid rgba(0, 0, 0, .07); }
+    body.dark-mode .panel-title { color: #dce7f7; border-bottom-color: rgba(255, 255, 255, .12); }
+    .panel-sub { font-size: 10.6px; font-weight: 700; color: #7b8794; }
+    body.dark-mode .panel-sub { color: #93a3b8; }
+    .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .ctrl-grid.one { grid-template-columns: 1fr; }
+    .control-tab-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        border: none; border-radius: 13px; padding: 9px 8px;
+        background: rgba(255, 255, 255, .92); color: #1c1c1e;
+        font-family: inherit; font-size: 11.6px; font-weight: 800;
+        cursor: pointer; white-space: nowrap; line-height: 1.2;
+        box-shadow: 0 1px 4px rgba(16, 32, 64, .08);
+        transition: transform .14s ease, background .14s ease, color .14s ease;
+    }
+    .control-tab-btn:hover { transform: translateY(-1px); }
+    .control-tab-btn:active { transform: scale(.97); }
+    .control-tab-btn.on { background: #0a84ff; color: #fff; box-shadow: 0 4px 12px rgba(10, 132, 255, .34); }
+    body.dark-mode .control-tab-btn { background: rgba(70, 84, 106, .55); color: #edf3fd; }
+    body.dark-mode .control-tab-btn.on { background: #0a84ff; color: #fff; }
+    .control-tab-btn .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7) inset; }
+    .control-tab-btn.wide { width: 100%; }
+    .ctrl-row { display: flex; flex-direction: column; gap: 3px; }
+    .ctrl-row-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.2px; font-weight: 700; color: #6b7684; }
+    body.dark-mode .ctrl-row-head { color: #9db0c9; }
+    .ctrl-val { font-weight: 800; color: #0a84ff; }
+    input[type=range].ctrl-slider { width: 100%; height: 22px; -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+    input[type=range].ctrl-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: #dbe4f0; }
+    input[type=range].ctrl-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 17px; border-radius: 50%; background: #0a84ff; margin-top: -5.5px; box-shadow: 0 2px 6px rgba(10, 132, 255, .4); }
+    input[type=range].ctrl-slider::-moz-range-track { height: 6px; border-radius: 999px; background: #dbe4f0; }
+    input[type=range].ctrl-slider::-moz-range-thumb { width: 17px; height: 17px; border: none; border-radius: 50%; background: #0a84ff; }
+    body.dark-mode input[type=range].ctrl-slider::-webkit-slider-runnable-track { background: #3b4b63; }
+    .panel-hr { height: 1px; background: rgba(0, 0, 0, .07); margin: 1px 0; }
+    body.dark-mode .panel-hr { background: rgba(255, 255, 255, .12); }
+    .seg-row { display: flex; gap: 6px; }
+    .seg-row .control-tab-btn { flex: 1; }
+
+    /* ---------- 하단 ---------- */
+    .bottom-control-bar {
+        position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+        display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-radius: 999px;
+        z-index: 12; white-space: nowrap;
+    }
+    .bottom-control-bar .control-tab-btn { padding: 8px 15px; border-radius: 999px; font-size: 12.5px; background: rgba(255, 255, 255, .6); box-shadow: none; }
+    body.dark-mode .bottom-control-bar .control-tab-btn { background: rgba(255, 255, 255, .1); }
+    .bottom-right-bar { position: fixed; right: 20px; bottom: 18px; display: flex; align-items: center; gap: 8px; z-index: 12; }
+    .bottom-right-bar .back-btn { padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
+
+    #svl-toast {
+        position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom));
+        transform: translateX(-50%) translateY(6px); opacity: 0; pointer-events: none;
+        background: rgba(24, 30, 42, .9); color: #fff; font-size: 12.5px; font-weight: 700;
+        padding: 10px 16px; border-radius: 14px; z-index: 9999; max-width: 82vw; text-align: center;
+        transition: opacity .25s ease, transform .25s ease; line-height: 1.4;
+    }
+    #svl-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 실험별 추가 스타일 */
+    #lp-mode{font-size:9.6px}
+
+/* @@MOBILE-BASE v1@@ */
+/* ============================================================
+   모바일 반응형 보정 (세로/가로) — 자동 생성 블록
+   ============================================================ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, canvas { max-width: 100%; }
+
+/* ---------- 모바일 세로 (폭 900px 이하) ---------- */
+@media (max-width: 900px) {
+    /* 1행: [메인][제목]  ...  [전체화면 아이콘] */
+    .top-left-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        left: 8px !important;
+        right: 56px !important;
+        gap: 6px !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        overflow: hidden;
+    }
+    .top-left-bar .back-btn,
+    .top-left-bar > a {
+        flex: 0 0 auto;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        gap: 4px !important;
+        white-space: nowrap;
+    }
+    .top-left-bar .tag-badge {
+        flex: 0 1 auto;
+        min-width: 0;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        gap: 5px !important;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .top-left-bar .tag-badge > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .tag-pill { font-size: 9px !important; padding: 1px 6px !important; flex: 0 0 auto; }
+
+    /* 2행: [데이터 카드 .............][테마] */
+    .top-right-bar {
+        top: calc(max(8px, env(safe-area-inset-top)) + 40px) !important;
+        left: 8px !important;
+        right: 8px !important;
+        gap: 6px !important;
+        justify-content: flex-end !important;
+        flex-wrap: nowrap !important;
+    }
+    .data-card {
+        flex: 1 1 0%;
+        min-width: 0;
+        gap: 4px !important;
+        padding: 6px 8px !important;
+        justify-content: space-around !important;
+        overflow: hidden;
+    }
+    .data-card { flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; }
+    .data-item { min-width: 0; flex-direction: column !important; align-items: center !important; gap: 0 !important; }
+    .data-item > * { white-space: nowrap; }
+    .voltmeter-display { font-size: 24px !important; }
+    .data-label { font-size: 9px !important; white-space: nowrap; line-height: 1.2; }
+    .data-value { font-size: 12.5px !important; white-space: nowrap; line-height: 1.25; }
+    .icon-btn { width: 34px !important; height: 34px !important; min-width: 34px; font-size: 15px !important; flex: 0 0 auto; }
+
+    /* 전체화면: 1행 우측 아이콘 버튼 (글자는 숨김) */
+    .bottom-right-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        right: 8px !important;
+        left: auto !important;
+        z-index: 20;
+    }
+    .bottom-right-bar button,
+    .bottom-right-bar .back-btn {
+        padding: 6px 9px !important;
+        font-size: 14px !important;
+        gap: 4px !important;
+        line-height: 1;
+    }
+    .bottom-right-bar #fullscreenText,
+    .bottom-right-bar .fs-text { display: none !important; }
+
+    /* 안내 문구 */
+    .center-tooltip, #guide-tooltip {
+        top: calc(max(8px, env(safe-area-inset-top)) + 88px) !important;
+        left: 8px !important;
+        right: 8px !important;
+        transform: none !important;
+        margin: 0 auto;
+        width: auto !important;
+        max-width: none !important;
+        font-size: 11.5px !important;
+        padding: 7px 12px !important;
+        white-space: normal !important;
+        line-height: 1.45;
+        text-align: center;
+        z-index: 15 !important;
+    }
+
+    /* 하단 컨트롤 바: 화면 폭 전체, 한 줄 유지 */
+    .bottom-control-bar {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        transform: none !important;
+        width: 100% !important;
+        border-radius: 18px 18px 0 0 !important;
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
+        gap: 2px !important;
+        justify-content: space-around !important;
+        flex-wrap: nowrap !important;
+        overflow: visible;
+    }
+    .control-tab-btn {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 5px 2px !important;
+        font-size: 10.5px !important;
+        gap: 1px !important;
+        border-radius: 12px !important;
+        white-space: nowrap !important;
+        line-height: 1.15;
+    }
+    .control-tab-btn span { white-space: nowrap !important; }
+    .control-tab-btn span:first-child { font-size: 15px !important; line-height: 1.1; }
+
+    /* 슬라이더 등 서브 패널 */
+    .sub-panel {
+        left: 8px !important;
+        right: 8px !important;
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        transform: none !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 46vh;
+        overflow-y: auto;
+        padding: 13px 14px !important;
+        gap: 10px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .sub-panel-title { font-size: 11px !important; }
+    .slider-header { font-size: 11px !important; }
+    .control-row { gap: 5px !important; flex-wrap: wrap; }
+    .toggle-btn, .mode-btn, .quick-btn, .example-item, .preset-btn { font-size: 11px !important; }
+    input[type="range"] { height: 22px; }
+
+    /* 팝업(모달)이 화면을 넘지 않도록 */
+    .modal-overlay { padding: 12px !important; align-items: center !important; }
+    .modal-card {
+        max-height: 88vh !important;
+        overflow-y: auto !important;
+        width: auto !important;
+        max-width: 100% !important;
+        padding: 16px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .modal-title { font-size: 15px !important; }
+    .modal-body { font-size: 12px !important; }
+    .example-title { font-size: 11.5px !important; }
+    .example-desc { font-size: 11px !important; line-height: 1.5 !important; }
+}
+
+@media (max-width: 430px) {
+    /* 아주 좁은 화면에서는 장식용 배지를 숨겨 제목 자리를 확보 */
+    .tag-pill { display: none !important; }
+}
+
+/* ---------- 모바일 가로 (높이 500px 이하) ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+    .top-left-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        left: 6px !important;
+        right: auto !important;
+        max-width: 46vw;
+        gap: 5px !important;
+    }
+    .top-left-bar .back-btn,
+    .top-left-bar > a,
+    .top-left-bar .tag-badge {
+        padding: 4px 9px !important;
+        font-size: 11px !important;
+        height: 30px;
+    }
+    .tag-pill { display: none !important; }
+
+    .top-right-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        right: 88px !important;
+        left: auto !important;
+        gap: 5px !important;
+    }
+    .data-card { padding: 4px 9px !important; gap: 9px !important; flex: 0 0 auto; }
+    .data-label { font-size: 8.5px !important; }
+    .data-value { font-size: 11.5px !important; }
+    .icon-btn { width: 28px !important; height: 28px !important; min-width: 28px; font-size: 13px !important; }
+
+    .bottom-right-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        right: 6px !important;
+        z-index: 20;
+    }
+    .bottom-right-bar button,
+    .bottom-right-bar .back-btn { padding: 4px 8px !important; font-size: 13px !important; }
+    .bottom-right-bar #fullscreenText,
+    .bottom-right-bar .fs-text { display: none !important; }
+
+    .center-tooltip, #guide-tooltip {
+        top: auto !important;
+        bottom: 56px !important;
+        left: 50% !important;
+        right: auto !important;
+        transform: translateX(-50%) !important;
+        width: max-content !important;
+        max-width: 44vw !important;
+        font-size: 10px !important;
+        padding: 4px 9px !important;
+        line-height: 1.3;
+    }
+
+    /* 가로 모드에서 각종 패널을 구석으로 모아 3D 화면을 가리지 않게 한다 */
+    .side-panel { top: 44px !important; right: 8px !important; left: auto !important; width: 214px !important; padding: 7px 9px !important; gap: 4px !important; }
+    .side-title { font-size: 10.5px !important; }
+    .side-scale { font-size: 8.5px !important; }
+    .meter-panel { left: 8px !important; bottom: 40px !important; top: auto !important; width: 190px !important; padding: 6px 8px !important; gap: 3px !important; }
+    .meter-title { font-size: 9.5px !important; }
+    .action-panel { top: auto !important; bottom: 40px !important; right: 8px !important; left: auto !important; grid-template-columns: repeat(2, 44px) !important; gap: 4px !important; }
+    .side-btn { width: 44px !important; height: 44px !important; font-size: 8.5px !important; border-radius: 12px !important; gap: 1px !important; }
+    .energy-panel { left: 8px !important; bottom: 40px !important; top: auto !important; width: 176px !important; padding: 6px 8px !important; gap: 4px !important; }
+    .energy-title, .panel-note { font-size: 9px !important; line-height: 1.3 !important; }
+    .info-panel { right: 8px !important; bottom: 40px !important; top: auto !important; min-width: 128px !important; padding: 6px 8px !important; gap: 2px !important; }
+    .info-row { font-size: 9.5px !important; gap: 8px !important; }
+    .view-panel { left: 8px !important; bottom: 40px !important; top: auto !important; padding: 6px 8px !important; }
+    .phase-panel { left: 8px !important; bottom: 40px !important; top: auto !important; padding: 6px 8px !important; }
+    .graph-panel { max-height: 40vh; width: 182px !important; }
+    .legend, .panel-note { font-size: 9px !important; }
+
+    .bottom-control-bar {
+        left: 50% !important;
+        right: auto !important;
+        bottom: 4px !important;
+        transform: translateX(-50%) !important;
+        width: auto !important;
+        max-width: calc(100vw - 12px);
+        border-radius: 14px !important;
+        padding: 4px 8px !important;
+        gap: 3px !important;
+    }
+    .control-tab-btn {
+        flex: 0 0 auto !important;
+        min-width: 46px !important;
+        padding: 3px 7px !important;
+        font-size: 10px !important;
+        gap: 0 !important;
+    }
+    .control-tab-btn span:first-child { font-size: 13px !important; }
+
+    .sub-panel {
+        left: 50% !important;
+        right: auto !important;
+        bottom: 96px !important;
+        transform: translateX(-50%) !important;
+        width: min(400px, calc(100vw - 24px)) !important;
+        max-width: min(400px, calc(100vw - 24px)) !important;
+        max-height: 62vh;
+        overflow-y: auto;
+        padding: 9px 12px !important;
+        gap: 6px !important;
+    }
+    .sub-panel .slider-row { gap: 3px !important; }
+    .slider-header { font-size: 10.5px !important; }
+
+    .modal-overlay { padding: 8px !important; }
+    .modal-card {
+        max-height: 94vh !important;
+        overflow-y: auto !important;
+        width: auto !important;
+        max-width: min(460px, 96vw) !important;
+        padding: 12px 14px !important;
+    }
+    .modal-title { font-size: 14px !important; }
+    .modal-body { font-size: 11.5px !important; }
+    .example-desc { font-size: 11px !important; line-height: 1.45 !important; }
+}
+
+/* ---------- 몰입(의사 전체화면) 모드 ---------- */
+html.pseudo-fs .top-left-bar .tag-badge,
+html.pseudo-fs .top-right-bar,
+html.pseudo-fs .center-tooltip,
+html.pseudo-fs #guide-tooltip { display: none !important; }
+html.pseudo-fs .top-left-bar { right: 56px !important; }
+html.pseudo-fs #fullscreenBtn,
+html.pseudo-fs .bottom-right-bar { display: flex !important; }
+
+/* ---------- 전체화면 시 캔버스 채움 ---------- */
+body.is-fullscreen #canvas-container,
+body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !important; }
+
+
+@media (max-width: 900px) and (min-height: 501px) {
+    #bTheme { top: max(8px, env(safe-area-inset-top)) !important; right: 46px !important; padding: 5px 9px !important; font-size: 11px !important; }
+    #top-left-wrap { left: 8px !important; top: max(8px, env(safe-area-inset-top)) !important; gap: 6px !important; height: 34px !important; }
+    #top-left-wrap .back-btn { padding: 0 10px !important; font-size: 12px !important; }
+    #hint { top: calc(max(8px, env(safe-area-inset-top)) + 46px) !important; font-size: 10.5px !important; padding: 6px 12px !important; white-space: normal !important; }
+    #boardHelp { display: none !important; }
+    #bar { left: 8px !important; right: 8px !important; bottom: calc(4px + env(safe-area-inset-bottom)) !important; transform: none !important; width: auto !important; flex-wrap: wrap !important; justify-content: center !important; padding: 6px !important; gap: 5px !important; border-radius: 14px !important; }
+    .cbtn { font-size: 11px !important; padding: 6px 10px !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    #bTheme { top: max(6px, env(safe-area-inset-top)) !important; right: 42px !important; padding: 3px 7px !important; font-size: 10px !important; }
+    #top-left-wrap { left: 6px !important; top: max(6px, env(safe-area-inset-top)) !important; gap: 5px !important; height: 28px !important; }
+    #top-left-wrap .back-btn { padding: 0 8px !important; font-size: 10.5px !important; }
+    #hint { top: calc(max(6px, env(safe-area-inset-top)) + 36px) !important; font-size: 10px !important; padding: 4px 10px !important; }
+    #boardHelp { display: none !important; }
+    #bar { left: 50% !important; right: auto !important; bottom: 3px !important; transform: translateX(-50%) !important; width: auto !important; flex-wrap: nowrap !important; padding: 3px 6px !important; gap: 4px !important; border-radius: 12px !important; }
+    .cbtn { font-size: 9.5px !important; padding: 3px 7px !important; }
+}
+
+/* @@/MOBILE-BASE@@ */
+
+    /* ---------- 신규 3D 공통: 모바일 패널 배치 ---------- */
+    @media (max-width: 900px) {
+        .left-panel {
+            left: 8px; top: calc(max(8px, env(safe-area-inset-top)) + 76px);
+            width: min(43vw, 168px); max-height: 40vh;
+            padding: 8px 9px; gap: 5px; border-radius: 14px;
+        }
+        .lp-title { font-size: 10.4px; padding-bottom: 4px; }
+        .lp-row { font-size: 10px; gap: 4px; }
+        .lp-note { font-size: 9px; line-height: 1.35; }
+        .lp-tbl { font-size: 9.4px; }
+        .lp-tbl th { font-size: 8.6px; }
+        .lp-tbl td { padding: 2px 1px; }
+        canvas.lp-canvas { height: 68px; border-radius: 8px; }
+        .chip { font-size: 9px; padding: 1px 6px; }
+        .side-ctrl-panel {
+            right: 8px; bottom: calc(60px + env(safe-area-inset-bottom));
+            width: min(49vw, 210px); max-height: 52vh; padding: 8px; gap: 6px; border-radius: 14px;
+        }
+        .panel-title { font-size: 10.4px; padding-bottom: 4px; }
+        .panel-sub { font-size: 9px; }
+        .ctrl-grid { gap: 4px; }
+        .control-tab-btn { font-size: 9.8px; padding: 7px 3px; border-radius: 10px; gap: 3px; }
+        .ctrl-row-head { font-size: 9.6px; }
+        .bottom-control-bar { gap: 4px; padding: 5px 7px; }
+        .bottom-control-bar .control-tab-btn { padding: 7px 11px; font-size: 11px; }
+        .bottom-right-bar .back-btn { padding: 7px 10px; font-size: 12px; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+        .left-panel {
+            left: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 38px);
+            width: 178px; max-height: 62vh; padding: 7px 8px; gap: 4px; border-radius: 12px;
+        }
+        .lp-title { font-size: 9.6px; padding-bottom: 3px; }
+        .lp-row { font-size: 9.2px; }
+        .lp-note { font-size: 8.4px; }
+        canvas.lp-canvas { height: 54px; }
+        .side-ctrl-panel { right: 8px; bottom: calc(42px + env(safe-area-inset-bottom)); width: 186px; max-height: 64vh; padding: 7px; gap: 4px; border-radius: 12px; }
+        .control-tab-btn { font-size: 9.2px; padding: 5px 3px; }
+        .panel-title { font-size: 9.6px; }
+    }
+
+    /* ---------- 모바일: 좌측 데이터 패널 접기/펼치기 ---------- */
+    #lp-fab { display: none; }
+    .lp-close { display: none; }
+    @media (max-width: 768px) {
+        .left-panel {
+            display: none; left: 8px; right: 8px; width: auto;
+            top: calc(max(8px, env(safe-area-inset-top)) + 132px); bottom: auto;
+            max-height: calc(100vh - 300px); z-index: 140; padding: 10px 12px; gap: 6px;
+        }
+        .left-panel.open { display: flex; }
+        .lp-close {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border-radius: 50%; border: none;
+            background: rgba(120, 130, 148, .18); color: inherit;
+            font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
+            margin-left: 4px; flex: 0 0 auto;
+        }
+        #lp-fab {
+            display: inline-flex; align-items: center; gap: 5px;
+            position: fixed; left: 8px; bottom: calc(62px + env(safe-area-inset-bottom));
+            padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .8);
+            font-family: inherit; font-size: 11.5px; font-weight: 800; color: #1c1c1e;
+            z-index: 80; cursor: pointer; box-shadow: 0 6px 18px rgba(16, 32, 64, .14);
+        }
+        #lp-fab.on { background: #0a84ff; color: #fff; }
+        body.dark-mode #lp-fab { color: #eaf1fb; border-color: rgba(255, 255, 255, .14); }
+        body.dark-mode #lp-fab.on { background: #0a84ff; color: #fff; }
+        #guide-tooltip {
+            top: calc(max(8px, env(safe-area-inset-top)) + 150px) !important;
+            max-width: 88vw; white-space: normal; text-align: center;
+            font-size: 11px; padding: 7px 13px; line-height: 1.35;
+        }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+        .left-panel {
+            display: none; left: 8px; right: 8px; width: auto;
+            top: calc(max(6px, env(safe-area-inset-top)) + 36px); bottom: auto;
+            max-height: calc(100vh - 110px); z-index: 140; padding: 8px 10px;
+        }
+        .left-panel.open { display: flex; }
+        #lp-fab { bottom: calc(44px + env(safe-area-inset-bottom)); left: 8px; padding: 6px 11px; font-size: 10.5px; }
+        #guide-tooltip { display: none; }
+    }
+
+
+    /* ---------- 이 실험 전용 ---------- */
+    .control-tab-btn:disabled { cursor: default; }
+    .control-tab-btn:disabled:hover { transform: none; }
+    #lp-tbl th:last-child, #lp-tbl td:last-child { text-align: right; }
+    .side-ctrl-panel .control-tab-btn { white-space: normal; line-height: 1.28; word-break: keep-all; }
+    .side-ctrl-panel .control-tab-btn .btn-text { white-space: normal !important; word-break: keep-all; text-wrap: balance; }
+    .side-ctrl-panel .control-tab-btn { height: auto; }
+    .left-panel .lp-row { align-items: flex-start; }
+    .left-panel .lp-k { white-space: normal; word-break: keep-all; }
+    .left-panel .lp-v { word-break: keep-all; }
+
+    /* ---------- 이 실험 전용 ---------- */
+    .side-ctrl-panel .control-tab-btn.on,
+    .side-ctrl-panel .control-tab-btn.active {
+        background: #0a84ff !important;
+        color: #fff !important;
+        border-color: #0a84ff !important;
+        box-shadow: 0 4px 14px rgba(10, 132, 255, .32) !important;
+    }
+    .side-ctrl-panel .control-tab-btn .btn-icon { font-size: 17px; }
+    .left-panel .lp-note { line-height: 1.5; }
+    #lp-state.ok { background: #e6f8ee; color: #1a9e54; }
+    body.dark-mode #lp-state.ok { background: rgba(26, 158, 84, .22); color: #6ddfa1; }
+</style>
+    <script src="../../common/i18n.js"></script>
+</head>
+
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="top-left-bar">
+    <a href="/index.html" class="back-btn glass-panel" onclick="var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin+'/')===0&&/(\/|index(_3d)?\.html)(\?|#|$)/.test(r)){history.back();return false;}"><span>⬅</span> 메인</a>
+    <div class="tag-badge glass-panel">
+        <span>도플러 효과와 소리의 공명 3D</span>
+        <span class="tag-pill">visionOS</span>
+    </div>
+    <button class="back-btn glass-panel qr-btn" id="qrBtn" type="button" title="QR 코드" aria-label="QR 코드 보기"><span class="qr-btn-icon" aria-hidden="true">📱</span><span class="qr-btn-label">QR code</span></button>
+</div>
+
+<div class="top-right-bar">
+    <div class="tr-util">
+        <button class="icon-btn glass-panel" id="theme-toggle" type="button" title="야간 모드" aria-label="야간 모드">🌙</button>
+    </div>
+    <div class="data-card glass-panel" data-svl-nofit>
+        <div class="data-item"><span class="data-label" id="dc1-label">음원 속력</span><span class="data-value" id="dc1-value">30 m/s</span></div>
+        <div class="data-sep"></div>
+        <div class="data-item"><span class="data-label" id="dc2-label">진동수</span><span class="data-value" id="dc2-value" style="color:#0a84ff">724 Hz</span></div>
+        <div class="data-sep"></div>
+        <div class="data-item"><span class="data-label" id="dc3-label">파장</span><span class="data-value" id="dc3-value">0.47 m</span></div>
+    </div>
+</div>
+
+<div class="glass-panel" id="guide-tooltip">관찰자 곁을 구급차가 지나갑니다 — 다가올 때는 높은 소리, 지나가면 낮은 소리로 들려요</div>
+
+<div class="left-panel glass-panel" data-svl-nofit>
+<div class="lp-title"><span id="lp-title-text">🚑 도플러 효과</span><span class="chip" id="lp-state">접근 중</span></div>
+        <div class="lp-row"><span class="lp-k" id="lp-k1">음원 속력</span><span class="lp-v" id="lp-v1">30 m/s</span></div>
+        <div class="lp-row"><span class="lp-k" id="lp-k2">들리는 진동수</span><span class="lp-v" id="lp-v2">724 Hz</span></div>
+        <div class="lp-row"><span class="lp-k" id="lp-k3">다가올 때</span><span class="lp-v" id="lp-v3">724 Hz</span></div>
+        <div class="lp-row"><span class="lp-k" id="lp-k4">멀어질 때</span><span class="lp-v" id="lp-v4">606 Hz</span></div>
+        <div class="lp-row"><span class="lp-k" id="lp-k5">앞쪽 파장</span><span class="lp-v" id="lp-v5">0.47 m</span></div>
+        <div class="lp-row"><span class="lp-k" id="lp-k6">뒤쪽 파장</span><span class="lp-v" id="lp-v6">0.56 m</span></div>
+        <div id="canvas-wrap" style="display:flex;flex-direction:column;gap:6px"><canvas class="lp-canvas" id="cv-graph"></canvas></div>
+        <div class="lp-note" id="lp-note">소리도 파동이라 음원이 움직이면 파면이 앞쪽에 몰리고 뒤쪽은 벌어져요. 다가올 때는 진동수가 높게(파장이 짧게), 지나가면 낮게(파장이 길게) 들립니다.</div>
+</div>
+
+<div class="side-ctrl-panel glass-panel" data-svl-nofit>
+<div class="panel-title"><span>⚙️ 실험 조절</span><span class="panel-sub" id="panel-sub">모드</span></div>
+        <div class="ctrl-grid">
+            <button class="control-tab-btn on active" id="btn-mode-dop" type="button"><span class="btn-icon">🚑</span><span class="btn-text">도플러 효과</span></button>
+            <button class="control-tab-btn" id="btn-mode-res" type="button"><span class="btn-icon">🎵</span><span class="btn-text">소리의 공명</span></button>
+        </div>
+        <div class="panel-hr"></div>
+        <div id="ctrl-dop" style="display:flex;flex-direction:column;gap:8px">
+            <div class="ctrl-grid">
+                <button class="control-tab-btn active" id="btn-play" type="button"><span class="btn-icon">⏸</span><span class="btn-text" id="btn-play-text">일시정지</span></button>
+                <button class="control-tab-btn" id="btn-again" type="button"><span class="btn-icon">🔁</span><span class="btn-text">다시 달리기</span></button>
+            </div>
+            <div class="ctrl-grid">
+                <button class="control-tab-btn" id="btn-sound" type="button"><span class="btn-icon" id="btn-sound-icon">🔇</span><span class="btn-text" id="btn-sound-text">소리 켜기</span></button>
+                <button class="control-tab-btn" id="btn-obs" type="button"><span class="btn-icon">👂</span><span class="btn-text" id="btn-obs-text">관찰자 8 m</span></button>
+            </div>
+            <div class="ctrl-row">
+                <div class="ctrl-row-head"><span>음원 속력</span><span class="ctrl-val" id="val-speed">30 m/s</span></div>
+                <input type="range" class="ctrl-slider" id="rng-speed" min="0" max="120" step="2" value="30">
+            </div>
+            <div class="ctrl-row">
+                <div class="ctrl-row-head"><span>음원 진동수</span><span class="ctrl-val" id="val-f0">660 Hz</span></div>
+                <input type="range" class="ctrl-slider" id="rng-f0" min="300" max="900" step="10" value="660">
+            </div>
+        </div>
+        <div id="ctrl-res" style="display:none;flex-direction:column;gap:8px">
+            <div class="ctrl-grid">
+                <button class="control-tab-btn active" id="btn-open" type="button"><span class="btn-icon">🎺</span><span class="btn-text">열린 관</span></button>
+                <button class="control-tab-btn" id="btn-closed" type="button"><span class="btn-icon">🥁</span><span class="btn-text">닫힌 관</span></button>
+            </div>
+            <div class="ctrl-grid">
+                <button class="control-tab-btn" id="btn-h1" type="button"><span class="btn-icon">1</span><span class="btn-text">1차 공명</span></button>
+                <button class="control-tab-btn" id="btn-h2" type="button"><span class="btn-icon">2</span><span class="btn-text">2차 공명</span></button>
+                <button class="control-tab-btn" id="btn-h3" type="button"><span class="btn-icon">3</span><span class="btn-text">3차 공명</span></button>
+                <button class="control-tab-btn" id="btn-rsound" type="button"><span class="btn-icon" id="btn-rsound-icon">🔇</span><span class="btn-text" id="btn-rsound-text">소리 켜기</span></button>
+            </div>
+            <div class="ctrl-row">
+                <div class="ctrl-row-head"><span>관 길이</span><span class="ctrl-val" id="val-L">0.60 m</span></div>
+                <input type="range" class="ctrl-slider" id="rng-L" min="0.3" max="1.2" step="0.01" value="0.6">
+            </div>
+            <div class="ctrl-row">
+                <div class="ctrl-row-head"><span>진동수</span><span class="ctrl-val" id="val-freq">283 Hz</span></div>
+                <input type="range" class="ctrl-slider" id="rng-freq" min="60" max="1200" step="1" value="283">
+            </div>
+        </div>
+</div>
+
+<div id="bar" class="glass-panel bottom-control-bar">
+    <button class="control-tab-btn" id="btn-reset" type="button">🔄 초기화</button>
+    <button class="control-tab-btn" id="btn-align" type="button">🎥 시점정렬</button>
+</div>
+
+<div class="bottom-right-bar">
+    <button id="fullscreenBtn" class="back-btn glass-panel" type="button" aria-label="전체화면으로 전환">
+        <span id="fullscreenIcon">⛶</span><span id="fullscreenText">전체화면</span>
+    </button>
+</div>
+
+<script>
+/* ============================================================
+   Science Virtual LAB — 3D 실험 공통 코어 (Batch 1)
+   renderer / camera / orbit / 조명 / 라벨 / 테마 / 전체화면 / 초기화
+   ============================================================ */
+(function () {
+    'use strict';
+
+    var $ = function (id) { return document.getElementById(String(id).replace(/^#/, '')); };
+    var FONT = "'SeoulNamsan', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+    /* ---------- renderer ---------- */
+    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    $('canvas-container').appendChild(renderer.domElement);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+
+    var HOME = { x: 0, y: 9, z: 17, tx: 0, ty: 1.7, tz: 0, fov: 38 };
+
+    var controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.075;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 0.9;
+    controls.minDistance = 5;
+    controls.maxDistance = 34;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.minPolarAngle = 0.12;
+
+    function sizeRenderer() {
+        var w = window.innerWidth, h = window.innerHeight;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+
+    /* ---------- 조명 ---------- */
+    var hemi = new THREE.HemisphereLight(0xffffff, 0xc9d6e6, 0.62);
+    scene.add(hemi);
+    var amb = new THREE.AmbientLight(0xffffff, 0.18);
+    scene.add(amb);
+    var key = new THREE.DirectionalLight(0xffffff, 1.05);
+    key.position.set(14, 34, 18);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 150 });
+    key.shadow.radius = 3;
+    key.shadow.bias = -0.0008;
+    scene.add(key);
+    var rim = new THREE.DirectionalLight(0xbfd8ff, 0.30);
+    rim.position.set(-8, 6, -7);
+    scene.add(rim);
+
+    /* ---------- 바닥 ---------- */
+    var boardMat = new THREE.MeshStandardMaterial({ color: 0xeef4fb, roughness: 0.96, metalness: 0.02 });
+    var board = new THREE.Mesh(new THREE.PlaneGeometry(260, 180), boardMat);
+    board.rotation.x = -Math.PI / 2;
+    board.position.y = -0.02;
+    board.receiveShadow = true;
+    scene.add(board);
+    var boardRimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+
+    /* ---------- 재질 · 도형 도우미 ---------- */
+    function mat(color, opt) {
+        return new THREE.MeshStandardMaterial(Object.assign({
+            color: color, roughness: 0.48, metalness: 0.06
+        }, opt || {}));
+    }
+    function glassMat(color, opacity) {
+        return new THREE.MeshPhysicalMaterial({
+            color: color || 0xdff2ff, transparent: true, opacity: opacity || 0.24,
+            roughness: 0.08, metalness: 0.0, transmission: 0.0,
+            side: THREE.DoubleSide, depthWrite: false
+        });
+    }
+    function shadow(mesh, cast, receive) {
+        mesh.castShadow = cast !== false;
+        mesh.receiveShadow = receive !== false;
+        return mesh;
+    }
+    function add(parent, geo, material, pos) {
+        var m = new THREE.Mesh(geo, material);
+        if (pos) m.position.set(pos[0], pos[1], pos[2]);
+        shadow(m);
+        (parent || scene).add(m);
+        return m;
+    }
+
+    /* ---------- 3D 텍스트 라벨 (서울남산체 캔버스) ---------- */
+    var labels = [];
+    function makeLabel(text, opts) {
+        var o = Object.assign({
+            size: 0.5, color: '#1c1c1e', lightColor: '#1c1c1e',
+            bg: 'rgba(255,255,255,0.80)', darkBg: 'rgba(22,28,40,0.82)',
+            darkColor: '#e9f0fb', pad: 0.36, weight: 700, align: 'center', border: false
+        }, opts || {});
+
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+        var texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: texture, transparent: true, depthWrite: false, depthTest: false
+        }));
+        sprite.renderOrder = 20;
+        var current = text;
+
+        function draw() {
+            var dark = document.body.classList.contains('dark-mode');
+            var fs = 64;
+            ctx.font = o.weight + ' ' + fs + 'px ' + FONT;
+            var w = Math.ceil(ctx.measureText(current).width);
+            var pw = Math.max(64, w + fs * 1.1);
+            var ph = fs * 1.9;
+            if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+            ctx.clearRect(0, 0, pw, ph);
+            ctx.font = o.weight + ' ' + fs + 'px ' + FONT;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            var bg = dark ? o.darkBg : o.bg;
+            if (bg) {
+                var r = ph * 0.36;
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                ctx.moveTo(r, ph * 0.08);
+                ctx.lineTo(pw - r, ph * 0.08);
+                ctx.quadraticCurveTo(pw, ph * 0.08, pw, ph * 0.08 + r);
+                ctx.lineTo(pw, ph * 0.92 - r);
+                ctx.quadraticCurveTo(pw, ph * 0.92, pw - r, ph * 0.92);
+                ctx.lineTo(r, ph * 0.92);
+                ctx.quadraticCurveTo(0, ph * 0.92, 0, ph * 0.92 - r);
+                ctx.lineTo(0, ph * 0.08 + r);
+                ctx.quadraticCurveTo(0, ph * 0.08, r, ph * 0.08);
+                ctx.fill();
+            }
+            ctx.fillStyle = dark ? o.darkColor : o.color;
+            ctx.fillText(current, pw / 2, ph / 2 + fs * 0.02);
+            texture.needsUpdate = true;
+            var s = (o.size * pw) / ph;
+            sprite.scale.set(s, o.size, 1);
+        }
+
+        draw();
+        sprite.userData.isLabel = true;
+        sprite.userData.draw = draw;
+        sprite.userData.setText = function (t) { current = String(t); draw(); };
+        sprite.userData.getText = function () { return current; };
+        labels.push(sprite);
+        return sprite;
+    }
+
+    function redrawLabels() { labels.forEach(function (s) { try { s.userData.draw(); } catch (e) {} }); }
+    var chartRedraws = [];
+    function registerChartRedraw(fn) { chartRedraws.push(fn); try { fn(); } catch (e) {} }
+
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { redrawLabels(); chartRedraws.forEach(function (f) { try { f(); } catch (e) {} }); }).catch(function () {});
+        if (document.fonts.addEventListener) {
+            try { document.fonts.addEventListener('loadingdone', function () { redrawLabels(); }); } catch (e) {}
+        }
+    }
+    setTimeout(function () { redrawLabels(); }, 1200);
+
+    /* ---------- 테마 ---------- */
+    var dark = false;
+    var themeHooks = [];
+    var boardBase = 0xe9eff8, boardDark = 0x1b2433;
+    function applyTheme(d) {
+        dark = !!d;
+        document.body.classList.toggle('dark-mode', dark);
+        document.body.classList.add(dark ? 'dark' : 'light');
+        document.body.classList.toggle('dark', dark);
+        var t = $('theme-toggle');
+        if (t) { t.textContent = dark ? '☀️' : '🌙'; t.title = dark ? '주간 모드' : '야간 모드'; }
+        boardMat.color.setHex(dark ? boardDark : boardBase);
+        boardRimMat.color.setHex(dark ? 0x2b3648 : 0xffffff);
+        hemi.intensity = dark ? 0.34 : 0.62;
+        amb.intensity = dark ? 0.14 : 0.18;
+        key.intensity = dark ? 0.62 : 1.05;
+        rim.intensity = dark ? 0.22 : 0.34;
+        redrawLabels();
+        themeHooks.forEach(function (f) { try { f(dark); } catch (e) {} });
+        chartRedraws.forEach(function (f) { try { f(); } catch (e) {} });
+    }
+
+    /* ---------- 토스트 ---------- */
+    var toastTimer = null;
+    function toast(msg, ms) {
+        var el = $('svl-toast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'svl-toast';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2200);
+    }
+
+    /* ---------- 레이캐스트 도우미 ---------- */
+    var raycaster = new THREE.Raycaster();
+    var ndc = new THREE.Vector2();
+    function pointerNDC(ev) {
+        var r = renderer.domElement.getBoundingClientRect();
+        ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+        ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+        return ndc;
+    }
+    function pick(objects, ev) {
+        pointerNDC(ev);
+        raycaster.setFromCamera(ndc, camera);
+        var hits = raycaster.intersectObjects(objects, true);
+        return hits;
+    }
+    /* 카메라를 향한 가상 평면에서의 드래그 좌표 */
+    function planePoint(ev, planeZ) {
+        pointerNDC(ev);
+        raycaster.setFromCamera(ndc, camera);
+        var plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(planeZ || 0));
+        var p = new THREE.Vector3();
+        raycaster.ray.intersectPlane(plane, p);
+        return p;
+    }
+
+    /* ---------- 차트 도우미 ---------- */
+    function setupCanvas(id) {
+        var cv = $(id);
+        if (!cv) return null;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = cv.clientWidth || cv.parentNode.clientWidth || 200;
+        var h = cv.clientHeight || 120;
+        cv.width = Math.max(1, Math.round(w * dpr));
+        cv.height = Math.max(1, Math.round(h * dpr));
+        var ctx = cv.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { cv: cv, ctx: ctx, w: w, h: h };
+    }
+    function cssColor(name, darkVal) {
+        return document.body.classList.contains('dark-mode') ? (darkVal || '#cbd5e1') : name;
+    }
+
+    /* ---------- 전체화면 / 몰입 모드 ---------- */
+    function initFullscreen() {
+        var btn = $('fullscreenBtn'), icon = $('fullscreenIcon'), text = $('fullscreenText');
+        function realFs() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+                document.mozFullScreenElement || document.msFullscreenElement);
+        }
+        function pseudo() { return document.documentElement.classList.contains('pseudo-fs'); }
+        function setUI() {
+            var on = realFs() || pseudo();
+            if (icon) icon.textContent = on ? '🗗' : '⛶';
+            if (text) text.textContent = on ? '창모드' : '전체화면';
+            if (btn) btn.setAttribute('aria-label', on ? '창모드로 전환' : '전체화면으로 전환');
+            document.body.classList.toggle('is-fullscreen', on);
+            sizeRenderer();
+        }
+        if (btn) {
+            btn.addEventListener('click', function () {
+                var wasReal = realFs(), wasPseudo = pseudo();
+                try {
+                    if (!wasReal && !wasPseudo) {
+                        var req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+                        if (req) {
+                            var p = req.call(document.documentElement);
+                            if (p && p.catch) p.catch(function () {});
+                        } else {
+                            document.documentElement.classList.add('pseudo-fs');
+                        }
+                    } else if (wasReal) {
+                        var exit = document.exitFullscreen || document.webkitExitFullscreen;
+                        if (exit) exit.call(document);
+                    } else {
+                        document.documentElement.classList.remove('pseudo-fs');
+                    }
+                } catch (err) {
+                    document.documentElement.classList.add('pseudo-fs');
+                }
+                setTimeout(setUI, 320);
+                setTimeout(setUI, 700);
+            });
+        }
+        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) {
+            document.addEventListener(ev, setUI);
+        });
+        setUI();
+        return setUI;
+    }
+
+    /* ---------- 모바일 시야각 보정 ---------- */
+    var baseFov = HOME.fov;
+    function mobileFit() {
+        var w = window.innerWidth, h = window.innerHeight, f = 1;
+        var attr = document.documentElement.getAttribute('data-mzoom');
+        var k = 0.62;
+        if (attr) { var v = parseFloat(attr); if (!isNaN(v) && v > 0) k = v; }
+        if (w < h) f = 1 + (1 - w / h) * k;
+        else if (h <= 500) f = 1 + k * 0.16;
+        camera.fov = Math.min(88, baseFov * f);
+        camera.updateProjectionMatrix();
+    }
+
+    /* ---------- 좌측 데이터 패널: 모바일 접기/펼치기 ---------- */
+    function initLeftPanel() {
+        var lp = document.querySelector('.left-panel');
+        if (!lp) return;
+        var fab = document.createElement('button');
+        fab.type = 'button';
+        fab.id = 'lp-fab';
+        fab.className = 'glass-panel';
+        fab.innerHTML = '<span>📊</span> 데이터';
+        document.body.appendChild(fab);
+        fab.addEventListener('click', function () {
+            lp.classList.toggle('open');
+            fab.classList.toggle('on', lp.classList.contains('open'));
+        });
+        var title = lp.querySelector('.lp-title');
+        if (title) {
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'lp-close';
+            close.setAttribute('aria-label', '데이터 패널 닫기');
+            close.innerHTML = '✕';
+            close.addEventListener('click', function () {
+                lp.classList.remove('open');
+                fab.classList.remove('on');
+            });
+            title.appendChild(close);
+        }
+    }
+
+    /* ---------- 실행 ---------- */
+    var updateHook = null, resetHook = null, built = false;
+    var clock = new THREE.Clock();
+
+    function alignCamera(animate) {
+        camera.position.set(HOME.x, HOME.y, HOME.z);
+        controls.target.set(HOME.tx, HOME.ty, HOME.tz);
+        controls.update();
+    }
+
+    function frame() {
+        requestAnimationFrame(frame);
+        var dt = Math.min(0.12, clock.getDelta() || 0.016);
+        if (controls) controls.update();
+        if (updateHook) { try { updateHook(dt, clock.elapsedTime); } catch (e) { console.error(e); } }
+        renderer.render(scene, camera);
+    }
+
+    function start(cfg) {
+        cfg = cfg || {};
+        HOME = Object.assign({ x: 0, y: 9, z: 17, tx: 0, ty: 1.7, tz: 0, fov: 38 }, cfg.home || {});
+        baseFov = HOME.fov;
+        camera.fov = baseFov;
+        camera.updateProjectionMatrix();
+        if (cfg.build) cfg.build();
+        initLeftPanel();
+        built = true;
+        updateHook = cfg.update || null;
+        resetHook = cfg.reset || null;
+        if (cfg.onDark) themeHooks.push(cfg.onDark);
+
+        var align = function () { alignCamera(true); };
+        if ($('btn-align')) $('btn-align').addEventListener('click', align);
+        if ($('btn-reset')) $('btn-reset').addEventListener('click', function () {
+            try { if (resetHook) resetHook(); } catch (e) { console.error(e); }
+            alignCamera(true);
+            toast('🔄 초기 상태로 되돌렸습니다');
+        });
+        if ($('theme-toggle')) $('theme-toggle').addEventListener('click', function () { applyTheme(!dark); });
+        initFullscreen();
+
+        var hint = $('guide-tooltip');
+        if (hint) {
+            setTimeout(function () { hint.classList.add('fade'); }, 6500);
+            renderer.domElement.addEventListener('pointerdown', function () { hint.classList.add('fade'); }, { once: true });
+        }
+
+        sizeRenderer();
+        mobileFit();
+        alignCamera(false);
+        window.addEventListener('resize', function () {
+            sizeRenderer();
+            mobileFit();
+            chartRedraws.forEach(function (f) { try { f(); } catch (e) {} });
+        });
+        window.addEventListener('orientationchange', function () { setTimeout(function () { sizeRenderer(); mobileFit(); }, 220); });
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(function () { sizeRenderer(); mobileFit(); }, 160); });
+
+        clock.start();
+        requestAnimationFrame(frame);
+
+        /* 야간 모드 기본값은 항상 낮 모드 */
+        applyTheme(false);
+    }
+
+    window.SVL = {
+        $: $, scene: scene, camera: camera, renderer: renderer, controls: controls,
+        mat: mat, glassMat: glassMat, add: add, shadow: shadow,
+        makeLabel: makeLabel, redrawLabels: redrawLabels, registerChartRedraw: registerChartRedraw,
+        toast: toast, pick: pick, planePoint: planePoint, pointerNDC: pointerNDC,
+        setupCanvas: setupCanvas, cssColor: cssColor,
+        start: start, applyTheme: applyTheme, alignCamera: alignCamera,
+        isDark: function () { return dark; },
+        HOME: function () { return HOME; }
+    };
+})();
+
+</script>
+<script>
+/* ============================================================
+   도플러 효과와 소리의 공명 3D
+   모드 1: 도플러 효과 — 음원 이동·파면·실제 도플러 음향(Web Audio)
+   모드 2: 소리의 공명 — 열린 관·닫힌 관 정상파와 공명음
+   ============================================================ */
+(function () {
+    'use strict';
+    var S = window.SVL, $ = S.$, scene = S.scene, controls = S.controls;
+
+    function tr(k) {
+        var args = Array.prototype.slice.call(arguments);
+        if (window.SVL_I18N && window.SVL_I18N.tr) return window.SVL_I18N.tr.apply(null, args);
+        return k;
+    }
+    function fix(v, n) {
+        var p = Math.pow(10, n);
+        return (Math.round(v * p) / p).toFixed(n);
+    }
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+    var C_SOUND = 340;          /* 공기 중 음속 (m/s) */
+    var SLOW = 0.25;            /* 장면을 실제보다 느리게(4분의 1 속도) 보여 준다 */
+    /* 세로 화면(휴대폰)은 도로를 짧게 잡아 구급차가 화면 안에 머무르게 한다 */
+    var PORTRAIT = window.innerWidth < window.innerHeight;
+    var ROAD_MIN = PORTRAIT ? -15 : -38, ROAD_MAX = PORTRAIT ? 15 : 38;
+    var EMIT = PORTRAIT ? 0.018 : 0.035;   /* 파면을 내보내는 간격(모의 시간) */
+    var R_MAX = PORTRAIT ? 34 : 62;
+
+    var st = {
+        mode: 'dop',
+        playing: true,
+        speed: 30,
+        f0: 660,
+        obsZ: 8,
+        sound: false,
+        simT: 0,
+        legT: 0,
+        sx: ROAD_MIN,
+        lastEmit: -1,
+        fNow: 660,
+        dist: 50,
+        /* 공명 */
+        tube: 'open',
+        L: 0.6,
+        fReq: 283,
+        amp: 0,
+        phase: 0
+    };
+
+    var lastTxt = {};
+    function setText(id, txt) {
+        if (lastTxt[id] === txt) return;
+        lastTxt[id] = txt;
+        var el = $(id);
+        if (el) el.textContent = txt;
+    }
+    function setOn(id, on) {
+        var el = $(id);
+        if (!el) return;
+        el.classList.toggle('active', !!on);
+        el.classList.toggle('on', !!on);
+    }
+
+    /* ============================================================
+       3D 무대
+       ============================================================ */
+    var gDop = new THREE.Group();
+    var gRes = new THREE.Group();
+    scene.add(gDop);
+    scene.add(gRes);
+    gRes.visible = false;
+
+    var matAmbulance = S.mat(0xf8fbfe, { roughness: 0.42, metalness: 0.08 });
+    var matRed = S.mat(0xe8453c, { roughness: 0.5 });
+    var matDark = S.mat(0x2a3340, { roughness: 0.55 });
+    var matGlassCar = new THREE.MeshStandardMaterial({ color: 0x2b3f57, roughness: 0.18, metalness: 0.35 });
+    var matTire = S.mat(0x23272e, { roughness: 0.9 });
+
+    /* ---------- 모드 1: 도로·구급차·관찰자 ---------- */
+    var ambGroup = new THREE.Group();
+    var ambLabel, obsGroup, obsLabel, distLine, distGeo;
+    var wheels = [];
+    var ringPool = [];
+
+    function buildRoad() {
+        var road = new THREE.Mesh(new THREE.BoxGeometry(ROAD_MAX - ROAD_MIN + 4, 0.14, 9.2), S.mat(0x424b59, { roughness: 0.92, metalness: 0.02 }));
+        road.position.set(0, 0.07, 0);
+        road.receiveShadow = true;
+        gDop.add(road);
+
+        var edgeMat = S.mat(0xf4f7fb, { roughness: 0.8 });
+        [-4.2, 4.2].forEach(function (z) {
+            var e = new THREE.Mesh(new THREE.BoxGeometry(ROAD_MAX - ROAD_MIN + 4, 0.03, 0.22), edgeMat);
+            e.position.set(0, 0.15, z);
+            gDop.add(e);
+        });
+        var dashMat = S.mat(0xf8e08a, { roughness: 0.7 });
+        for (var x = ROAD_MIN + 2; x < ROAD_MAX; x += 5) {
+            var d = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.03, 0.18), dashMat);
+            d.position.set(x, 0.15, 0);
+            gDop.add(d);
+        }
+        /* 길가 나무 — 먼 쪽에만 두어 관찰자를 가리지 않는다 */
+        var trunkMat = S.mat(0x8b6b4a, { roughness: 0.95 });
+        var leafMat = S.mat(0x69b98a, { roughness: 0.9 });
+        var span = ROAD_MAX - ROAD_MIN;
+        for (var i = 0; i < 7; i++) {
+            var tx = ROAD_MIN + span * (i + 0.5) / 7;
+            var tr1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.2, 10), trunkMat);
+            tr1.position.set(tx, 1.1, -11 - (i % 2) * 2);
+            gDop.add(tr1);
+            var lv = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.4, 12), leafMat);
+            lv.position.set(tx, 3.6, -11 - (i % 2) * 2);
+            lv.castShadow = true;
+            gDop.add(lv);
+        }
+    }
+
+    function buildAmbulance() {
+        var body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.0, 2.4), matAmbulance);
+        body.position.set(-0.75, 1.55, 0);
+        body.castShadow = true;
+        ambGroup.add(body);
+
+        var cab = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.55, 2.34), matAmbulance);
+        cab.position.set(2.0, 1.33, 0);
+        cab.castShadow = true;
+        ambGroup.add(cab);
+
+        var shield = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 2.02), matGlassCar);
+        shield.position.set(3.0, 1.62, 0);
+        ambGroup.add(shield);
+
+        var stripe = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.48, 2.44), matRed);
+        stripe.position.set(-0.05, 1.0, 0);
+        ambGroup.add(stripe);
+
+        var stripe2 = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 2.46), matRed);
+        stripe2.position.set(-2.0, 2.35, 0);
+        ambGroup.add(stripe2);
+
+        /* 지붕 사이렌 — 빨강·파랑 교대 점멸 */
+        var barRed = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.28, 1.9), new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff2a1f, emissiveIntensity: 1.1, roughness: 0.4 }));
+        barRed.position.set(-1.15, 2.72, 0);
+        ambGroup.add(barRed);
+        var barBlue = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.28, 1.9), new THREE.MeshStandardMaterial({ color: 0x2f7bff, emissive: 0x1a5cff, emissiveIntensity: 1.1, roughness: 0.4 }));
+        barBlue.position.set(-0.25, 2.72, 0);
+        ambGroup.add(barBlue);
+        ambGroup.userData.barRed = barRed;
+        ambGroup.userData.barBlue = barBlue;
+
+        /* 바퀴 */
+        var wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.34, 18);
+        [[2.1, 1.2], [2.1, -1.2], [-2.2, 1.2], [-2.2, -1.2]].forEach(function (p) {
+            var w = new THREE.Mesh(wheelGeo, matTire);
+            w.rotation.x = Math.PI / 2;
+            w.position.set(p[0], 0.55, p[1]);
+            w.castShadow = true;
+            ambGroup.add(w);
+            wheels.push(w);
+            var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 12), S.mat(0xc9d4e2, { metalness: 0.6, roughness: 0.4 }));
+            hub.rotation.x = Math.PI / 2;
+            hub.position.set(p[0], 0.55, p[1]);
+            ambGroup.add(hub);
+        });
+
+        ambLabel = S.makeLabel('음원', { size: 2.0, color: '#b3261e', darkColor: '#ffb3ad' });
+        ambLabel.position.set(0, 4.1, 0);
+        ambGroup.add(ambLabel);
+
+        ambGroup.position.set(st.sx, 0.14, 0);
+        gDop.add(ambGroup);
+    }
+
+    function buildObserver() {
+        obsGroup = new THREE.Group();
+        var bodyMat = S.mat(0x2f7bff, { roughness: 0.5 });
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.15, 16), bodyMat);
+        body.position.y = 0.6;
+        body.castShadow = true;
+        obsGroup.add(body);
+        var head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14), S.mat(0xf3c9a4, { roughness: 0.7 }));
+        head.position.y = 1.42;
+        head.castShadow = true;
+        obsGroup.add(head);
+        var feet = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 20), S.mat(0xdbe6f3));
+        feet.position.y = 0.03;
+        obsGroup.add(feet);
+        obsLabel = S.makeLabel('관찰자', { size: 1.05, color: '#10366b', darkColor: '#a9cdff' });
+        obsLabel.position.set(0, 0.55, 0.95);
+        obsGroup.add(obsLabel);
+        obsGroup.scale.set(2.1, 2.1, 2.1);
+        obsGroup.position.set(0, 0, st.obsZ);
+        gDop.add(obsGroup);
+
+        distGeo = new THREE.BufferGeometry();
+        distGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+        var distMat = new THREE.LineDashedMaterial({ color: 0x7b8794, dashSize: 1.2, gapSize: 0.9, transparent: true, opacity: 0.55 });
+        distLine = new THREE.Line(distGeo, distMat);
+        distLine.computeLineDistances();
+        gDop.add(distLine);
+    }
+
+    function buildSceneLabels() {
+        var lx = (ROAD_MAX - ROAD_MIN) * 0.3;
+        var ahead = S.makeLabel('압축 (짧은 파장)', { size: 2.6, color: '#0b5fb0', darkColor: '#8ec8ff' });
+        ahead.position.set(lx, 12, -7);
+        gDop.add(ahead);
+        var back = S.makeLabel('늘어짐 (긴 파장)', { size: 2.6, color: '#a9611a', darkColor: '#ffc27a' });
+        back.position.set(-lx, 12, -7);
+        gDop.add(back);
+    }
+
+    /* ---------- 파면(동심원) 링 풀 ---------- */
+    var SEG = 40;
+    function makeRing() {
+        var frontGeo = new THREE.BufferGeometry();
+        frontGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 3), 3));
+        var rearGeo = new THREE.BufferGeometry();
+        rearGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 3), 3));
+        var front = new THREE.Line(frontGeo, new THREE.LineBasicMaterial({ color: 0x2f9bff, transparent: true, opacity: 0.9 }));
+        var rear = new THREE.Line(rearGeo, new THREE.LineBasicMaterial({ color: 0xff9f43, transparent: true, opacity: 0.9 }));
+        var grp = new THREE.Group();
+        grp.add(front);
+        grp.add(rear);
+        grp.visible = false;
+        gDop.add(grp);
+        return { grp: grp, front: front, rear: rear, t0: 0, cx: 0, live: false };
+    }
+    function initRings() {
+        for (var i = 0; i < 18; i++) ringPool.push(makeRing());
+    }
+    function addRing(cx, t0) {
+        var free = null;
+        for (var i = 0; i < ringPool.length; i++) {
+            if (!ringPool[i].live) { free = ringPool[i]; break; }
+        }
+        if (!free) {
+            /* 가장 오래된 링을 재사용한다 */
+            free = ringPool[0];
+            for (var j = 1; j < ringPool.length; j++) if (ringPool[j].t0 < free.t0) free = ringPool[j];
+        }
+        free.live = true;
+        free.cx = cx;
+        free.t0 = t0;
+        free.grp.visible = true;
+    }
+    function clearRings() {
+        for (var i = 0; i < ringPool.length; i++) {
+            ringPool[i].live = false;
+            ringPool[i].grp.visible = false;
+        }
+    }
+    function updateRings() {
+        for (var i = 0; i < ringPool.length; i++) {
+            var r = ringPool[i];
+            if (!r.live) continue;
+            var rad = C_SOUND * (st.simT - r.t0);
+            if (rad > R_MAX) { r.live = false; r.grp.visible = false; continue; }
+            var fp = r.front.geometry.attributes.position.array;
+            var rp = r.rear.geometry.attributes.position.array;
+            for (var k = 0; k <= SEG; k++) {
+                var th = -Math.PI / 2 + Math.PI * k / SEG;
+                fp[k * 3] = r.cx + rad * Math.cos(th);
+                fp[k * 3 + 1] = 0.2;
+                fp[k * 3 + 2] = rad * Math.sin(th);
+                var th2 = Math.PI / 2 + Math.PI * k / SEG;
+                rp[k * 3] = r.cx + rad * Math.cos(th2);
+                rp[k * 3 + 1] = 0.2;
+                rp[k * 3 + 2] = rad * Math.sin(th2);
+            }
+            r.front.geometry.attributes.position.needsUpdate = true;
+            r.rear.geometry.attributes.position.needsUpdate = true;
+            var fade = Math.pow(1 - rad / R_MAX, 0.55);
+            r.front.material.opacity = 0.92 * fade;
+            r.rear.material.opacity = 0.92 * fade;
+        }
+    }
+
+    /* ---------- 모드 2: 공명관 ---------- */
+    var legs = [];
+    var tubeMesh, capMesh, speakerGroup, particleGeo, particlePos, particleMat, pointsMesh;
+    var ribbonGeo, ribbonLine, envLine, envGeo;
+    var nodeGroup, antinodeGroup, nodeLabel, antinodeLabel;
+    var PN = 190;
+    var pBase = [], pRad = [], pAng = [];
+    var TUBE_Y = 0.46, TUBE_R = 0.1;
+
+    function buildResonance() {
+        [-1, 1].forEach(function (side) {
+            var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, TUBE_Y - TUBE_R, 10), S.mat(0xc3d0e0, { metalness: 0.35, roughness: 0.5 }));
+            leg.position.set(side * 0.28, (TUBE_Y - TUBE_R) / 2, 0);
+            leg.castShadow = true;
+            gRes.add(leg);
+            gRes.add(leg);
+            legs.push(leg);
+        });
+
+        tubeMesh = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R, TUBE_R, 1, 30, 1, true),
+            new THREE.MeshPhysicalMaterial({ color: 0xd7ecff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.0, side: THREE.DoubleSide, depthWrite: false }));
+        tubeMesh.rotation.z = Math.PI / 2;
+        tubeMesh.position.set(0, TUBE_Y, 0);
+        gRes.add(tubeMesh);
+
+        var rimMat = S.mat(0xb9d6f2, { metalness: 0.3, roughness: 0.4 });
+        [1, -1].forEach(function (s) {
+            var ring = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R, 0.008, 8, 30), rimMat);
+            ring.rotation.y = Math.PI / 2;
+            ring.position.set(s * 0.5, TUBE_Y, 0);
+            ring.userData.edge = s;
+            gRes.add(ring);
+            if (s === 1) tubeMesh.userData.edgeR = ring; else tubeMesh.userData.edgeL = ring;
+        });
+
+        capMesh = new THREE.Mesh(new THREE.CircleGeometry(TUBE_R, 30), S.mat(0x9fb4cc, { metalness: 0.4, roughness: 0.35, side: THREE.DoubleSide }));
+        capMesh.rotation.y = Math.PI / 2;
+        capMesh.position.set(-0.5, TUBE_Y, 0);
+        gRes.add(capMesh);
+
+        /* 스피커 */
+        speakerGroup = new THREE.Group();
+        var box = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.17), S.mat(0x44546a, { roughness: 0.5 }));
+        speakerGroup.add(box);
+        var cone = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.09, 20, 1, true), S.mat(0x8fa3bb, { roughness: 0.4, metalness: 0.4 }));
+        cone.rotation.z = Math.PI / 2;
+        cone.position.x = -0.075;
+        speakerGroup.add(cone);
+        speakerGroup.position.set(0.6, TUBE_Y, 0);
+        gRes.add(speakerGroup);
+
+        /* 공기 입자 */
+        particleGeo = new THREE.BufferGeometry();
+        particlePos = new Float32Array(PN * 3);
+        for (var i = 0; i < PN; i++) {
+            pBase.push(i / (PN - 1));
+            var rr = Math.sqrt(Math.random()) * (TUBE_R - 0.012);
+            pRad.push(rr);
+            pAng.push(Math.random() * Math.PI * 2);
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+        particleMat = new THREE.PointsMaterial({ color: 0x2f7bff, size: 0.026, transparent: true, opacity: 0.95, depthWrite: false });
+        pointsMesh = new THREE.Points(particleGeo, particleMat);
+        gRes.add(pointsMesh);
+
+        /* 정상파 리본 */
+        var RN = 120;
+        ribbonGeo = new THREE.BufferGeometry();
+        ribbonGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RN * 3), 3));
+        ribbonLine = new THREE.Line(ribbonGeo, new THREE.LineBasicMaterial({ color: 0x0a84ff, transparent: true, opacity: 0.9 }));
+        gRes.add(ribbonLine);
+        envGeo = new THREE.BufferGeometry();
+        envGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RN * 3), 3));
+        envLine = new THREE.Line(envGeo, new THREE.LineBasicMaterial({ color: 0x0a84ff, transparent: true, opacity: 0.22 }));
+        gRes.add(envLine);
+        ribbonLine.userData.n = RN;
+        envLine.userData.n = RN;
+
+        nodeGroup = new THREE.Group();
+        antinodeGroup = new THREE.Group();
+        gRes.add(nodeGroup);
+        gRes.add(antinodeGroup);
+
+        nodeLabel = S.makeLabel('마디', { size: 0.062, color: '#8a6a00', darkColor: '#ffe08a' });
+        nodeLabel.position.set(0, TUBE_Y - 0.16, 0);
+        gRes.add(nodeLabel);
+        antinodeLabel = S.makeLabel('배', { size: 0.062, color: '#a01818', darkColor: '#ff9a9a' });
+        antinodeLabel.position.set(0, TUBE_Y + 0.14, 0);
+        gRes.add(antinodeLabel);
+    }
+
+    /* ============================================================
+       공명 계산
+       ============================================================ */
+    function dispLen() { return st.L * 1.2; }          /* 화면에 보이는 관 길이(세계 좌표) */
+
+    function resList(L, tube) {
+        var out = [], n;
+        L = L || st.L;
+        tube = tube || st.tube;
+        for (n = 1; n <= 8; n++) {
+            if (tube === 'open') out.push({ n: n, f: n * C_SOUND / (2 * L) });
+            else out.push({ n: n, f: (2 * n - 1) * C_SOUND / (4 * L) });
+        }
+        return out;
+    }
+    function ampAt(f) {
+        var list = resList(), sum = 0;
+        for (var i = 0; i < list.length; i++) {
+            var w = list[i].f * 0.012;
+            sum += 1 / (1 + Math.pow((f - list[i].f) / w, 2));
+        }
+        return Math.min(1, sum);
+    }
+    function nearestRes(f) {
+        var list = resList(), best = list[0];
+        for (var i = 1; i < list.length; i++) if (Math.abs(f - list[i].f) < Math.abs(f - best.f)) best = list[i];
+        return best;
+    }
+    /* u: 0(왼쪽 끝)~1(오른쪽 끝) */
+    function shapeAt(u) {
+        if (st.tube === 'open') return Math.cos(curN() * Math.PI * u);
+        return Math.sin((2 * curN() - 1) * Math.PI * u / 2);
+    }
+    function curN() { return nearestRes(st.fReq).n; }
+    function nodeUs() {
+        var list = [], k, n = curN();
+        if (st.tube === 'open') {
+            for (k = 1; k <= n; k++) list.push((2 * k - 1) / (2 * n));
+        } else {
+            for (k = 0; k < n; k++) list.push(2 * k / (2 * n - 1));
+        }
+        return list;
+    }
+    function antinodeUs() {
+        var list = [], k, n = curN();
+        if (st.tube === 'open') {
+            for (k = 0; k <= n; k++) list.push(k / n);
+        } else {
+            for (k = 1; k <= n; k++) list.push((2 * k - 1) / (2 * n - 1));
+        }
+        return list;
+    }
+
+    /* ============================================================
+       Web Audio — 실제 도플러 음향·공명음
+       ============================================================ */
+    var A = null;
+    function ensureAudio() {
+        if (A) return A;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try {
+            var ctx = new AC();
+            var master = ctx.createGain();
+            master.gain.value = 0.0001;
+            master.connect(ctx.destination);
+            var pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+            var g = ctx.createGain();
+            g.gain.value = 0;
+            var o1 = ctx.createOscillator();
+            o1.type = 'sine';
+            o1.frequency.value = 660;
+            var o2 = ctx.createOscillator();
+            o2.type = 'triangle';
+            o2.frequency.value = 1320;
+            var g2 = ctx.createGain();
+            g2.gain.value = 0.14;
+            o1.connect(g);
+            o2.connect(g2);
+            g2.connect(g);
+            if (pan) { g.connect(pan); pan.connect(master); } else { g.connect(master); }
+            o1.start();
+            o2.start();
+            A = { ctx: ctx, master: master, pan: pan, gain: g, o1: o1, o2: o2 };
+            return A;
+        } catch (e) {
+            return null;
+        }
+    }
+    function setSound(on) {
+        st.sound = !!on;
+        var a = ensureAudio();
+        if (a) {
+            if (on) {
+                if (a.ctx.state === 'suspended') { try { a.ctx.resume(); } catch (e) {} }
+                a.master.gain.setTargetAtTime(0.5, a.ctx.currentTime, 0.06);
+            } else {
+                a.master.gain.setTargetAtTime(0.0001, a.ctx.currentTime, 0.06);
+            }
+        } else if (on) {
+            S.toast(tr('이 브라우저에서는 소리를 낼 수 없어요'));
+        }
+        updateSoundButtons();
+    }
+    function updateSoundButtons() {
+        var icon = st.sound ? '🔔' : '🔇';
+        var label = st.sound ? tr('소리 끄기') : tr('소리 켜기');
+        setText('btn-sound-icon', icon);
+        setText('btn-sound-text', label);
+        setText('btn-rsound-icon', icon);
+        setText('btn-rsound-text', label);
+    }
+    function applyAudio(freq, gain, pan) {
+        if (!A || !st.sound) return;
+        var t = A.ctx.currentTime;
+        A.o1.frequency.setTargetAtTime(freq, t, 0.035);
+        A.o2.frequency.setTargetAtTime(Math.min(6000, freq * 2), t, 0.035);
+        A.gain.gain.setTargetAtTime(gain, t, 0.05);
+        if (A.pan) A.pan.pan.setTargetAtTime(clamp(pan, -1, 1), t, 0.06);
+    }
+
+    /* ============================================================
+       도플러 물리
+       ============================================================ */
+    function vTowardNow() {
+        var dx = 0 - st.sx, dz = st.obsZ;
+        var d = Math.sqrt(dx * dx + dz * dz) || 0.001;
+        return (st.speed * dx) / d;
+    }
+    function heardFreq() {
+        var vt = vTowardNow();
+        var den = Math.max(C_SOUND * 0.06, C_SOUND - vt);
+        return st.f0 * C_SOUND / den;
+    }
+
+    /* ============================================================
+       프레임 갱신
+       ============================================================ */
+    var panelTick = 0;
+
+    function updateDoppler(dt) {
+        if (st.playing) {
+            var sdt = dt * SLOW;
+            st.simT += sdt;
+            var x = ROAD_MIN + (st.simT - st.legT) * st.speed;
+            if (x > ROAD_MAX) {
+                st.legT = st.simT;
+                x = ROAD_MIN;
+                clearRings();
+                st.lastEmit = st.simT;
+            }
+            st.sx = x;
+            if (st.simT - st.lastEmit >= EMIT) {
+                while (st.simT - st.lastEmit >= EMIT) {
+                    st.lastEmit += EMIT;
+                    addRing(st.sx, st.lastEmit);
+                }
+            }
+        }
+        updateRings();
+
+        ambGroup.position.x = st.sx;
+        var spin = dt * st.speed * 1.6;
+        for (var i = 0; i < wheels.length; i++) wheels[i].rotateY(spin);
+        var blink = Math.sin(st.simT * 14);
+        if (ambGroup.userData.barRed) ambGroup.userData.barRed.material.emissiveIntensity = blink > 0 ? 1.8 : 0.25;
+        if (ambGroup.userData.barBlue) ambGroup.userData.barBlue.material.emissiveIntensity = blink > 0 ? 0.25 : 1.8;
+
+        obsGroup.position.z = st.obsZ;
+        var dp = distGeo.attributes.position.array;
+        dp[0] = st.sx; dp[1] = 1.2; dp[2] = 0;
+        dp[3] = 0; dp[4] = 1.2; dp[5] = st.obsZ;
+        distGeo.attributes.position.needsUpdate = true;
+        distLine.computeLineDistances();
+
+        var dx = -st.sx, dz = st.obsZ;
+        st.dist = Math.sqrt(dx * dx + dz * dz);
+        st.fNow = heardFreq();
+        var amp = 1 / (1 + st.dist / 16);
+        applyAudio(st.fNow, amp * 0.9, st.sx / 40);
+    }
+
+    function updateResonance(dt) {
+        st.amp = ampAt(st.fReq);
+        st.phase += dt * 2 * Math.PI * 1.1;
+        var len = dispLen();
+        var cosP = Math.cos(st.phase);
+        var T = TUBE_Y;
+
+        tubeMesh.scale.y = len;
+        if (tubeMesh.userData.edgeR) tubeMesh.userData.edgeR.position.x = len / 2;
+        if (tubeMesh.userData.edgeL) tubeMesh.userData.edgeL.position.x = -len / 2;
+        capMesh.position.x = -len / 2;
+        var lx = Math.max(0.12, len * 0.3);
+        if (legs.length >= 2) {
+            legs[0].position.x = -lx;
+            legs[1].position.x = lx;
+        }
+        capMesh.visible = (st.tube === 'closed');
+        speakerGroup.position.x = len / 2 + 0.1;
+
+        /* 공기 입자 */
+        for (var i = 0; i < PN; i++) {
+            var u = pBase[i];
+            var sh = shapeAt(u);
+            var disp = 0.032 * st.amp * sh * cosP;
+            var x = -len / 2 + u * len + disp;
+            particlePos[i * 3] = x;
+            particlePos[i * 3 + 1] = T + pRad[i] * Math.sin(pAng[i]);
+            particlePos[i * 3 + 2] = pRad[i] * Math.cos(pAng[i]);
+        }
+        particleGeo.attributes.position.needsUpdate = true;
+
+        /* 리본(정상파 모양) */
+        var rn = ribbonLine.userData.n;
+        var rp = ribbonGeo.attributes.position.array;
+        var ep = envGeo.attributes.position.array;
+        for (var k = 0; k < rn; k++) {
+            var uu = k / (rn - 1);
+            var s2 = shapeAt(uu);
+            var x2 = -len / 2 + uu * len;
+            rp[k * 3] = x2;
+            rp[k * 3 + 1] = T + 0.072 * st.amp * s2 * cosP;
+            rp[k * 3 + 2] = 0;
+            ep[k * 3] = x2;
+            ep[k * 3 + 1] = T + 0.072 * st.amp * Math.abs(s2);
+            ep[k * 3 + 2] = 0;
+        }
+        ribbonGeo.attributes.position.needsUpdate = true;
+        envGeo.attributes.position.needsUpdate = true;
+
+        /* 마디·배 표시 */
+        var nus = nodeUs(), aus = antinodeUs();
+        syncMarkers(nodeGroup, nus.filter(function (v) { return v > 0.001 && v < 0.999; }), len, T, 0xf5b301, 0.016);
+        syncMarkers(antinodeGroup, aus, len, T, 0xff4f4f, 0.02);
+        var nu = nus.filter(function (v) { return v > 0.001 && v < 0.999; });
+        var nuShow = nu.length ? nu[0] : (nus.length ? nus[0] : 0.5);
+        nodeLabel.position.set(-len / 2 + nuShow * len, T - 0.19, 0);
+        antinodeLabel.position.set(-len / 2 + aus[aus.length - 1] * len, T + 0.16, 0);
+
+        applyAudio(st.fReq, 0.012 + 0.2 * st.amp, 0);
+    }
+
+    function syncMarkers(group, us, len, T, color, size) {
+        while (group.children.length < us.length) {
+            var m = new THREE.Mesh(new THREE.BoxGeometry(size, 0.05, size), new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.35, roughness: 0.5 }));
+            group.add(m);
+        }
+        for (var i = 0; i < group.children.length; i++) {
+            var ch = group.children[i];
+            if (i < us.length) {
+                ch.visible = true;
+                ch.position.set(-len / 2 + us[i] * len, T, 0);
+            } else {
+                ch.visible = false;
+            }
+        }
+    }
+
+    /* ============================================================
+       패널·그래프
+       ============================================================ */
+    var gc = null;
+    function graphSetup() {
+        gc = S.setupCanvas('cv-graph');
+    }
+    function drawGraph() {
+        if (!gc) graphSetup();
+        if (!gc) return;
+        var cv = gc.cv;
+        if (cv.clientWidth > 20 && Math.abs(cv.clientWidth - gc.w) > 2) { graphSetup(); }
+        var ctx = gc.ctx, w = gc.w, h = gc.h;
+        var dark = S.isDark();
+        ctx.clearRect(0, 0, w, h);
+        if (st.mode === 'dop') drawDopGraph(ctx, w, h, dark);
+        else drawResGraph(ctx, w, h, dark);
+    }
+    function drawDopGraph(ctx, w, h, dark) {
+        var padL = 8, padR = 8, padT = 10, padB = 16;
+        var fHi = st.f0 * C_SOUND / Math.max(1, C_SOUND - st.speed);
+        var fLo = st.f0 * C_SOUND / (C_SOUND + st.speed);
+        var pad = Math.max(12, (fHi - fLo) * 0.18);
+        var lo = fLo - pad, hi = fHi + pad;
+        var gridCol = dark ? 'rgba(255,255,255,.14)' : 'rgba(16,32,64,.12)';
+        var txtCol = dark ? '#93a3b8' : '#7b8794';
+        ctx.strokeStyle = gridCol;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(padL, padT, w - padL - padR, h - padT - padB);
+        /* f0 기준선 */
+        var y0 = h - padB - (st.f0 - lo) / (hi - lo) * (h - padT - padB);
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padL, y0);
+        ctx.lineTo(w - padR, y0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = txtCol;
+        ctx.font = '600 9px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('f0', padL + 2, y0 - 3);
+        ctx.textAlign = 'right';
+        ctx.fillText('Hz', w - padR, padT + 8);
+        ctx.textAlign = 'center';
+        ctx.fillText('m', (padL + w - padR) / 2, h - 3);
+        /* 이론 곡선 */
+        function fAt(x) {
+            var dx = -x, dz = st.obsZ;
+            var d = Math.sqrt(dx * dx + dz * dz) || 0.001;
+            var vt = st.speed * dx / d;
+            return st.f0 * C_SOUND / Math.max(C_SOUND * 0.06, C_SOUND - vt);
+        }
+        function px(x) { return padL + (x - ROAD_MIN) / (ROAD_MAX - ROAD_MIN) * (w - padL - padR); }
+        function py(f) { return h - padB - (clamp(f, lo, hi) - lo) / (hi - lo) * (h - padT - padB); }
+        ctx.beginPath();
+        for (var i = 0; i <= 120; i++) {
+            var xx = ROAD_MIN + (ROAD_MAX - ROAD_MIN) * i / 120;
+            var yy = py(fAt(xx));
+            if (i === 0) ctx.moveTo(px(xx), yy); else ctx.lineTo(px(xx), yy);
+        }
+        ctx.strokeStyle = dark ? 'rgba(140,199,255,.55)' : 'rgba(10,132,255,.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        /* 지나온 구간 강조 */
+        ctx.beginPath();
+        for (var j = 0; j <= 120; j++) {
+            var x3 = ROAD_MIN + (st.sx - ROAD_MIN) * j / 120;
+            var y3 = py(fAt(x3));
+            if (j === 0) ctx.moveTo(px(x3), y3); else ctx.lineTo(px(x3), y3);
+        }
+        ctx.strokeStyle = dark ? '#8cc7ff' : '#0a84ff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        /* 현재 위치 점 */
+        ctx.beginPath();
+        ctx.arc(px(st.sx), py(st.fNow), 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff4f4f';
+        ctx.fill();
+    }
+    function drawResGraph(ctx, w, h, dark) {
+        var padL = 8, padR = 8, padT = 10, padB = 16;
+        var fMin = 60, fMax = 1200;
+        var gridCol = dark ? 'rgba(255,255,255,.14)' : 'rgba(16,32,64,.12)';
+        var txtCol = dark ? '#93a3b8' : '#7b8794';
+        ctx.strokeStyle = gridCol;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(padL, padT, w - padL - padR, h - padT - padB);
+        function px(f) { return padL + (f - fMin) / (fMax - fMin) * (w - padL - padR); }
+        function py(a) { return h - padB - a * (h - padT - padB); }
+        ctx.beginPath();
+        ctx.moveTo(px(fMin), py(0));
+        for (var i = 0; i <= 160; i++) {
+            var f = fMin + (fMax - fMin) * i / 160;
+            ctx.lineTo(px(f), py(ampAt(f)));
+        }
+        ctx.lineTo(px(fMax), py(0));
+        ctx.closePath();
+        ctx.fillStyle = dark ? 'rgba(10,132,255,.22)' : 'rgba(10,132,255,.14)';
+        ctx.fill();
+        ctx.beginPath();
+        for (var k = 0; k <= 160; k++) {
+            var f2 = fMin + (fMax - fMin) * k / 160;
+            var y2 = py(ampAt(f2));
+            if (k === 0) ctx.moveTo(px(f2), y2); else ctx.lineTo(px(f2), y2);
+        }
+        ctx.strokeStyle = dark ? '#8cc7ff' : '#0a84ff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        /* 현재 진동수 */
+        var cx = px(st.fReq);
+        ctx.beginPath();
+        ctx.moveTo(cx, padT);
+        ctx.lineTo(cx, h - padB);
+        ctx.strokeStyle = 'rgba(255,79,79,.75)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, py(st.amp), 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff4f4f';
+        ctx.fill();
+        ctx.fillStyle = txtCol;
+        ctx.font = '600 9px system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Hz', w - padR, padT + 8);
+        ctx.textAlign = 'center';
+        ctx.fillText('Hz', (padL + w - padR) / 2, h - 3);
+    }
+
+    function updatePanel() {
+        if (st.mode === 'dop') {
+            setText('lp-title-text', '🚑 도플러 효과');
+            var vt = vTowardNow();
+            var state = (st.speed === 0) ? '정지' : (vt > 1.5 ? '접근 중' : (vt < -1.5 ? '멀어지는 중' : '스쳐 지나감'));
+            setText('lp-state', state);
+            setText('lp-k1', '음원 속력');
+            setText('lp-v1', Math.round(st.speed) + ' m/s');
+            setText('lp-k2', '들리는 진동수');
+            setText('lp-v2', Math.round(st.fNow) + ' Hz');
+            setText('lp-k3', '다가올 때');
+            setText('lp-v3', Math.round(st.f0 * C_SOUND / (C_SOUND - st.speed)) + ' Hz');
+            setText('lp-k4', '멀어질 때');
+            setText('lp-v4', Math.round(st.f0 * C_SOUND / (C_SOUND + st.speed)) + ' Hz');
+            setText('lp-k5', '앞쪽 파장');
+            setText('lp-v5', fix((C_SOUND - st.speed) / st.f0, 2) + ' m');
+            setText('lp-k6', '뒤쪽 파장');
+            setText('lp-v6', fix((C_SOUND + st.speed) / st.f0, 2) + ' m');
+            setText('lp-note', '음원이 다가오면 파면이 앞쪽에 몰려 파장이 짧아지고 진동수가 높아져요. 지나가면 뒤쪽 파장이 길어져 진동수가 낮아집니다. 장면은 관찰하기 쉽도록 실제보다 느리게 움직여요.');
+            setText('dc1-label', '음원 속력');
+            setText('dc1-value', Math.round(st.speed) + ' m/s');
+            setText('dc2-label', '진동수');
+            setText('dc2-value', Math.round(st.fNow) + ' Hz');
+            setText('dc3-label', '파장');
+            setText('dc3-value', fix((C_SOUND - vt) / st.f0, 2) + ' m');
+            setText('guide-tooltip', '관찰자 곁을 구급차가 지나갑니다 — 다가올 때는 높은 소리, 지나가면 낮은 소리로 들려요');
+            setText('val-speed', Math.round(st.speed) + ' m/s');
+            setText('val-f0', Math.round(st.f0) + ' Hz');
+            setText('btn-obs-text', '관찰자 ' + st.obsZ + ' m');
+            setText('btn-play-text', st.playing ? '일시정지' : '재생');
+            var pi = $('btn-play');
+            if (pi) { var ic = pi.querySelector('.btn-icon'); if (ic && ic.textContent !== (st.playing ? '⏸' : '▶')) ic.textContent = st.playing ? '⏸' : '▶'; }
+        } else {
+            var near = nearestRes(st.fReq);
+            setText('lp-title-text', '🎵 소리의 공명');
+            setText('lp-state', st.amp > 0.5 ? '공명!' : '공명 아님');
+            setText('lp-k1', '관 길이');
+            setText('lp-v1', fix(st.L, 2) + ' m');
+            setText('lp-k2', '관 종류');
+            setText('lp-v2', st.tube === 'open' ? '열린 관' : '닫힌 관');
+            setText('lp-k3', '현재 진동수');
+            setText('lp-v3', Math.round(st.fReq) + ' Hz');
+            setText('lp-k4', '이론 공명 진동수');
+            setText('lp-v4', Math.round(near.f) + ' Hz');
+            setText('lp-k5', '배의 수');
+            setText('lp-v5', String(antinodeUs().length));
+            setText('lp-k6', '마디의 수');
+            setText('lp-v6', String(nodeUs().length));
+            setText('lp-note', st.tube === 'open'
+                ? '열린 관은 양 끝이 모두 배라서 L = n·λ/2 일 때 공명해요. 공명점에서 공기 입자가 크게 흔들리고 소리도 커집니다.'
+                : '닫힌 관은 닫힌 끝이 마디, 열린 끝이 배라서 L = (2n-1)·λ/4 일 때 공명해요. 같은 길이에서 열린 관보다 낮은 진동수에서 공명합니다.');
+            setText('dc1-label', '관 길이');
+            setText('dc1-value', fix(st.L, 2) + ' m');
+            setText('dc2-label', '진동수');
+            setText('dc2-value', Math.round(st.fReq) + ' Hz');
+            setText('dc3-label', '공명');
+            setText('dc3-value', st.amp > 0.5 ? '공명!' : '공명 아님');
+            setText('guide-tooltip', '관 길이와 진동수를 맞춰 정상파가 크게 커지는 공명점을 찾아보세요');
+            setText('val-L', fix(st.L, 2) + ' m');
+            setText('val-freq', Math.round(st.fReq) + ' Hz');
+            var chip = $('lp-state');
+            if (chip) { chip.classList.toggle('ok', st.amp > 0.5); chip.classList.toggle('warn', st.amp <= 0.5); }
+        }
+        drawGraph();
+    }
+
+    /* ============================================================
+       조작
+       ============================================================ */
+    var HOME_DOP = { x: -1, y: 40, z: 86, tx: 0, ty: 5, tz: 0, fov: 38, min: 26, max: 150 };
+    var HOME_RES = { x: 0.42, y: 0.78, z: 2.0, tx: 0.06, ty: 0.42, tz: 0, fov: 38, min: 0.9, max: 6 };
+
+    function homeFor(mode) {
+        var v = (mode === 'dop') ? HOME_DOP : HOME_RES;
+        /* 세로 화면에서는 도로가 화면 가운데 오도록 시점을 조금 더 붙인다 */
+        if (window.innerWidth < window.innerHeight) {
+            if (mode === 'dop') return { x: 0, y: 22, z: 58, tx: 0, ty: -12, tz: 0, fov: 38, min: 20, max: 150 };
+            return { x: 0.16, y: 0.56, z: 2.55, tx: 0.02, ty: 0.26, tz: 0, fov: 38, min: 0.8, max: 6 };
+        }
+        return v;
+    }
+
+    function applyHome(v) {
+        var h = S.HOME();
+        h.x = v.x; h.y = v.y; h.z = v.z; h.tx = v.tx; h.ty = v.ty; h.tz = v.tz; h.fov = v.fov;
+        controls.minDistance = v.min;
+        controls.maxDistance = v.max;
+        S.alignCamera(false);
+    }
+
+    function setMode(m) {
+        st.mode = m;
+        gDop.visible = (m === 'dop');
+        gRes.visible = (m === 'res');
+        var cd = $('ctrl-dop'), cr = $('ctrl-res');
+        if (cd) cd.style.display = (m === 'dop') ? 'flex' : 'none';
+        if (cr) cr.style.display = (m === 'res') ? 'flex' : 'none';
+        setOn('btn-mode-dop', m === 'dop');
+        setOn('btn-mode-res', m === 'res');
+        setText('panel-sub', m === 'dop' ? '도플러 효과' : '소리의 공명');
+        var chip = $('lp-state');
+        if (chip) { chip.classList.remove('ok', 'warn'); }
+        applyHome(homeFor(m));
+        lastTxt = {};
+        updatePanel();
+        if (st.sound) {
+            if (m === 'dop') applyAudio(st.fNow, 0.4, 0);
+            else applyAudio(st.fReq, 0.012 + 0.2 * st.amp, 0);
+        }
+    }
+
+    function bindControls() {
+        $('btn-mode-dop').addEventListener('click', function () { setMode('dop'); });
+        $('btn-mode-res').addEventListener('click', function () { setMode('res'); });
+
+        $('btn-play').addEventListener('click', function () {
+            st.playing = !st.playing;
+            updatePanel();
+        });
+        $('btn-again').addEventListener('click', function () {
+            st.legT = st.simT;
+            st.sx = ROAD_MIN;
+            st.lastEmit = st.simT;
+            clearRings();
+            st.playing = true;
+            updatePanel();
+        });
+        $('btn-sound').addEventListener('click', function () { setSound(!st.sound); });
+        $('btn-rsound').addEventListener('click', function () { setSound(!st.sound); });
+        $('btn-obs').addEventListener('click', function () {
+            st.obsZ = st.obsZ === 8 ? 20 : (st.obsZ === 20 ? 40 : 8);
+            updatePanel();
+        });
+        $('rng-speed').addEventListener('input', function () {
+            st.speed = parseFloat(this.value);
+            updatePanel();
+        });
+        $('rng-f0').addEventListener('input', function () {
+            st.f0 = parseFloat(this.value);
+            updatePanel();
+        });
+        $('btn-open').addEventListener('click', function () {
+            st.tube = 'open';
+            setOn('btn-open', true);
+            setOn('btn-closed', false);
+            updatePanel();
+        });
+        $('btn-closed').addEventListener('click', function () {
+            st.tube = 'closed';
+            setOn('btn-open', false);
+            setOn('btn-closed', true);
+            updatePanel();
+        });
+        [1, 2, 3].forEach(function (n) {
+            $('btn-h' + n).addEventListener('click', function () {
+                var f = resList()[n - 1].f;
+                st.fReq = Math.round(clamp(f, 60, 1200));
+                $('rng-freq').value = st.fReq;
+                updatePanel();
+            });
+        });
+        $('rng-L').addEventListener('input', function () {
+            st.L = parseFloat(this.value);
+            updatePanel();
+        });
+        $('rng-freq').addEventListener('input', function () {
+            st.fReq = parseFloat(this.value);
+            updatePanel();
+        });
+    }
+
+    function resetAll() {
+        st.speed = 30;
+        st.f0 = 660;
+        st.obsZ = 8;
+        st.simT = 0;
+        st.legT = 0;
+        st.sx = ROAD_MIN;
+        st.lastEmit = 0;
+        st.playing = true;
+        clearRings();
+        st.tube = 'open';
+        st.L = 0.6;
+        st.fReq = Math.round(C_SOUND / (2 * 0.6));
+        $('rng-speed').value = st.speed;
+        $('rng-f0').value = st.f0;
+        $('rng-L').value = st.L;
+        $('rng-freq').value = st.fReq;
+        setOn('btn-open', true);
+        setOn('btn-closed', false);
+        lastTxt = {};
+        updatePanel();
+    }
+
+    /* ============================================================
+       시작
+       ============================================================ */
+    function build() {
+        buildRoad();
+        buildAmbulance();
+        buildObserver();
+        buildSceneLabels();
+        initRings();
+        buildResonance();
+    }
+
+    S.start({
+        home: { x: HOME_DOP.x, y: HOME_DOP.y, z: HOME_DOP.z, tx: HOME_DOP.tx, ty: HOME_DOP.ty, tz: HOME_DOP.tz, fov: 38 },
+        build: build,
+        update: function (dt) {
+            if (st.mode === 'dop') updateDoppler(dt);
+            else updateResonance(dt);
+            panelTick += dt;
+            if (panelTick > 0.12) { panelTick = 0; updatePanel(); }
+        },
+        reset: resetAll
+    });
+
+    bindControls();
+    applyHome(homeFor('dop'));
+    graphSetup();
+    updatePanel();
+    updateSoundButtons();
+
+    /* 좌측 데이터 패널을 열었을 때 그래프 크기를 다시 잡는다 */
+    var fab = $('lp-fab');
+    if (fab) {
+        fab.addEventListener('click', function () {
+            setTimeout(function () { graphSetup(); drawGraph(); }, 120);
+        });
+    }
+
+    var wasPortrait = window.innerWidth < window.innerHeight;
+    window.addEventListener('resize', function () {
+        var nowPortrait = window.innerWidth < window.innerHeight;
+        if (nowPortrait !== wasPortrait) {
+            wasPortrait = nowPortrait;
+            applyHome(homeFor(st.mode));
+        }
+    });
+
+    document.addEventListener('svl:lang', function () {
+        lastTxt = {};
+        S.redrawLabels();
+        updatePanel();
+        updateSoundButtons();
+    });
+    window.addEventListener('storage', function (e) {
+        if (e.key === 'svlLang') { lastTxt = {}; updatePanel(); updateSoundButtons(); }
+    });
+})();
+
+</script>
+
+<script src="../../common/feedback.js" defer></script>
+<script src="../../common/ui-layout.js" defer></script>
+<script src="../../common/lib/qrcode.min.js" defer></script>
+<script src="../../common/qr-modal.js" defer></script>
+</body>
+</html>
