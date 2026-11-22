@@ -1835,3 +1835,4 @@ Object.assign(window.SVL_I18N_DICT, {
     "우리 팀 {0}위 · {1}점": ["Our team: {0} · {1} points", "私たちのチーム {0}位・{1}点", "我们队第 {0} 名 · {1} 分", "Nuestro equipo: {0} · {1} puntos"],
     "나감": ["Left", "退出", "离开", "Salió"]
 });
+Object.assign(window.SVL_I18N_DICT, {"팀은 자동으로 나누고, 대기실에서 학생·선생님이 바꿀 수 있습니다.": ["Teams are split automatically, and students or the teacher can change them in the waiting room.", "チームは自動で分けられ、待機室で生徒・先生が変えられます。", "队伍会自动分配，学生和老师可以在等待室更换。", "Los equipos se reparten solos y el alumnado o el docente pueden cambiarlos en la sala de espera."]});
