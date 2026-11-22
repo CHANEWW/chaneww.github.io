@@ -1843,6 +1843,12 @@ Object.assign(window.SVL_I18N_DICT, {
   "선생님이 공지를 남기면 여기에 떠요.": ["Your teacher's notice appears here.", "先生がお知らせを残すとここに出ます。", "老师留下公告后会显示在这里。", "Los avisos del docente aparecen aquí."]
 });
 
+/* 지금 우리 반은 — 2차시험 범위 표 머리글(과목 | 범위) */
+Object.assign(window.SVL_I18N_DICT, {
+  "과목": ["Subject", "教科", "科目", "Asignatura"],
+  "범위": ["Scope", "範囲", "范围", "Alcance"]
+});
+
 /* 복셀 과학 탈출 오비 3D(game/voxel_science_obby.html) */
 Object.assign(window.SVL_I18N_DICT, {
  "코인": [
