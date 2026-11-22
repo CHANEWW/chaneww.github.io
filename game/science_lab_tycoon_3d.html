@@ -1237,9 +1237,16 @@ body.dark-mode .quiz-reward { color: #ffd166; }
         var inner = new THREE.Group();
         g.add(inner);
         var anim = BUILDERS[e.id] ? BUILDERS[e.id](inner) : null;
+        /* 레벨이 오르면 바닥에 도는 발광 링이 생긴다 */
+        var aura = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.045, 6, 28),
+            stdMat('#4fd1ff', { emissive: new THREE.Color('#4fd1ff'), emissiveIntensity: 0.8, transparent: true, opacity: 0.55 }));
+        aura.rotation.x = Math.PI / 2;
+        aura.position.y = 0.09;
+        aura.visible = false;
+        g.add(aura);
         /* 해금 직후 등장 연출용 */
         g.scale.set(0.01, 0.01, 0.01);
-        g.userData = { id: e.id, anim: anim, grow: 0, inner: inner };
+        g.userData = { id: e.id, anim: anim, grow: 0, inner: inner, aura: aura, pulse: 0 };
         S.scene.add(g);
         S.eqGroups[e.id] = g;
         return g;
@@ -1357,15 +1364,25 @@ body.dark-mode .quiz-reward { color: #ffd166; }
                 if (!g || !g.visible) return;
                 if (g.userData.grow < 1) {
                     g.userData.grow = Math.min(1, g.userData.grow + dt * 2.6);
-                    var k = g.userData.grow;
-                    var bs = (g.userData.baseScale || 1) * (0.2 + 0.8 * (1 - Math.pow(1 - k, 3)));
-                    g.scale.set(bs, bs, bs);
-                } else {
-                    var s2 = g.userData.baseScale || 1;
-                    g.scale.set(s2, s2, s2);
                 }
+                var k = g.userData.grow;
+                var bs = (g.userData.baseScale || 1) * (0.2 + 0.8 * (1 - Math.pow(1 - k, 3)));
+                if (g.userData.pulse > 0) g.userData.pulse = Math.max(0, g.userData.pulse - dt * 1.5);
+                var pf = 1 + Math.sin(g.userData.pulse * Math.PI * 2) * 0.14 * g.userData.pulse;
+                var fs = bs * pf;
+                g.scale.set(fs, fs, fs);
                 if (g.userData.anim) g.userData.anim(S.t);
                 if (g.userData.inner) g.userData.inner.position.y = Math.sin(S.t * 1.4 + e.index) * 0.02;
+                var aura = g.userData.aura;
+                if (aura) {
+                    var lvl = state.eq[e.id].lvl;
+                    aura.visible = lvl >= 3;
+                    if (aura.visible) {
+                        aura.rotation.z = S.t * 0.6;
+                        aura.material.emissiveIntensity = 0.55 + Math.min(lvl, 20) * 0.06 + 0.18 * Math.sin(S.t * 2.2);
+                        aura.scale.setScalar(1 + Math.min(lvl, 20) * 0.012);
+                    }
+                }
             });
             S.staffViews.forEach(function (v) {
                 if (!v.target) { v.target = pickStaffTarget(); }
@@ -1705,7 +1722,7 @@ body.dark-mode .quiz-reward { color: #ffd166; }
             st.lvl = 1;
             sfxUnlock();
             rebuildLab();
-            if (S.eqGroups[id]) { S.eqGroups[id].userData.grow = 0.02; }
+            if (S.eqGroups[id]) { S.eqGroups[id].userData.grow = 0.02; S.eqGroups[id].userData.pulse = 1; }
             spawnCoin3D();
             toastT('{0}을(를) 해금했어요! 실험실에 세워졌습니다.', e.name);
             saveState();
@@ -1717,6 +1734,7 @@ body.dark-mode .quiz-reward { color: #ffd166; }
             st.lvl++;
             sfxUpgrade();
             applyLevelLook(e);
+            if (S.eqGroups[id]) S.eqGroups[id].userData.pulse = 1;
             toastT('{0} 레벨 {1} 달성 · 초당 {2}', e.name, st.lvl, fmt(eqIncome(e)));
             saveState();
         }
