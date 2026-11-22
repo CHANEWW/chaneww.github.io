@@ -1289,7 +1289,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
        무대 · 공용 재질
        ============================================================ */
     var gP = new THREE.Group();   /* 모드 1 */
-    gP.rotation.y = -0.85;        /* 스크린이 관찰자 쪽을 향하도록 광학대를 돌려 놓는다 */
+    gP.rotation.y = -0.55;        /* 스크린이 관찰자 쪽을 향하도록 광학대를 돌려 놓는다 */
     var gR = new THREE.Group();   /* 모드 2 */
     var gS = new THREE.Group();   /* 모드 3 */
     scene.add(gP); scene.add(gR); scene.add(gS);
@@ -1324,7 +1324,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             var m = pool[used];
             if (!m) {
                 m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
-                    map: beamTex, transparent: true, blending: THREE.AdditiveBlending,
+                    map: beamTex, transparent: true,
                     depthWrite: false, side: THREE.DoubleSide
                 }));
                 m.renderOrder = 12;
@@ -1356,7 +1356,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         var geo = new THREE.ExtrudeGeometry(sh, { depth: PRISM_D, bevelEnabled: false, curveSegments: 1 });
         geo.translate(0, 0, -PRISM_D / 2);
         var glass = new THREE.MeshPhysicalMaterial({
-            color: tint || 0xdff0ff, transparent: true, opacity: 0.30,
+            color: tint || 0xd8ecff, transparent: true, opacity: 0.38,
             roughness: 0.04, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.03,
             side: THREE.DoubleSide, depthWrite: false
         });
@@ -1365,7 +1365,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         mesh.renderOrder = 8;
         g.add(mesh);
         var edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo),
-            new THREE.LineBasicMaterial({ color: 0x8fb8e0, transparent: true, opacity: 0.85 }));
+            new THREE.LineBasicMaterial({ color: 0x7aa9d6, transparent: true, opacity: 1 }));
         g.add(edge);
         g.userData.glass = glass;
         if (scale) g.scale.setScalar(scale);
@@ -1394,7 +1394,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     screenCanvas.width = 512; screenCanvas.height = 512;
     var screenTex = new THREE.CanvasTexture(screenCanvas);
     screenTex.minFilter = THREE.LinearFilter;
-    var SCREEN_W = 2.2, SCREEN_H = 1.4, SCREEN_D = 8.6;
+    var SCREEN_W = 1.9, SCREEN_H = 1.2, SCREEN_D = 7.5;
     var screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H),
         new THREE.MeshBasicMaterial({ map: screenTex }));
     screenMesh.renderOrder = 5;
@@ -1467,56 +1467,61 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     /* 7색 대표 파장 (스펙트럼 이름표) */
     var SP7 = [660, 610, 580, 540, 480, 455, 420];
 
-    var pState = { srcBeam: [], fan: [], out: [], band: [] };
+    var pState = {};
+
+    function raySeg(BL, p0, p1, color, w, op) {
+        var glow = (color === 0xffffff) ? 0x9dbfdd : color;
+        BL.seg(p0, p1, glow, w * 2.7, 0.30 * (op == null ? 1 : op));
+        BL.seg(p0, p1, color, w, op == null ? 0.95 : op);
+    }
 
     function rebuildPrism() {
         var mat = st.mat, ang = st.angle;
-        var srcs = (st.src === 'white') ? null : {
-            red: 660, green: 540, blue: 455
-        }[st.src];
+        var srcs = (st.src === 'white') ? null : { red: 660, green: 540, blue: 455 }[st.src];
 
         beamsP.begin(); beamsPOut.begin();
 
         /* 입사광 */
         var mid = tracePrism(mat, 550, ang);
         var d0 = mid.d0;
-        var srcPos = vsub(ENT, vmul(d0, 5.4));
-        lampGrp.position.set(srcPos[0] - 0.3, srcPos[1], 0);
+        var srcPos = vsub(ENT, vmul(d0, 5.0));
+        lampGrp.position.set(srcPos[0] - 0.32 * d0[0], srcPos[1] - 0.32 * d0[1], 0);
         lampGrp.rotation.z = Math.atan2(d0[1], d0[0]);
 
         var whiteCol = 0xffffff;
         if (st.src === 'red') whiteCol = wlHex(660);
         else if (st.src === 'green') whiteCol = wlHex(540);
         else if (st.src === 'blue') whiteCol = wlHex(455);
-        beamsP.seg([srcPos[0], srcPos[1], 0], [ENT[0], ENT[1], 0], whiteCol, 0.16, 0.95);
+        raySeg(beamsP, [srcPos[0], srcPos[1], 0], [ENT[0], ENT[1], 0], whiteCol, 0.075, 0.95);
         lampGlow.material.color.setHex(whiteCol);
 
         /* 내부·출사 광선 */
-        var land = [], lam = [];
+        var land = [];
         if (srcs) {
             var t1 = tracePrism(mat, srcs, ang);
             if (t1.ok) {
-                beamsP.seg([ENT[0], ENT[1], 0], [t1.exit[0], t1.exit[1], 0], whiteCol, 0.13, 0.85);
+                raySeg(beamsP, [ENT[0], ENT[1], 0], [t1.exit[0], t1.exit[1], 0], whiteCol, 0.06, 0.9);
                 var pEnd = [t1.exit[0] + t1.d2[0] * SCREEN_D, t1.exit[1] + t1.d2[1] * SCREEN_D, 0];
-                beamsPOut.seg([t1.exit[0], t1.exit[1], 0], pEnd, whiteCol, 0.14, 0.9);
+                raySeg(beamsPOut, [t1.exit[0], t1.exit[1], 0], pEnd, whiteCol, 0.065, 0.9);
                 land.push({ p: pEnd, wl: srcs });
             }
         } else {
-            var N = 64;
+            var N = 72;
             for (var i = 0; i < N; i++) {
                 var wl = 392 + (742 - 392) * i / (N - 1);
                 var t = tracePrism(mat, wl, ang);
                 if (!t.ok) continue;
-                var c = wlHex(wl);
-                beamsP.seg([ENT[0], ENT[1], 0], [t.exit[0], t.exit[1], 0], c, 0.085, 0.5);
                 var e2 = [t.exit[0] + t.d2[0] * SCREEN_D, t.exit[1] + t.d2[1] * SCREEN_D, 0];
-                beamsPOut.seg([t.exit[0], t.exit[1], 0], e2, c, 0.075, 0.42);
                 land.push({ p: e2, wl: wl });
+                if (i % 3 !== 0 && i !== N - 1) continue;
+                var c = wlHex(wl);
+                raySeg(beamsP, [ENT[0], ENT[1], 0], [t.exit[0], t.exit[1], 0], c, 0.042, 0.8);
+                raySeg(beamsPOut, [t.exit[0], t.exit[1], 0], e2, c, 0.04, 0.78);
             }
         }
         beamsP.end(); beamsPOut.end();
 
-        /* 스크린 자리: 초록(550nm) 광선에 수직 */
+        /* 스크린 자리: 초록(550 nm) 광선에 수직 */
         var ref = tracePrism(mat, 550, ang);
         if (!ref.ok) ref = mid;
         var dir = ref.d2;
@@ -1532,19 +1537,19 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = 'source-over';
         var bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#0a0f18'); bg.addColorStop(1, '#060a11');
+        bg.addColorStop(0, '#0b111c'); bg.addColorStop(1, '#060a11');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
         ctx.globalCompositeOperation = 'lighter';
         land.forEach(function (L) {
             var off = new THREE.Vector3(L.p[0] - cen[0], L.p[1] - cen[1], 0).dot(up);
             var v = 0.5 - off / SCREEN_H;
             var y = v * H;
-            var g = ctx.createLinearGradient(0, y - 12, 0, y + 12);
+            var g = ctx.createLinearGradient(0, y - 9, 0, y + 9);
             g.addColorStop(0, wlCss(L.wl, 0));
-            g.addColorStop(0.5, wlCss(L.wl, 0.9));
+            g.addColorStop(0.5, wlCss(L.wl, 0.95));
             g.addColorStop(1, wlCss(L.wl, 0));
             ctx.fillStyle = g;
-            ctx.fillRect(W * 0.06, y - 12, W * 0.88, 24);
+            ctx.fillRect(W * 0.05, y - 9, W * 0.90, 18);
         });
         ctx.globalCompositeOperation = 'source-over';
         screenTex.needsUpdate = true;
@@ -1560,7 +1565,6 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         pState.spread = Math.abs(pState.devv - pState.devr);
         pState.tir = vr.tir || vv.tir;
 
-        /* 광원 위치 라벨·프리즘 라벨은 고정 */
         updateLabelsP();
     }
 
