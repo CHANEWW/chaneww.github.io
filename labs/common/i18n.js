@@ -1836,3 +1836,8 @@ Object.assign(window.SVL_I18N_DICT, {
     "나감": ["Left", "退出", "离开", "Salió"]
 });
 Object.assign(window.SVL_I18N_DICT, {"팀은 자동으로 나누고, 대기실에서 학생·선생님이 바꿀 수 있습니다.": ["Teams are split automatically, and students or the teacher can change them in the waiting room.", "チームは自動で分けられ、待機室で生徒・先生が変えられます。", "队伍会自动分配，学生和老师可以在等待室更换。", "Los equipos se reparten solos y el alumnado o el docente pueden cambiarlos en la sala de espera."]});
+Object.assign(window.SVL_I18N_DICT, {
+  "{0} 범위": ["{0} scope", "{0}の範囲", "{0} 范围", "Alcance de {0}"],
+  "선생님이 과목별 범위를 넣으면 여기에 떠요.": ["Your teacher's subject-by-subject scope appears here.", "先生が教科ごとの範囲を入れるとここに出ます。", "老师填入各科范围后会显示在这里。", "El alcance por asignatura que ponga el docente aparece aquí."],
+  "선생님이 공지를 남기면 여기에 떠요.": ["Your teacher's notice appears here.", "先生がお知らせを残すとここに出ます。", "老师留下公告后会显示在这里。", "Los avisos del docente aparecen aquí."]
+});
