@@ -977,8 +977,8 @@ window.SVL = (function () {
         /* 열화상 광원 */
         mouseHeat.material.opacity = (mode === 'snake') ? (0.35 + STATE.temp / 40 * 0.6) : 0;
 
-        /* 카메라 시점 */
-        moveCameraTo(mode);
+        /* 카메라 시점 — 동물이 바뀔 때만 옮긴다(슬라이더 조작은 잡은 시점을 유지) */
+        if (mode !== camMode) moveCameraTo(mode);
         drawSpectrum();
         updateWaveLabel();
         S.setHint(hintFor(mode), false);
@@ -993,8 +993,12 @@ window.SVL = (function () {
     }
 
     /* ---------- 카메라 시점 ---------- */
+    /* camWanted: 목표 시점 · camMoving: 목표로 자동 이동 중인가 · camHeld: 사용자가 직접 잡은 시점인가 */
     var camWanted = new THREE.Vector3(2.2, 2.4, 7.4);
-    function moveCameraTo(mode) {
+    var camMoving = false, camHeld = false, camMode = null;
+
+    /* 목표 시점만 계산한다 (카메라는 아직 움직이지 않는다) */
+    function updateWanted(mode) {
         if (mode === 'human') camWanted.set(2.0, 2.3, 7.0);
         else if (mode === 'dog') camWanted.set(1.7, 0.95, 6.4);
         else if (mode === 'bee') camWanted.set(1.2, 3.6, 5.2);
@@ -1010,13 +1014,27 @@ window.SVL = (function () {
         camera.updateProjectionMatrix();
         controls.target.set(0, mode === 'bee' || mode === 'fly' ? 0.8 : 0.9, 0.2);
     }
-    /* 부드러운 이동 */
-    var camMoving = false;
+
+    /* 동물 전환·시점정렬·초기화에서만 목표 시점으로 부드럽게 이동을 시작한다 */
+    function moveCameraTo(mode) {
+        updateWanted(mode);
+        camMode = mode;
+        camHeld = false;
+        camMoving = camera.position.distanceTo(camWanted) > 0.02;
+    }
+
+    /* 사용자가 드래그·줌을 시작하면 즉시 자동 이동을 끈다 — 잡은 시점은 되돌리지 않는다 */
+    controls.addEventListener('start', function () {
+        camMoving = false;
+        camHeld = true;
+    });
+
+    /* 부드러운 이동: 자동 이동 중일 때만 목표로 접근하고, 도달하면 멈춘다 */
     S.onFrame(function (dt) {
-        var d = camera.position.distanceTo(camWanted);
-        if (d > 0.02) {
-            camera.position.lerp(camWanted, Math.min(1, dt * 3.2));
-        }
+        if (!camMoving) return;
+        if (camHeld) { camMoving = false; return; }
+        if (camera.position.distanceTo(camWanted) <= 0.02) { camMoving = false; return; }
+        camera.position.lerp(camWanted, Math.min(1, dt * 3.2));
     });
 
     /* ---------- 파장 스펙트럼 그래프 ---------- */
@@ -1193,10 +1211,13 @@ window.SVL = (function () {
 
     /* ---------- 시점 ---------- */
     S.setAlign(function () {
-        camera.position.copy(camWanted);
+        moveCameraTo(STATE.eye);   /* 부드럽게 이동한 뒤 멈춘다 */
         controls.update();
     });
-    S.setFit(function () { S.setAlign(); });
+    S.setFit(function () {
+        if (camHeld) return;       /* 사용자가 잡은 시점은 창 크기 변화로 되돌리지 않는다 */
+        moveCameraTo(STATE.eye);
+    });
     S.setReset(function () {
         STATE.eye = 'human'; STATE.light = 1; STATE.temp = 24; STATE.wave = 0;
         $('rLight').value = 100; $('rTemp').value = 24; $('rWave').value = 0;
@@ -1204,7 +1225,7 @@ window.SVL = (function () {
         $('graphPanel').classList.remove('show');
         $('btnGraph').textContent = '📊 파장 감도 그래프 보기';
         applyEye('human');
-        camera.position.copy(camWanted);
+        moveCameraTo('human');     /* 모드가 이미 사람이어도 시점은 되돌린다 */
         controls.update();
         S.setHint('🔄 사람의 눈으로 되돌렸습니다.', false);
     });
