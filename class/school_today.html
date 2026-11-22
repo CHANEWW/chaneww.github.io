@@ -349,6 +349,7 @@ body.dark-mode .verybad{color:#ff9b8f}
         sch: {},        /* 학교키 → {rows:[], at:ms} */
         wx: null, air: null, wxAt: 0,
         weekOff: null,  /* 주간 시간표: 0 = 이번 주, 1 = 다음 주 (null = 아직 안 정함) */
+        weekPicked: false,  /* 사용자가 주 전환을 직접 눌렀는지 — 자동 보정하지 않는다 */
         ttCtx: null,
         err: {},        /* 'comci:munsan' → 문구 */
         loading: {},
@@ -941,7 +942,7 @@ body.dark-mode .verybad{color:#ff9b8f}
         } else {
             big.textContent = durText(nx.startIn);
             label.textContent = nx.today ? tr('다음 수업까지') : tr('다음 등교일 수업까지');
-            if (pl.todayIsSchool && pl.today && pl.today.lessons.length) {
+            if (!nx.today && pl.todayIsSchool && pl.today && pl.today.lessons.length) {
                 st.appendChild(el('span', 'hero-tag', tr('오늘 수업 끝')));
             }
         }
@@ -1012,8 +1013,10 @@ body.dark-mode .verybad{color:#ff9b8f}
         if (S.weekOff == null && P) {
             S.weekOff = ((schoolNow().wd === 0 || schoolNow().wd === 6) && hasNext) ? 1 : 0;
         }
-        if (S.weekOff === 1 && !hasNext) S.weekOff = 0;
-        if (S.weekOff === 0 && !hasThis) S.weekOff = hasNext ? 1 : 0;
+        if (!S.weekPicked) {
+            if (S.weekOff === 1 && !hasNext) S.weekOff = 0;
+            if (S.weekOff === 0 && !hasThis) S.weekOff = hasNext ? 1 : 0;
+        }
         sw.hidden = !(hasThis && hasNext);
         var wbs = sw.querySelectorAll('button[data-wk]');
         for (var b = 0; b < wbs.length; b++) {
@@ -1089,6 +1092,14 @@ body.dark-mode .verybad{color:#ff9b8f}
         }
         maxP = Math.max(1, Math.min(7, maxP));
         var lunch = P.lunch(maxP);
+        /* 주간에 마지막 교시가 모두 비어 있으면 줄을 덜어 낸다(점심 앞 교시까지는 남긴다) */
+        for (var q = maxP; q > 1; q--) {
+            if (lunch && q <= lunch.after) break;
+            var anyQ = false;
+            for (d = 0; d < 5; d++) if (pm[d][q]) { anyQ = true; break; }
+            if (anyQ) break;
+            maxP = q - 1;
+        }
 
         /* 머리글 */
         var thead = el('thead'), htr = el('tr');
@@ -1430,6 +1441,7 @@ body.dark-mode .verybad{color:#ff9b8f}
         if (!SCHOOLS[k]) k = 'munsan';
         S.school = k;
         S.weekOff = null;
+        S.weekPicked = false;
         applyTeacher(k);
         if (save) lsSet(SCHOOL_KEY, k);
         S.err = {};
@@ -1528,6 +1540,7 @@ body.dark-mode .verybad{color:#ff9b8f}
             var w = +b.getAttribute('data-wk') ? 1 : 0;
             if (w === S.weekOff) return;
             S.weekOff = w;
+            S.weekPicked = true;
             renderTimeline();
         });
         $('#bSet').addEventListener('click', openSettings);
