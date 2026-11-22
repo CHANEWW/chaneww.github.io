@@ -2296,3 +2296,687 @@ Object.assign(window.SVL_I18N_DICT, {
   "¿Qué no puede fabricar una planta directamente con la fotosíntesis?"
  ]
 });
+
+/* ==== element_crafting_table i18n ==== */
+/* 원소 조합 크래프팅 테이블(game/element_crafting_table.html) — 채굴·제작대·도감·퀘스트·퀴즈 문구 */
+Object.assign(window.SVL_I18N_DICT, {
+ "⚗️ 원소 조합 크래프팅 테이블": [
+  "⚗️ Element Crafting Table",
+  "⚗️ 元素クラフトテーブル",
+  "⚗️ 元素合成台",
+  "⚗️ Mesa de creación de elementos"
+ ],
+ "원소 조합 크래프팅 테이블 3D": [
+  "Element Crafting Table 3D",
+  "元素クラフトテーブル 3D",
+  "元素合成台 3D",
+  "Mesa de creación de elementos 3D"
+ ],
+ "⛏️ 원소 채굴": [
+  "⛏️ Element mining",
+  "⛏️ 元素の採掘",
+  "⛏️ 元素采集",
+  "⛏️ Extraer elementos"
+ ],
+ "광석을 세 번 캐면 원소 블록이 하나 나와요. 잠시 뒤 새 광석이 생깁니다.": [
+  "Tap an ore three times to get one element block. A new ore appears after a moment.",
+  "鉱石を3回たたくと元素ブロックが1つ出ます。しばらくすると新しい鉱石が現れます。",
+  "敲击矿石三次就能得到一块元素，片刻后会出现新的矿石。",
+  "Toca un mineral tres veces y obtendrás un bloque de elemento. Al poco tiempo aparece otro."
+ ],
+ "🧪 과학 퀴즈로 원소 받기": [
+  "🧪 Earn elements with a science quiz",
+  "🧪 科学クイズで元素をもらう",
+  "🧪 做科学问答得元素",
+  "🧪 Gana elementos con un cuestionario"
+ ],
+ "🎒 원소 가방": [
+  "🎒 Element bag",
+  "🎒 元素バッグ",
+  "🎒 元素背包",
+  "🎒 Mochila de elementos"
+ ],
+ "원소를 고른 뒤 제작대 칸을 누르면 놓입니다. 칸을 다시 누르면 가방으로 돌아와요.": [
+  "Pick an element, then tap a crafting slot to place it. Tap the slot again to put it back.",
+  "元素を選んでクラフトのマスを押すと置けます。もう一度押すとバッグに戻ります。",
+  "选择元素后点击合成格即可放置，再点一次就放回背包。",
+  "Elige un elemento y toca una casilla para colocarlo; toca otra vez para devolverlo."
+ ],
+ "원소 광석": [
+  "Element ore",
+  "元素の鉱石",
+  "元素矿石",
+  "Mineral de elemento"
+ ],
+ "⚗️ 3×3 제작대": [
+  "⚗️ 3×3 crafting table",
+  "⚗️ 3×3 クラフト台",
+  "⚗️ 3×3 合成台",
+  "⚗️ Mesa 3×3"
+ ],
+ "🔄 비우기": [
+  "🔄 Clear",
+  "🔄 空にする",
+  "🔄 清空",
+  "🔄 Vaciar"
+ ],
+ "⚗️ 조합하기": [
+  "⚗️ Craft",
+  "⚗️ 合成する",
+  "⚗️ 合成",
+  "⚗️ Crear"
+ ],
+ "제작대 칸": [
+  "Crafting slot",
+  "クラフトのマス",
+  "合成格",
+  "Casilla de creación"
+ ],
+ "원소를 골라 3×3 제작대에 놓아 보세요.": [
+  "Pick an element and place it on the 3×3 table.",
+  "元素を選んで3×3のクラフト台に置いてみましょう。",
+  "选择元素放到 3×3 合成台上。",
+  "Elige un elemento y colócalo en la mesa 3×3."
+ ],
+ "아직 레시피와 달라요": [
+  "Not a recipe yet",
+  "まだレシピと違います",
+  "还不符合配方",
+  "Todavía no coincide"
+ ],
+ "제작대에 원소를 먼저 놓아 주세요.": [
+  "Place some elements on the table first.",
+  "まずクラフト台に元素を置いてください。",
+  "请先在合成台上放置元素。",
+  "Coloca primero elementos en la mesa."
+ ],
+ "이 조합으로는 만들어지지 않아요. 레시피의 개수를 확인해 보세요.": [
+  "This combination does not make anything. Check the recipe counts.",
+  "この組み合わせでは作れません。レシピの数を確認しましょう。",
+  "这个组合做不出东西。请核对配方的数量。",
+  "Esta combinación no crea nada. Revisa las cantidades de la receta."
+ ],
+ "제작대를 비우고 원소를 가방으로 돌려놨어요.": [
+  "Cleared the table and returned the elements to your bag.",
+  "クラフト台を空にして元素をバッグに戻しました。",
+  "已清空合成台，元素放回背包。",
+  "Mesa vaciada y elementos devueltos a la mochila."
+ ],
+ "먼저 원소를 고르세요.": [
+  "Pick an element first.",
+  "先に元素を選んでください。",
+  "请先选择元素。",
+  "Elige primero un elemento."
+ ],
+ "새 화합물을 도감에 등록했어요!": [
+  "New compound added to your collection!",
+  "新しい化合物を図鑑に登録しました！",
+  "新化合物已登记到图鉴！",
+  "¡Nuevo compuesto añadido a la colección!"
+ ],
+ "{0} {1} 완성!": [
+  "{0} {1} complete!",
+  "{0} {1} 完成！",
+  "{0} {1} 完成！",
+  "¡{0} {1} listo!"
+ ],
+ "📖 도감": [
+  "📖 Collection",
+  "📖 図鑑",
+  "📖 图鉴",
+  "📖 Colección"
+ ],
+ "📜 레시피": [
+  "📜 Recipes",
+  "📜 レシピ",
+  "📜 配方",
+  "📜 Recetas"
+ ],
+ "🎯 퀘스트": [
+  "🎯 Quests",
+  "🎯 クエスト",
+  "🎯 任务",
+  "🎯 Misiones"
+ ],
+ "조합에 성공하면 만든 분자를 여기서 3D로 돌려 볼 수 있어요.": [
+  "When a craft succeeds, you can spin the molecule here in 3D.",
+  "合成に成功すると、できた分子をここで3Dで回して見られます。",
+  "合成成功后，可以在这里把生成的分子旋转着看。",
+  "Cuando aciertes, podrás girar la molécula en 3D aquí."
+ ],
+ "도감 {0} / {1}": [
+  "Collection {0} / {1}",
+  "図鑑 {0} / {1}",
+  "图鉴 {0} / {1}",
+  "Colección {0} / {1}"
+ ],
+ "미발견": [
+  "Undiscovered",
+  "未発見",
+  "未发现",
+  "Sin descubrir"
+ ],
+ "아직 만들지 않았어요": [
+  "Not made yet",
+  "まだ作っていません",
+  "还没有合成",
+  "Aún no lo has creado"
+ ],
+ "3D로 보기": [
+  "View in 3D",
+  "3Dで見る",
+  "以 3D 查看",
+  "Ver en 3D"
+ ],
+ "만든 화합물을 누르면 3D 미리보기로 돌려 볼 수 있어요.": [
+  "Tap a compound you have made to see it in 3D.",
+  "作った化合物を押すと3Dプレビューで回せます。",
+  "点击已合成的化合物，可在 3D 预览中旋转查看。",
+  "Toca un compuesto ya creado para verlo en 3D."
+ ],
+ "필요한 원소를 미리 보고 제작대에 놓아 보세요. 순서는 상관없고 개수만 맞으면 됩니다.": [
+  "Check the elements you need and place them on the table. Order does not matter, only the counts.",
+  "必要な元素を確かめてクラフト台に置いてみましょう。順番は関係なく、数だけ合えば作れます。",
+  "先看看需要的元素再放到合成台上。位置无所谓，只要数量对就行。",
+  "Mira los elementos necesarios y colócalos en la mesa. El orden no importa, solo las cantidades."
+ ],
+ "아직 만든 화합물이 없어요.": [
+  "No compound made yet.",
+  "まだ作った化合物はありません。",
+  "还没有合成化合物。",
+  "Todavía no hay compuestos."
+ ],
+ "{0}을(를) 만들면 3D로 볼 수 있어요.": [
+  "Craft {0} to view it in 3D.",
+  "{0}を作ると3Dで見られます。",
+  "合成 {0} 后就能以 3D 查看。",
+  "Crea {0} para verlo en 3D."
+ ],
+ "보상": [
+  "Reward",
+  "報酬",
+  "奖励",
+  "Recompensa"
+ ],
+ "광부의 첫걸음": [
+  "First steps as a miner",
+  "鉱夫の第一歩",
+  "矿工的第一步",
+  "Primeros pasos como minero"
+ ],
+ "광석에서 원소 블록 6개 캐기": [
+  "Mine 6 element blocks from ore",
+  "鉱石から元素ブロックを6個採る",
+  "从矿石中采到 6 块元素",
+  "Extrae 6 bloques de elemento"
+ ],
+ "물을 만들어라": [
+  "Make water",
+  "水を作れ",
+  "制造水",
+  "Crea agua"
+ ],
+ "H₂O 완성하기": [
+  "Craft H₂O",
+  "H₂O を完成させる",
+  "完成 H₂O",
+  "Consigue H₂O"
+ ],
+ "기체 분자": [
+  "Gas molecules",
+  "気体の分子",
+  "气体分子",
+  "Moléculas de gas"
+ ],
+ "H₂, O₂ 완성하기": [
+  "Craft H₂ and O₂",
+  "H₂、O₂ を完成させる",
+  "完成 H₂、O₂",
+  "Consigue H₂ y O₂"
+ ],
+ "소금과 탄산 기체": [
+  "Salt and carbon dioxide",
+  "塩と炭酸ガス",
+  "盐与碳酸气体",
+  "Sal y gas carbónico"
+ ],
+ "NaCl, CO₂ 완성하기": [
+  "Craft NaCl and CO₂",
+  "NaCl、CO₂ を完成させる",
+  "完成 NaCl、CO₂",
+  "Consigue NaCl y CO₂"
+ ],
+ "냄새와 불꽃": [
+  "Smells and flames",
+  "においと炎",
+  "气味与火焰",
+  "Olores y llamas"
+ ],
+ "NH₃, CH₄ 완성하기": [
+  "Craft NH₃ and CH₄",
+  "NH₃、CH₄ を完成させる",
+  "完成 NH₃、CH₄",
+  "Consigue NH₃ y CH₄"
+ ],
+ "금속의 산화": [
+  "Oxidising metals",
+  "金属の酸化",
+  "金属的氧化",
+  "Oxidación de metales"
+ ],
+ "CuO, Fe₂O₃ 완성하기": [
+  "Craft CuO and Fe₂O₃",
+  "CuO、Fe₂O₃ を完成させる",
+  "完成 CuO、Fe₂O₃",
+  "Consigue CuO y Fe₂O₃"
+ ],
+ "산과 광물": [
+  "Acids and minerals",
+  "酸と鉱物",
+  "酸与矿物",
+  "Ácidos y minerales"
+ ],
+ "CaCO₃, H₂SO₄ 완성하기": [
+  "Craft CaCO₃ and H₂SO₄",
+  "CaCO₃、H₂SO₄ を完成させる",
+  "完成 CaCO₃、H₂SO₄",
+  "Consigue CaCO₃ y H₂SO₄"
+ ],
+ "도감 완성": [
+  "Complete the collection",
+  "図鑑コンプリート",
+  "集齐图鉴",
+  "Completa la colección"
+ ],
+ "화합물 12종 모두 완성하기": [
+  "Craft all 12 compounds",
+  "12種類の化合物をすべて完成させる",
+  "合成全部 12 种化合物",
+  "Crea los 12 compuestos"
+ ],
+ "퀘스트 달성: {0} · 보상 {1}": [
+  "Quest complete: {0} · reward {1}",
+  "クエスト達成：{0}・報酬 {1}",
+  "任务完成：{0} · 奖励 {1}",
+  "Misión cumplida: {0} · recompensa {1}"
+ ],
+ "퀘스트 달성: {0}": [
+  "Quest complete: {0}",
+  "クエスト達成：{0}",
+  "任务完成：{0}",
+  "Misión cumplida: {0}"
+ ],
+ "🎯 다음 목표": [
+  "🎯 Next goal",
+  "🎯 次の目標",
+  "🎯 下一个目标",
+  "🎯 Próximo objetivo"
+ ],
+ "퀘스트 보기": [
+  "View quests",
+  "クエストを見る",
+  "查看任务",
+  "Ver misiones"
+ ],
+ "🎉 모든 퀘스트를 달성했어요!": [
+  "🎉 All quests complete!",
+  "🎉 すべてのクエストを達成しました！",
+  "🎉 已达成全部任务！",
+  "🎉 ¡Todas las misiones cumplidas!"
+ ],
+ "수소 기체": [
+  "Hydrogen gas",
+  "水素ガス",
+  "氢气",
+  "Gas hidrógeno"
+ ],
+ "소금": [
+  "Salt",
+  "塩",
+  "盐",
+  "Sal"
+ ],
+ "황산": [
+  "Sulfuric acid",
+  "硫酸",
+  "硫酸",
+  "Ácido sulfúrico"
+ ],
+ "산화 구리": [
+  "Copper oxide",
+  "酸化銅",
+  "氧化铜",
+  "Óxido de cobre"
+ ],
+ "산화 철": [
+  "Iron oxide",
+  "酸化鉄",
+  "氧化铁",
+  "Óxido de hierro"
+ ],
+ "이산화 황": [
+  "Sulfur dioxide",
+  "二酸化硫黄",
+  "二氧化硫",
+  "Dióxido de azufre"
+ ],
+ "우주에서 가장 흔하고 가장 가벼운 기체예요. 불꽃을 대면 작은 폭발음과 함께 타고, 물을 전기 분해하면 (-)극에서 나옵니다.": [
+  "The lightest and most common gas in the universe. It burns with a small pop when a flame is held to it, and forms at the (−) electrode when water is electrolysed.",
+  "宇宙で最も多く、最も軽い気体です。炎を近づけると小さな音を立てて燃え、水を電気分解すると(−)極から出ます。",
+  "宇宙中最常见、最轻的气体。靠近火焰会发出轻微爆鸣声燃烧，电解水时从(−)极产生。",
+  "El gas más ligero y abundante del universo. Arde con un pequeño estallido al acercarle una llama y se forma en el electrodo (−) al electrolizar el agua."
+ ],
+ "물질이 타는 것을 돕는 기체예요. 공기의 약 21%를 차지하고, 물을 전기 분해하면 (+)극에서 나옵니다.": [
+  "A gas that helps other materials burn. It makes up about 21% of the air and forms at the (+) electrode when water is electrolysed.",
+  "物が燃えるのを助ける気体です。空気の約21%を占め、水を電気分解すると(+)極から出ます。",
+  "帮助物质燃烧的气体。约占空气的 21%，电解水时从(+)极产生。",
+  "Un gas que ayuda a que otras sustancias ardan. Supone el 21 % del aire y se forma en el electrodo (+) al electrolizar el agua."
+ ],
+ "수소 원자 2개와 산소 원자 1개가 104.5°로 굽은 분자예요. 극성이 있어 많은 물질을 녹이고, 4 °C에서 밀도가 가장 큽니다.": [
+  "Two hydrogen atoms and one oxygen atom bent at 104.5°. Its polarity dissolves many substances, and water is densest at 4 °C.",
+  "水素原子2個と酸素原子1個が104.5°に曲がった分子です。極性があり多くの物質を溶かし、4 °Cで密度が最大になります。",
+  "两个氢原子和一个氧原子以 104.5° 弯曲结合。具有极性，能溶解许多物质，4 °C 时密度最大。",
+  "Dos átomos de hidrógeno y uno de oxígeno doblados a 104.5°. Su polaridad disuelve muchas sustancias y el agua es más densa a 4 °C."
+ ],
+ "나트륨 이온(Na⁺)과 염소 이온(Cl⁻)이 전자를 주고받아 만든 이온 결합 물질이에요. 물에 녹으면 전류가 흐릅니다.": [
+  "An ionic compound made when sodium ions (Na⁺) and chloride ions (Cl⁻) exchange electrons. Dissolved in water, it lets current flow.",
+  "ナトリウムイオン(Na⁺)と塩化物イオン(Cl⁻)が電子をやり取りしてできたイオン結合の物質です。水に溶けると電流が流れます。",
+  "钠离子（Na⁺）与氯离子（Cl⁻）交换电子形成的离子化合物。溶于水后能导电。",
+  "Un compuesto iónico formado cuando los iones sodio (Na⁺) y cloruro (Cl⁻) intercambian electrones. Disuelto en agua, permite el paso de la corriente."
+ ],
+ "탄소 1개와 산소 2개가 일직선으로 결합한 분자예요. 탄산 칼슘에 묽은 염산을 부으면 생기고, 석회수를 뿌옇게 만듭니다.": [
+  "One carbon atom and two oxygen atoms in a straight line. It forms when dilute hydrochloric acid meets calcium carbonate and turns limewater cloudy.",
+  "炭素1個と酸素2個が一直線に結合した分子です。炭酸カルシウムにうすい塩酸をかけると発生し、石灰水を白くにごらせます。",
+  "一个碳原子和两个氧原子直线排列。稀盐酸与碳酸钙反应时产生，能使石灰水变浑浊。",
+  "Un carbono y dos oxígenos en línea recta. Se forma al añadir ácido clorhídrico diluido al carbonato de calcio y enturbia el agua de cal."
+ ],
+ "질소와 수소가 결합한 자극적인 냄새의 기체예요. 물에 잘 녹아 염기성을 나타냅니다.": [
+  "A sharp-smelling gas of nitrogen and hydrogen. It dissolves well in water and shows basic properties.",
+  "窒素と水素が結びついた刺激臭のある気体です。水によく溶け、塩基性を示します。",
+  "氮与氢结合的有刺激性气味的气体。易溶于水，呈碱性。",
+  "Un gas de olor penetrante formado por nitrógeno e hidrógeno. Se disuelve bien en agua y muestra carácter básico."
+ ],
+ "탄소 1개에 수소 4개가 정사면체로 붙은 천연 가스의 주성분이에요. 연소하면 이산화 탄소와 물이 됩니다.": [
+  "The main gas of natural gas, with one carbon and four hydrogens in a tetrahedron. Burning it gives carbon dioxide and water.",
+  "炭素1個に水素4個が正四面体に結合した天然ガスの主成分です。燃えると二酸化炭素と水になります。",
+  "天然气的主要成分，一个碳和四个氢呈四面体排列。燃烧后生成二氧化碳和水。",
+  "El gas principal del gas natural: un carbono y cuatro hidrógenos en tetraedro. Al arder da dióxido de carbono y agua."
+ ],
+ "황이 타면 생기는 자극적인 냄새의 기체예요. 화산 가스에도 들어 있고, 물에 녹으면 산성비의 원인이 됩니다.": [
+  "A sharp-smelling gas made when sulfur burns. It is also in volcanic gas, and in water it contributes to acid rain.",
+  "硫黄が燃えるとできる刺激臭の気体です。火山ガスにも含まれ、水に溶けると酸性雨の原因になります。",
+  "硫燃烧时产生的刺激性气体。火山气体中也有，溶于水会成为酸雨的原因。",
+  "Un gas de olor penetrante que se forma al arder el azufre. También está en los gases volcánicos y en el agua contribuye a la lluvia ácida."
+ ],
+ "구리를 공기 중에서 가열하면 생기는 검은 가루예요. 탄소와 함께 가열하면 구리로 되돌아옵니다.": [
+  "A black powder that forms when copper is heated in air. Heated with carbon, it turns back into copper.",
+  "銅を空気中で加熱するとできる黒い粉です。炭素と一緒に加熱すると銅に戻ります。",
+  "铜在空气中加热形成的黑色粉末。与碳一起加热会重新变成铜。",
+  "Un polvo negro que se forma al calentar cobre en el aire. Calentado con carbono, vuelve a ser cobre."
+ ],
+ "철이 습한 공기에서 산소와 반응해 생기는 붉은 갈색 녹이에요. 철과 산소의 질량비는 약 7:3입니다.": [
+  "The reddish-brown rust that forms when iron meets oxygen in damp air. Iron and oxygen combine in about a 7:3 mass ratio.",
+  "鉄が湿った空気中で酸素と反応してできる赤褐色のさびです。鉄と酸素の質量比は約7:3です。",
+  "铁在潮湿空气中与氧反应生成的棕红色铁锈。铁与氧的质量比约为 7:3。",
+  "El óxido rojizo que se forma cuando el hierro se encuentra con el oxígeno en aire húmedo. Hierro y oxígeno se combinan en una proporción de masa de 7:3."
+ ],
+ "석회암·대리암·조개껍데기의 주성분이에요. 묽은 염산과 반응해 이산화 탄소를 냅니다.": [
+  "The main ingredient of limestone, marble and seashells. It reacts with dilute hydrochloric acid and gives off carbon dioxide.",
+  "石灰岩・大理石・貝殻の主成分です。うすい塩酸と反応して二酸化炭素を出します。",
+  "石灰岩、大理石和贝壳的主要成分。与稀盐酸反应放出二氧化碳。",
+  "El componente principal de la caliza, el mármol y las conchas. Reacciona con ácido clorhídrico diluido y libera dióxido de carbono."
+ ],
+ "수소 이온을 두 개 내놓는 강한 산이에요. 물에 녹이면 열이 많이 나고, 자동차 배터리의 전해질로 쓰입니다.": [
+  "A strong acid that releases two hydrogen ions. Dissolving it in water produces a lot of heat, and it is used as a car battery electrolyte.",
+  "水素イオンを2個出す強い酸です。水に溶かすと多くの熱が出て、自動車のバッテリーの電解質に使われます。",
+  "能放出两个氢离子的强酸。溶于水会放出大量热，用作汽车蓄电池的电解液。",
+  "Un ácido fuerte que libera dos iones hidrógeno. Al disolverlo en agua se desprende mucho calor y se usa como electrolito de baterías de coche."
+ ],
+ "과학 퀴즈": [
+  "Science quiz",
+  "科学クイズ",
+  "科学问答",
+  "Cuestionario de ciencias"
+ ],
+ "다시 풀기": [
+  "Try again",
+  "もう一度",
+  "再答一次",
+  "Reintentar"
+ ],
+ "효과음 켜기·끄기": [
+  "Sound on/off",
+  "効果音のオン・オフ",
+  "音效开关",
+  "Sonido activado/desactivado"
+ ],
+ "효과음을 켰어요.": [
+  "Sound on.",
+  "効果音をオンにしました。",
+  "已开启音效。",
+  "Sonido activado."
+ ],
+ "효과음을 껐어요.": [
+  "Sound off.",
+  "効果音をオフにしました。",
+  "已关闭音效。",
+  "Sonido desactivado."
+ ],
+ "모은 원소, 도감, 퀘스트 기록이 모두 지워집니다. 처음부터 다시 시작할까요?": [
+  "All your elements, collection and quests will be erased. Start over?",
+  "集めた元素・図鑑・クエストの記録がすべて消えます。最初からやり直しますか？",
+  "收集的元素、图鉴和任务记录都会清除。要从头开始吗？",
+  "Se borrarán los elementos, la colección y las misiones. ¿Empezar de nuevo?"
+ ],
+ "초기화하기": [
+  "Reset",
+  "リセットする",
+  "重置",
+  "Reiniciar"
+ ],
+ "처음 상태로 되돌렸어요.": [
+  "Back to the starting point.",
+  "最初の状態に戻しました。",
+  "已恢复到初始状态。",
+  "Todo vuelve al inicio."
+ ],
+ "광석을 눌러 원소를 모으고, 제작대에 놓아 화합물을 만들어 보세요.": [
+  "Tap ore to gather elements, then place them on the table to craft compounds.",
+  "鉱石を押して元素を集め、クラフト台に置いて化合物を作ってみましょう。",
+  "点击矿石收集元素，放到合成台上合成化合物。",
+  "Toca los minerales para reunir elementos y crea compuestos en la mesa."
+ ],
+ "{0}({1}) 원소를 얻었어요!": [
+  "You got {0} ({1})!",
+  "{0}（{1}）を手に入れました！",
+  "获得了 {0}（{1}）！",
+  "¡Has obtenido {0} ({1})!"
+ ],
+ "{0}({1}) {2}개 받기": [
+  "Take {2} × {0} ({1})",
+  "{0}（{1}）を{2}個もらう",
+  "领取 {2} 个 {0}（{1}）",
+  "Recibir {2} de {0} ({1})"
+ ],
+ "{0}({1}) 원소 {2}개를 받았어요!": [
+  "You received {2} × {0} ({1})!",
+  "{0}（{1}）を{2}個もらいました！",
+  "已获得 {2} 个 {0}（{1}）！",
+  "¡Has recibido {2} de {0} ({1})!"
+ ],
+ "{0}이(가) 아직 없어요. 광석을 캐거나 퀴즈를 풀어 보세요.": [
+  "You have no {0} yet. Mine ore or answer a quiz.",
+  "{0}はまだありません。鉱石を掘るかクイズを解いてみましょう。",
+  "还没有 {0}。去采集矿石或做问答吧。",
+  "Aún no tienes {0}. Extrae mineral o haz un cuestionario."
+ ],
+ "물을 전기 분해할 때 (-)극에서 나오는 기체는?": [
+  "Which gas appears at the (−) electrode when water is electrolysed?",
+  "水を電気分解したとき(−)極から出る気体は？",
+  "电解水时(−)极产生的气体是？",
+  "¿Qué gas aparece en el electrodo (−) al electrolizar el agua?"
+ ],
+ "물을 전기 분해하면 (-)극에서 수소, (+)극에서 산소가 2:1의 부피비로 발생해요.": [
+  "Electrolysis of water gives hydrogen at the (−) electrode and oxygen at the (+), in a 2:1 volume ratio.",
+  "水を電気分解すると(−)極に水素、(+)極に酸素が2:1の体積比で発生します。",
+  "电解水时(−)极产生氢气、(+)极产生氧气，体积比为 2:1。",
+  "Al electrolizar agua se obtiene hidrógeno en el (−) y oxígeno en el (+), en proporción de volumen 2:1."
+ ],
+ "공기 중 약 21%를 차지하는 기체는?": [
+  "Which gas makes up about 21% of the air?",
+  "空気中で約21%を占める気体は？",
+  "占空气约 21% 的气体是？",
+  "¿Qué gas compone cerca del 21 % del aire?"
+ ],
+ "공기는 질소 약 78%, 산소 약 21%, 나머지 기체로 이루어져 있어요.": [
+  "Air is about 78% nitrogen, 21% oxygen and the rest other gases.",
+  "空気は窒素が約78%、酸素が約21%、残りがその他の気体です。",
+  "空气约由 78% 的氮、21% 的氧和其余气体组成。",
+  "El aire es un 78 % nitrógeno, un 21 % oxígeno y el resto otros gases."
+ ],
+ "물 분자를 이루는 원자의 조성은?": [
+  "What is the atom composition of a water molecule?",
+  "水分子をつくる原子の組み合わせは？",
+  "构成水分子的是哪些原子？",
+  "¿Cuál es la composición atómica de una molécula de agua?"
+ ],
+ "수소 1 + 산소 1": [
+  "1 hydrogen + 1 oxygen",
+  "水素1＋酸素1",
+  "氢 1 + 氧 1",
+  "1 hidrógeno + 1 oxígeno"
+ ],
+ "수소 2 + 산소 1": [
+  "2 hydrogen + 1 oxygen",
+  "水素2＋酸素1",
+  "氢 2 + 氧 1",
+  "2 hidrógeno + 1 oxígeno"
+ ],
+ "수소 2 + 산소 2": [
+  "2 hydrogen + 2 oxygen",
+  "水素2＋酸素2",
+  "氢 2 + 氧 2",
+  "2 hidrógeno + 2 oxígeno"
+ ],
+ "수소 1 + 산소 2": [
+  "1 hydrogen + 2 oxygen",
+  "水素1＋酸素2",
+  "氢 1 + 氧 2",
+  "1 hidrógeno + 2 oxígeno"
+ ],
+ "물의 화학식은 H₂O예요. 수소 원자 2개와 산소 원자 1개가 결합합니다.": [
+  "Water is H₂O: two hydrogen atoms joined to one oxygen atom.",
+  "水の化学式はH₂Oです。水素原子2個と酸素原子1個が結びつきます。",
+  "水的化学式是 H₂O，两个氢原子与一个氧原子结合。",
+  "El agua es H₂O: dos átomos de hidrógeno unidos a uno de oxígeno."
+ ],
+ "소금의 화학식은?": [
+  "What is the chemical formula of table salt?",
+  "食塩の化学式は？",
+  "食盐的化学式是？",
+  "¿Cuál es la fórmula química de la sal?"
+ ],
+ "소금은 나트륨 이온 Na⁺와 염소 이온 Cl⁻가 1:1로 결합한 염화 나트륨, NaCl이에요.": [
+  "Salt is sodium chloride, NaCl: Na⁺ and Cl⁻ ions joined 1:1.",
+  "食塩はナトリウムイオンNa⁺と塩化物イオンCl⁻が1:1で結びついた塩化ナトリウム、NaClです。",
+  "食盐是 NaCl（氯化钠），Na⁺ 与 Cl⁻ 按 1:1 结合。",
+  "La sal es cloruro de sodio, NaCl: iones Na⁺ y Cl⁻ unidos 1:1."
+ ],
+ "탄산 칼슘에 묽은 염산을 부으면 생기는 기체는?": [
+  "Which gas forms when dilute hydrochloric acid is poured on calcium carbonate?",
+  "炭酸カルシウムにうすい塩酸をかけると発生する気体は？",
+  "向碳酸钙中加稀盐酸会产生什么气体？",
+  "¿Qué gas se produce al verter ácido clorhídrico diluido sobre carbonato de calcio?"
+ ],
+ "CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂ 로, 이산화 탄소가 발생해 석회수를 뿌옇게 만들어요.": [
+  "CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂: the carbon dioxide turns limewater cloudy.",
+  "CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂ となり、二酸化炭素が石灰水を白くにごらせます。",
+  "CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂，产生的二氧化碳使石灰水变浑浊。",
+  "CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂: el dióxido de carbono enturbia el agua de cal."
+ ],
+ "철이 녹슬 때 생기는 붉은 갈색 물질은?": [
+  "What reddish-brown substance forms when iron rusts?",
+  "鉄がさびるときにできる赤褐色の物質は？",
+  "铁生锈时产生的红棕色物质是？",
+  "¿Qué sustancia rojiza se forma cuando el hierro se oxida?"
+ ],
+ "철은 산소와 물이 만나 Fe₂O₃ 같은 산화 철이 되며, 이가 쌓인 것이 녹이에요.": [
+  "Iron meets oxygen and water to form iron oxide such as Fe₂O₃, and the build-up is rust.",
+  "鉄は酸素と水に出会うとFe₂O₃などの酸化鉄になり、それが積もったものがさびです。",
+  "铁与氧和水反应生成 Fe₂O₃ 等氧化铁，堆积起来就是铁锈。",
+  "El hierro con oxígeno y agua forma óxido de hierro como Fe₂O₃, y su acumulación es el óxido."
+ ],
+ "구리를 공기 중에서 가열하면 생기는 검은 가루는?": [
+  "What black powder forms when copper is heated in air?",
+  "銅を空気中で加熱するとできる黒い粉は？",
+  "铜在空气中加热会产生什么黑色粉末？",
+  "¿Qué polvo negro se forma al calentar cobre en el aire?"
+ ],
+ "구리는 가열하면 산소와 결합해 검은 산화 구리(CuO)가 됩니다.": [
+  "Heated copper combines with oxygen into black copper oxide (CuO).",
+  "銅は加熱すると酸素と結びついて黒い酸化銅(CuO)になります。",
+  "铜加热后与氧结合生成黑色氧化铜（CuO）。",
+  "El cobre calentado se combina con oxígeno y forma óxido de cobre (CuO) negro."
+ ],
+ "메테인 1분자는 수소 원자 몇 개로 이루어질까?": [
+  "How many hydrogen atoms are in one methane molecule?",
+  "メタン1分子は水素原子いくつでできている？",
+  "一个甲烷分子由几个氢原子组成？",
+  "¿Cuántos átomos de hidrógeno tiene una molécula de metano?"
+ ],
+ "2개": [
+  "2 atoms",
+  "2個",
+  "2 个",
+  "2 átomos"
+ ],
+ "3개": [
+  "3 atoms",
+  "3個",
+  "3 个",
+  "3 átomos"
+ ],
+ "4개": [
+  "4 atoms",
+  "4個",
+  "4 个",
+  "4 átomos"
+ ],
+ "5개": [
+  "5 atoms",
+  "5個",
+  "5 个",
+  "5 átomos"
+ ],
+ "메테인의 화학식은 CH₄로, 탄소 1개에 수소 4개가 정사면체로 붙어 있어요.": [
+  "Methane is CH₄: four hydrogens attached to one carbon in a tetrahedron.",
+  "メタンの化学式はCH₄で、炭素1個に水素4個が正四面体に付いています。",
+  "甲烷的化学式是 CH₄，一个碳上以四面体连接四个氢。",
+  "El metano es CH₄: cuatro hidrógenos unidos a un carbono en tetraedro."
+ ],
+ "암모니아의 화학식은?": [
+  "What is the chemical formula of ammonia?",
+  "アンモニアの化学式は？",
+  "氨的化学式是？",
+  "¿Cuál es la fórmula del amoníaco?"
+ ],
+ "암모니아는 질소 1개와 수소 3개가 결합한 NH₃예요.": [
+  "Ammonia is NH₃: one nitrogen joined to three hydrogens.",
+  "アンモニアは窒素1個と水素3個が結びついたNH₃です。",
+  "氨是 NH₃，由一个氮和三个氢结合。",
+  "El amoníaco es NH₃: un nitrógeno unido a tres hidrógenos."
+ ],
+ "황이 타면 생기는 자극적인 냄새의 기체는?": [
+  "Which sharp-smelling gas forms when sulfur burns?",
+  "硫黄が燃えるときにできる刺激臭の気体は？",
+  "硫燃烧时产生的刺激性气体是？",
+  "¿Qué gas de olor penetrante se forma al arder el azufre?"
+ ],
+ "황은 공기 중에서 타면 SO₂를 만들고, 물에 녹으면 산성비의 원인이 됩니다.": [
+  "Sulfur burning in air makes SO₂, which dissolves in water and contributes to acid rain.",
+  "硫黄は空気中で燃えるとSO₂になり、水に溶けると酸性雨の原因になります。",
+  "硫在空气中燃烧生成 SO₂，溶于水会成为酸雨的原因。",
+  "El azufre que arde en el aire forma SO₂, que al disolverse contribuye a la lluvia ácida."
+ ]
+});
+/* ==== /element_crafting_table i18n ==== */
