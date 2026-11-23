@@ -747,6 +747,24 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="../../common/qr-modal.css">
 <link rel="stylesheet" href="../../common/ui-layout.css">
+<style>
+/* 초기화 → 되돌리기 상태 표시 (되돌릴 회로가 남아 있을 때만) */
+#bRst.undo-ready,
+#bRst.undo-ready:hover{
+  background: linear-gradient(135deg,#fff7ed,#ffedd5) !important;
+  border-color: #fb923c !important;
+  color: #c2410c !important;
+  box-shadow: 0 4px 14px rgba(251,146,60,.38) !important;
+}
+body.dark #bRst.undo-ready, body.dark #bRst.undo-ready:hover,
+body.dark-mode #bRst.undo-ready, body.dark-mode #bRst.undo-ready:hover,
+body.night #bRst.undo-ready, body.night #bRst.undo-ready:hover{
+  background: rgba(124,45,18,.88) !important;
+  border-color: #fb923c !important;
+  color: #fed7aa !important;
+  box-shadow: 0 4px 14px rgba(251,146,60,.30) !important;
+}
+</style>
     <script src="../../common/i18n.js"></script>
 </head>
 <body>
@@ -1133,7 +1151,58 @@ const cylX=(r,l)=>new THREE.CylinderGeometry(r,r,l,28).rotateZ(Math.PI/2);
 const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.4,metalness:.15},o||{}));
 const tmp=new THREE.Object3D();
 
+/* ---------- 초기화 ↔ 되돌리기 (11-23) ----------
+   초기화로 회로를 지우기 직전 상태를 담아 두고, 버튼을 ↩ 되돌리기로 바꾼다.
+   되돌리기 전에 부품을 새로 놓거나 고치면 되돌릴 상태를 버리고 🔄 초기화로 돌아간다. */
+let resetBackup = null;   /* 초기화 직전 회로 스냅샷 */
+let resetGuard = 0;       /* 초기화·복원 중에는 취소 규칙을 건너뛴다 */
+function updateResetBtn(){
+  const b=$('#bRst'); if(!b) return;
+  const spans=b.querySelectorAll('span');
+  const on=!!resetBackup;
+  b.classList.toggle('undo-ready', on);
+  if(spans[0]) spans[0].textContent = on ? '↩' : '🔄';
+  if(spans[1]) spans[1].textContent = on ? '되돌리기' : '초기화';
+}
+function cancelResetBackup(){
+  if(resetGuard>0 || !resetBackup) return;
+  resetBackup=null; updateResetBtn();
+}
+function snapshotParts(){
+  return {
+    cam:[camTarget.x,camTarget.y,camTarget.z],
+    parts: parts.map(p=>({type:p.type,x:[p.x[0],p.x[1]],z:[p.z[0],p.z[1]],V:p.V,R:p.R,open:!!p.open}))
+  };
+}
+function clearBoard(){
+  resetGuard++;
+  try{ while(parts.length) removePart(parts[0]); } finally { resetGuard--; }
+  select(null);
+}
+function restoreResetBackup(){
+  const snap=resetBackup; if(!snap) return;
+  resetBackup=null;
+  resetGuard++;
+  try{
+    while(parts.length) removePart(parts[0]);
+    snap.parts.forEach(s=>{
+      const p=addPart(s.type,s.x[0],s.z[0],s.x[1],s.z[1]);
+      if(!p) return;
+      p.V=s.V; p.R=s.R; p.open=!!s.open;
+      if(p.type==='sw'){ p.leverAngle=s.open?.7:0; if(p.lever) p.lever.rotation.z=p.leverAngle; }
+    });
+    if(snap.cam) camTarget.set(snap.cam[0],snap.cam[1],snap.cam[2]);
+  } finally { resetGuard--; }
+  select(null); updateCam(); updateResetBtn();
+}
+/* 수행평가 화면(교사 전체 초기화)에서도 쓸 수 있게 노출 */
+window.svlBoardReset = {
+  clear: function(){ resetBackup=null; clearBoard(); camTarget.set(0,0,0); updateCam(); updateResetBtn(); },
+  hasUndo: function(){ return !!resetBackup; }
+};
+
 function addPart(type,x0,z0,x1,z1){
+  if(!resetGuard) cancelResetBackup();   /* 새 부품을 놓으면 되돌리기는 사라진다 */
   const T=TYPES[type];
   const p={type,x:[x0,x1],z:[z0,z1],V:T.V||0,R:T.R,I:0,dv:0,ph:0,conn0:false,conn1:false,fullyConnected:false,isShort:false,open:true,leverAngle:.7};
   const g=new THREE.Group();p.g=g;
@@ -1231,6 +1300,7 @@ function addPart(type,x0,z0,x1,z1){
 
 function removePart(p){
   if(!p)return;
+  if(!resetGuard) cancelResetBackup();   /* 부품을 지우면 되돌리기는 사라진다 */
   scene.remove(p.g);
   p.g.traverse(o=>{
     if(o.geometry)o.geometry.dispose();
@@ -1633,6 +1703,7 @@ function select(p){
 }
 ps.oninput=()=>{
   if(!sel)return;
+  cancelResetBackup();   /* 부품 값을 바꾸면 되돌리기는 사라진다 */
   if(sel.type==='batt'){sel.V=+ps.value;pv.textContent=fmt(sel.V,'V')}
   else{sel.R=RA[+ps.value];pv.textContent=fmt(sel.R,'Ω')}
 };
@@ -1796,6 +1867,7 @@ cv.addEventListener('pointermove',e=>{
     updateCam();return;
   }
   if(!drag||!moved)return;
+  cancelResetBackup();   /* 부품을 움직이면 되돌리기는 사라진다 */
   const tr=document.querySelector('#trash'),r=tr.getBoundingClientRect();
   tr.classList.toggle('over',e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
   const w=wp(e);if(!w)return;
@@ -1854,7 +1926,7 @@ function finishCanvasPointer(e){
     if(drag&&moved)magnetSnap();
     if(!moved){
       if(drag&&drag.kind==='part'){
-        if(drag.p.type==='sw'){ drag.p.open=!drag.p.open; select(null); }
+        if(drag.p.type==='sw'){ cancelResetBackup(); drag.p.open=!drag.p.open; select(null); }
         else if(['resist','bulb','batt'].includes(drag.p.type)) select(drag.p);
       }
       else if(!drag)select(null);
@@ -2005,11 +2077,21 @@ window.addEventListener('pointercancel',()=>{
   draggingType=null;dragPointerId=null;ghost.style.display='none';
 });
 
-$('#bRst').onclick=()=>{while(parts.length)removePart(parts[0]);select(null);camTarget.set(0,0,0);updateCam()};
+$('#bRst').onclick=()=>{
+  /* 되돌릴 회로가 남아 있으면 이 버튼은 ↩ 되돌리기로 동작한다 */
+  if(resetBackup){ restoreResetBackup(); return; }
+  if(!parts.length){ select(null); camTarget.set(0,0,0); updateCam(); updateResetBtn(); return; }
+  resetBackup=snapshotParts();   /* 지우기 직전 회로를 담아 둔다 */
+  clearBoard();
+  camTarget.set(0,0,0); updateCam(); updateResetBtn();
+};
 $('#bCam').onclick=()=>{yaw=0;pitch=.85;dist=14;camTarget.set(0,0,0);updateCam()};
 
 $('#bEx').onclick=()=>{
-  $('#bRst').click();
+  /* 예제 회로는 '초기화'가 아니라 새로 배치하는 동작이므로 되돌리기를 남기지 않는다 */
+  resetBackup=null; updateResetBtn();
+  clearBoard();
+  camTarget.set(0,0,0); updateCam();
   addPart('batt',-2.5,-1.5,-0.5,-1.5);
   addPart('bulb',-0.5,-1.5,1.5,-1.5);
   addPart('wire',1.5,-1.5,1.5,1.5);
@@ -2088,7 +2170,7 @@ frame();
         }
         window.addEventListener('load', function () { setTimeout(refreshAllLabels, 400); });
         /* 언어를 바꾸면 3D 부품 라벨(열림/닫힘 등)을 새 언어로 다시 그린다 */
-        document.addEventListener('svl:lang', function () { refreshAllLabels(); });
+        document.addEventListener('svl:lang', function () { refreshAllLabels(); updateResetBtn(); });
     </script>
 
 <!-- @@MOBILE-JS v1@@ -->
