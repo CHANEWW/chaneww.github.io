@@ -141,6 +141,16 @@ function oneOf(v, list, dflt) {
     return list.indexOf(v) >= 0 ? v : dflt;
 }
 
+/* 별명도 학생이 보내는 값이다. 욕설·연락처·링크가 섞이면 익명 표시로 바꾼다. */
+function safeNick(v) {
+    const s = clip(v, MAX_NICK);
+    if (!s) return '—';
+    if (/(https?:|www\.|@[A-Za-z0-9]|01[016789][-\s]?\d{3,4})/i.test(s)) return '—';
+    const low = s.toLowerCase();
+    for (const w of PROFANITY) if (low.indexOf(w.toLowerCase()) >= 0) return '—';
+    return s;
+}
+
 function uid(prefix) {
     return (prefix || '') + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -691,7 +701,7 @@ export class WorryCloudRoom {
     /* ------------------------------------------------------------ 학생 동작 */
     async opAdd(ws, a, m) {
         const text = clip(m.text, MAX_TEXT);
-        const nick = clip(m.nick, MAX_NICK) || '—';
+        const nick = safeNick(m.nick);
         const lang = clip(m.lang || 'ko', 5);
         if (text.replace(/\s/g, '').length < 2) {
             this.send(ws, { t: 'res', op: 'add', ok: false, error: 'too_short' });
@@ -755,7 +765,7 @@ export class WorryCloudRoom {
             this.sql.exec(`UPDATE clouds SET crisis=1 WHERE id=?`, c[0].id);
         }
         this.sql.exec(`INSERT INTO comments (id, cloud_id, owner, nick, body, ts, fairy, hidden) VALUES (?,?,?,?,?,?,?,?)`,
-            uid('m_'), c[0].id, a.cid || '', clip(m.nick, MAX_NICK) || '—', text, Date.now(), 0, 0);
+            uid('m_'), c[0].id, a.cid || '', safeNick(m.nick), text, Date.now(), 0, 0);
         this.touch();
         this.send(ws, { t: 'res', op: 'comment', ok: true, verdict: 'allow', crisis: !!v.crisis });
         this.pushState();
