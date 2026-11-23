@@ -104,9 +104,12 @@
     };
 
     /* ---------------- 인증 게이트 ---------------- */
+    /* PIN 인증 뒤 원래 보려던 페이지로 돌아오도록 현재 경로를 next 로 넘긴다.
+       (work.html 이 same-origin 상대 경로인지 검증한 뒤 그 주소로 replace 한다) */
     function gate() {
         if (WT.unlocked()) return true;
-        location.replace(PATH_UP + 'work.html');
+        var here = location.pathname + location.search + location.hash;
+        location.replace(PATH_UP + 'work.html?next=' + encodeURIComponent(here));
         return false;
     }
     WT.lock = function () {
