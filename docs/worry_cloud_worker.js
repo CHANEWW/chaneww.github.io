@@ -229,7 +229,9 @@ async function callGemini(env, body, timeoutMs) {
     for (const m of MODELS) if (models.indexOf(m) < 0) models.push(m);
 
     let lastErr = '';
+    const started = Date.now();
     for (const model of models) {
+        if (Date.now() - started > 15000) { lastErr = 'timeout budget'; break; }
         const ctl = new AbortController();
         const timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, timeoutMs || 9000);
         try {
