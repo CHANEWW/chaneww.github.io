@@ -3647,3 +3647,12 @@ Object.assign(window.SVL_I18N_DICT, {
  "세레스는 지름 약 940 km로 소행성대에서 가장 크며, 지금은 왜소행성으로 분류합니다. 베스타는 두 번째로 큰 소행성입니다.": ["Ceres, about 940 km across, is the largest body in the asteroid belt and is now classed as a dwarf planet. Vesta is the second largest asteroid.", "ケレスは直径約940 kmで小惑星帯で最も大きく、今は準惑星に分類されます。ベスタは2番目に大きい小惑星です。", "谷神星直径约 940 km，是小行星带中最大的天体，现被归类为矮行星。灶神星是第二大的小行星。", "Ceres, de unos 940 km de diámetro, es el mayor cuerpo del cinturón y hoy se clasifica como planeta enano. Vesta es el segundo asteroide más grande."]
 });
 /* ==== /science_tower_defense_3d i18n ==== */
+
+/* ==== 지금 우리 반은 — 급식 「오늘 / 내일」 탭 (2026-11-23) ==== */
+Object.assign(window.SVL_I18N_DICT, {
+    "내일": ["Tomorrow", "明日", "明天", "Mañana"],
+    "급식 날짜 고르기": ["Choose the lunch day", "給食の日を選ぶ", "选择午餐日期", "Elegir el día del comedor"],
+    "내일 급식": ["Tomorrow's lunch", "明日の給食", "明日午餐", "Comedor de mañana"],
+    "내일 급식 정보가 없어요.": ["No lunch information for tomorrow.", "明日の給食情報がありません。", "没有明天的午餐信息。", "No hay información del comedor de mañana."],
+    "내일 급식은 메뉴와 칼로리만 미리 볼 수 있어요. ❤️ 투표는 오늘 급식에서 해요.": ["Tomorrow's lunch is a preview of the menu and calories only. ❤️ Vote on today's lunch.", "明日の給食はメニューとカロリーの下見だけです。❤️投票は今日の給食で。", "明天午餐只能预览菜单和热量。❤️投票请在今日午餐时进行。", "El comedor de mañana es solo una vista previa del menú y las calorías. ❤️ Vota en el de hoy."]
+});
