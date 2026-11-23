@@ -778,10 +778,17 @@ body.dark-mode .verybad{color:#ff9b8f}
     function loadMeal(school, force) {
         if (!force && S.meal[school] && Date.now() - S.meal[school].at < 30 * 60000) return Promise.resolve();
         var from = dayAt(0).key, to = dayAt(10).key;
-        return fetchJson(neisUrl('mealServiceDietInfo', {
-            ATPT_OFCDC_SC_CODE: EDU, SD_SCHUL_CODE: SCHOOLS[school].neis,
-            MLSV_FROM_YMD: from, MLSV_TO_YMD: to, Type: 'json', pIndex: 1, pSize: 60
-        }), { method: 'GET' }, 15000).then(function (r) {
+        /* 급식은 Worker(svl-our-class)의 /meal 이 나이스 인증키를 들고 대신 조회한다.
+           키는 Worker Secret 에만 있고 이 페이지·저장소에는 없다. Worker 가 없을 때만 직접(키 없이). */
+        var mealUrl = OC_WORKER + '/meal?office=' + encodeURIComponent(EDU) +
+            '&school=' + encodeURIComponent(SCHOOLS[school].neis) +
+            '&from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to);
+        return fetchJson(mealUrl, { method: 'GET' }, 15000).catch(function () {
+            return fetchJson(neisUrl('mealServiceDietInfo', {
+                ATPT_OFCDC_SC_CODE: EDU, SD_SCHUL_CODE: SCHOOLS[school].neis,
+                MLSV_FROM_YMD: from, MLSV_TO_YMD: to, Type: 'json', pIndex: 1, pSize: 60
+            }), { method: 'GET' }, 15000);
+        }).then(function (r) {
             var rows = r.ok && r.json ? neisRows(r.json, 'mealServiceDietInfo') : null;
             if (rows == null) { S.meal[school] = { rows: [], at: Date.now(), err: true }; return; }
             S.meal[school] = { rows: rows, at: Date.now() };
