@@ -464,8 +464,11 @@
                 for (var i = 0; i < chips.length; i++) {
                     chips[i].classList.toggle('on', chips[i].getAttribute('data-g') === g);
                 }
+                /* ?game=all 응답은 { ok:true, top:[...] } 객체이므로 .top 배열을 꺼내 쓴다 */
+                var raw = map[g];
+                var list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.top) ? raw.top : []);
                 listBox.innerHTML = '<p class="hof-hint">' + esc(GAMES[g].name + ' · ' + (HINT[g] || '')) + '</p>' +
-                    rowsHtml(map[g] || [], g, lastOwn);
+                    rowsHtml(list, g, lastOwn);
             };
             chipBox.addEventListener('click', function (e) {
                 var b = e.target && e.target.closest ? e.target.closest('.hof-chip') : null;
