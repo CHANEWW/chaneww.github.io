@@ -1201,11 +1201,39 @@ function frameDist(needW, needH, fov) {
 }
 function poseFor(sub) {
     var fov = 45;
+    var tan = Math.tan(fov * Math.PI / 360);
     /* 세로 화면에서는 조절 패널이 아래쪽을 덮으므로 천체를 화면 위쪽에 둔다 */
     var lift = camera.aspect < 0.9 ? 2.2 : 0;
     if (sub === 'compare') {
-        var d0 = frameDist(NEB_R * 2.7 + 25, NEB_R * 3.0, fov);
-        return { pos: new THREE.Vector3(3.0, d0 * 0.12 - lift, d0 * 0.99), target: new THREE.Vector3(3.0, -lift, 0), fov: fov };
+        /* 세 성운 + 각 성운 이름(라벨)이 처음부터 한 화면에 모두 들어오게 넓게 잡는다.
+           라벨은 성운 위(y≈8)에 떠 있고 거리에 따라 크기가 보정되므로(animate 참고)
+           거리를 두 번 계산해 라벨 위 끝·성운 아래 끝까지 화면 안에 넣는다. */
+        var asp = Math.max(0.35, camera.aspect);
+        var narrow = asp < 0.9;                                   /* 세로 화면: 아래 패널을 피해 위로 */
+        var vh = Math.max(320, window.innerHeight || 320);
+        /* 위쪽 제목·힌트 UI에 라벨이 가리지 않도록 그 아래에서 시작 */
+        var uiBottom = 0;
+        ['.top-left-bar', '.top-right-bar', '#center-hint'].forEach(function (sel) {
+            var e = document.querySelector(sel);
+            if (!e) return;
+            var r = e.getBoundingClientRect();
+            if (r.height > 0) uiBottom = Math.max(uiBottom, r.bottom);
+        });
+        var topFrac = Math.min(narrow ? 0.42 : 0.26, Math.max(narrow ? 0.30 : 0.175, (uiBottom + 16) / vh));
+        var botFrac = narrow ? 0.56 : 0.86;                       /* 아래 패널·툴바를 피한 끝 */
+        var span = Math.min(narrow ? 0.24 : 0.54, botFrac - topFrac);
+        var needW = (NEB_X.dark - NEB_X.emission) + NEB_R * 2 + 8; /* 세 성운 폭 + 좌우 여백 */
+        var d = 34, topY = 0, botY = 0;
+        for (var pass = 0; pass < 2; pass++) {
+            var lf = clamp(d / 19, 0.7, 3.0);                         /* animate()의 라벨 크기 보정과 같은 값 */
+            topY = NEB_R * 1.55 + (3.4 * lf * labelAspect) / 2 + 0.6; /* 이름 라벨의 위 끝 */
+            botY = -NEB_R * 1.18;                                      /* 성운의 아래 끝 */
+            var dV = (topY - botY) / (2 * tan * Math.max(0.12, span));
+            var dW = needW / (2 * tan * asp);
+            d = Math.max(dV, dW) * 1.02;
+        }
+        var ty = topY + (topFrac - 0.5) * 2 * tan * d;               /* 라벨이 화면 위 topFrac에 오도록 */
+        return { pos: new THREE.Vector3(3.0, ty + d * 0.12, d * 0.99), target: new THREE.Vector3(3.0, ty, 0), fov: fov };
     }
     if (sub === 'open' || sub === 'glob') {
         var v = CL_POS[sub];
