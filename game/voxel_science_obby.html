@@ -567,6 +567,10 @@ html.pseudo-fs #hint { display: none !important; }
 
     /* ---------- 레벨 생성 ---------- */
     var PH = 1.72, PW = 0.36, SPEED = 6.6, JUMP_V = 11.2, PAD_V = 15.2;
+    /* 레이저 피격 판정 — 눈에 보이는 막대(반두께 0.14)에 몸이 실제로 닿을 때만 맞도록
+       몸통 반경 0.22를 더해 가로 0.36, 세로는 발밑·머리 끝에서 0.18까지만 여유를 준다.
+       (이전 값은 가로 0.46·세로 0.55로 보이는 레이저보다 넓었다) */
+    var LASER_HALF = 0.14, LASER_BODY = 0.22, LASER_HIT_PERP = LASER_HALF + LASER_BODY, LASER_HIT_Y = 0.18;
     var GRAV = 26, GRAV_SPACE = 15, KILL_Y = -6;
 
     var root = new THREE.Group();
@@ -735,6 +739,23 @@ html.pseudo-fs #hint { display: none !important; }
         root.add(g);
         lasers.push({ x: l.x, y: l.y, z: l.z, len: l.len, speed: l.speed, phase: l.phase, group: g, ang: l.phase });
     });
+
+    /* 레이저 피격 판정 — 렌더되는 막대와 같은 축을 쓴다.
+       막대 그룹은 rotation.y = ang 이므로 로컬 +x축은 월드에서 (cos ang, 0, -sin ang) 방향이고,
+       그 수직 방향은 (sin ang, 0, cos ang)이다(예전 코드는 부호가 반대여서 보이는 막대가 아니라
+       z축을 기준으로 뒤집힌 위치에서 맞았다). */
+    function laserHitsAt(x, y, z) {
+        for (var i = 0; i < lasers.length; i++) {
+            var l = lasers[i];
+            var dx = x - l.x, dz = z - l.z;
+            var ca = Math.cos(l.ang), sa = Math.sin(l.ang);
+            var along = dx * ca - dz * sa;
+            if (Math.abs(along) > l.len / 2) continue;
+            var perp = Math.abs(dx * sa + dz * ca);
+            if (perp < LASER_HIT_PERP && y < l.y + LASER_HIT_Y && y + PH > l.y - LASER_HIT_Y) return l;
+        }
+        return null;
+    }
 
     /* 배경 장식 — 실험실 기둥 / 용암 바닥 / 별 */
     (function decorate() {
@@ -1180,21 +1201,10 @@ html.pseudo-fs #hint { display: none !important; }
 
         /* 회전 레이저 피격 */
         if (invuln > 0) invuln -= dt;
-        if (invuln <= 0) {
-            for (var q = 0; q < lasers.length; q++) {
-                var l = lasers[q];
-                var dx = P.x - l.x, dz = P.z - l.z;
-                var ca = Math.cos(l.ang), sa = Math.sin(l.ang);
-                var along = dx * ca + dz * sa;
-                if (Math.abs(along) > l.len / 2) continue;
-                var perp = Math.abs(-dx * sa + dz * ca);
-                if (perp < 0.46 && P.y < l.y + 0.55 && P.y + PH > l.y - 0.55) {
-                    SFX.fall();
-                    respawn();
-                    toast(t('레이저에 닿았어요! 다시 도전합니다'));
-                    break;
-                }
-            }
+        if (invuln <= 0 && laserHitsAt(P.x, P.y, P.z)) {
+            SFX.fall();
+            respawn();
+            toast(t('레이저에 닿았어요! 다시 도전합니다'));
         }
 
         /* 코인 수집 */
@@ -1305,7 +1315,18 @@ html.pseudo-fs #hint { display: none !important; }
     }
 
     /* ---------- 입력 ---------- */
+    /* 글을 쓰는 중인지 — 채팅·제안 입력창에 포커스가 있으면 게임 키를 가로채지 않는다 */
+    function isTypingTarget(el) {
+        if (!el) return false;
+        if (el.isContentEditable === true) return true;
+        var tag = (el.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+    function typingFocus(e) {
+        return isTypingTarget(e && e.target) || isTypingTarget(document.activeElement);
+    }
     window.addEventListener('keydown', function (e) {
+        if (typingFocus(e)) { keys = {}; return; }
         var k = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'spacebar'].indexOf(k) >= 0) e.preventDefault();
         keys[k] = true;
@@ -1313,6 +1334,7 @@ html.pseudo-fs #hint { display: none !important; }
         if (k === 'r' && state === 'play') { hardReset(); }
     });
     window.addEventListener('keyup', function (e) {
+        if (typingFocus(e)) { keys = {}; return; }
         keys[e.key.toLowerCase()] = false;
     });
     window.addEventListener('blur', function () { keys = {}; input.ix = 0; input.iz = 0; });
@@ -1515,6 +1537,42 @@ html.pseudo-fs #hint { display: none !important; }
     }
     requestAnimationFrame(frame);
 
+    /* ---------------- 검증용 API ---------------- */
+    window.__obby = {
+        state: function () { return state; },
+        pos: function () { return { x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), vy: +P.vy.toFixed(3), onGround: P.onGround }; },
+        setPos: function (x, y, z) { P.x = x; P.y = y; P.z = z; P.vx = 0; P.vz = 0; P.vy = 0; },
+        jumpBuf: function () { return +P.jumpBuf.toFixed(3); },
+        keys: function () { var o = {}; for (var k in keys) if (keys[k]) o[k] = true; return o; },
+        lasers: function () {
+            return lasers.map(function (l) { return { x: l.x, y: l.y, z: l.z, len: l.len, ang: +l.ang.toFixed(4) }; });
+        },
+        /* 그려지는 막대의 월드 좌표 양끝 — 판정 축이 보이는 막대와 같은지 확인용 */
+        barEnds: function (i) {
+            var l = lasers[i];
+            if (!l) return null;
+            l.group.updateMatrixWorld(true);
+            var a = new THREE.Vector3(l.len / 2, 0, 0).applyMatrix4(l.group.matrixWorld);
+            var b = new THREE.Vector3(-l.len / 2, 0, 0).applyMatrix4(l.group.matrixWorld);
+            return {
+                a: { x: +a.x.toFixed(3), y: +a.y.toFixed(3), z: +a.z.toFixed(3) },
+                b: { x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3) }
+            };
+        },
+        hit: function (x, y, z) { return !!laserHitsAt(x, y, z); },
+        /* 검증용: 레이저를 특정 각도에 세워 둔다(경계 테스트) */
+        setLaser: function (i, ang) {
+            var l = lasers[i];
+            if (!l) return null;
+            l.speed = 0; l.ang = ang;
+            l.group.rotation.y = ang;
+            return { ang: l.ang, len: l.len, x: l.x, y: l.y, z: l.z };
+        },
+        hitLimits: function () { return { perp: LASER_HIT_PERP, y: LASER_HIT_Y, half: LASER_HALF, body: LASER_BODY }; },
+        invuln: function () { return +invuln.toFixed(3); },
+        clearInvuln: function () { invuln = 0; }
+    };
+
     window.addEventListener('resize', function () {
         camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
         camera.updateProjectionMatrix();
@@ -1581,6 +1639,7 @@ html.pseudo-fs #hint { display: none !important; }
         document.addEventListener(ev, setUI);
     });
     document.addEventListener('keydown', onKey);
+
     var rt = null;
     function refit() {
         clearTimeout(rt);
