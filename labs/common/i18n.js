@@ -3709,3 +3709,41 @@ Object.assign(window.SVL_I18N_DICT, {
     "내일 급식 탭에서 내일 메뉴를 미리 볼 수 있어요.": ["Preview tomorrow's menu in the Tomorrow lunch tab.", "明日のメニューは「明日の給食」タブで見られます。", "在「明天午餐」标签中可预览明天的菜单。", "El menú de mañana se ve en la pestaña Comedor de mañana."],
     "오늘 급식 탭에서 오늘 메뉴를 볼 수 있어요.": ["See today's menu in the Today lunch tab.", "今日のメニューは「今日の給食」タブで見られます。", "在「今天午餐」标签中可查看今天的菜单。", "El menú de hoy se ve en la pestaña Comedor de hoy."]
 });
+
+/* ==== 원소 닌자 — 원자량·분자량 비례 점수, 이온·고분자 구체 (2026-11-25) ==== */
+Object.assign(window.SVL_I18N_DICT, {
+    "손끝이나 마우스로 날아오는 원소·이온·화합물·고분자 구체를 베어 보세요": ["Slice the flying element, ion, compound and polymer orbs with your fingertip or the mouse", "指先やマウスで飛んでくる元素・イオン・化合物・高分子の球を切ってみましょう", "用指尖或鼠标切开飞来的元素、离子、化合物与高分子球体", "Corta con el dedo o el ratón las esferas de elementos, iones, compuestos y polímeros"],
+    "구체마다 기본 점수가 달라요 —": ["Every orb has its own base score —", "球ごとに基本の点数がちがいます —", "每个球的基础分数不同 —", "Cada esfera tiene su puntuación base —"],
+    "원자량·분자량이 클수록 높은 점수": ["the larger the atomic or molar mass, the higher the score", "原子量・分子量が大きいほど高得点", "原子量·分子量越大分数越高", "cuanto mayor la masa atómica o molar, más puntos"],
+    "! (+8~+35점)": ["! (+8 to +35 points)", "！(+8〜+35点)", "！(+8~+35 分)", "! (+8 a +35 puntos)"],
+    "이온은 전하 표시, 고분자는 사슬 모양으로 구별돼요. 무거울수록 점수가 커요.": ["Ions carry a charge badge and polymers a chain shape. The heavier it is, the more points you get.", "イオンは電荷のバッジ、高分子は鎖の形で見分けられます。重いほど高得点です。", "离子带电荷徽标，高分子呈链状。越重分数越高。", "Los iones llevan una insignia de carga y los polímeros forma de cadena. Cuanto más pesa, más puntos."],
+    "원자량": ["Atomic mass", "原子量", "原子量", "Masa atómica"],
+    "분자량": ["Molar mass", "分子量", "分子量", "Masa molar"],
+    "이온": ["Ion", "イオン", "离子", "Ion"],
+    "고분자": ["Polymer", "高分子", "高分子", "Polímero"],
+    "아미노산": ["Amino acid", "アミノ酸", "氨基酸", "Aminoácido"],
+    "황산": ["Sulfuric acid", "硫酸", "硫酸", "Ácido sulfúrico"],
+    "수산화 나트륨": ["Sodium hydroxide", "水酸化ナトリウム", "氢氧化钠", "Hidróxido de sodio"],
+    "수소 이온": ["Hydrogen ion", "水素イオン", "氢离子", "Ion hidrógeno"],
+    "나트륨 이온": ["Sodium ion", "ナトリウムイオン", "钠离子", "Ion sodio"],
+    "암모늄 이온": ["Ammonium ion", "アンモニウムイオン", "铵根离子", "Ion amonio"],
+    "수산화 이온": ["Hydroxide ion", "水酸化物イオン", "氢氧根离子", "Ion hidróxido"],
+    "염화 이온": ["Chloride ion", "塩化物イオン", "氯离子", "Ion cloruro"],
+    "마그네슘 이온": ["Magnesium ion", "マグネシウムイオン", "镁离子", "Ion magnesio"],
+    "칼슘 이온": ["Calcium ion", "カルシウムイオン", "钙离子", "Ion calcio"],
+    "탄산 이온": ["Carbonate ion", "炭酸イオン", "碳酸根离子", "Ion carbonato"],
+    "질산 이온": ["Nitrate ion", "硝酸イオン", "硝酸根离子", "Ion nitrato"],
+    "황산 이온": ["Sulfate ion", "硫酸イオン", "硫酸根离子", "Ion sulfato"],
+    "폴리에틸렌": ["Polyethylene", "ポリエチレン", "聚乙烯", "Polietileno"],
+    "폴리염화비닐": ["Polyvinyl chloride", "ポリ塩化ビニル", "聚氯乙烯", "Policloruro de vinilo"],
+    "나일론": ["Nylon", "ナイロン", "尼龙", "Nailon"]
+});
+
+/* ==== 원소 닌자 — 시작 화면 첫 규칙 문장 (문장 단위 번역, 2026-11-25) ==== */
+Object.assign(window.SVL_I18N_DICT, {
+    "카메라를 켜면 검지 손끝이 칼날이 돼요. 마우스·터치로도 똑같이 베을 수 있어요.": ["With the camera on, your index fingertip becomes the blade. You can cut the same way with the mouse or touch.", "カメラをONにすると、人差し指の先が刃になります。マウス・タッチでも同じように切れます。", "开启摄像头后，食指指尖会成为刀刃。用鼠标或触屏也能同样切开。", "Con la cámara encendida, la punta del índice se convierte en la cuchilla. También puedes cortar con el ratón o el toque."]
+});
+Object.assign(window.SVL_I18N_DICT, {
+    "위험 폭탄을 베면 점수가 깎이고 콤보가 끊겨요.": ["Cutting a danger bomb costs points and breaks your combo.", "危険な爆弾を切ると点数が減り、コンボが途切れます。", "切到危险炸弹会扣分并中断连击。", "Cortar una bomba peligrosa resta puntos y rompe el combo."],
+    "60초 동안 최고 점수에 도전!": ["Challenge the high score in 60 seconds!", "60秒の間に最高得点に挑戦！", "在 60 秒内挑战最高分！", "¡Supera la mejor puntuación en 60 segundos!"]
+});
