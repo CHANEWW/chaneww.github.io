@@ -1041,6 +1041,37 @@ export class ReviewWordcloudRoom {
         this.send(ws, { t: 'res', op: 'summary', ok: !!out.ok, error: out.error || '', data: out.data || null, model: out.model || '' });
     }
 
+    /* AI가 실패했을 때 — 있는 자료만으로 낱말 통계를 정리한다 */
+    localSummary(agg, lang) {
+        const HEAD = {
+            ko: 'AI 연결이 잠시 불안정해 낱말 통계로 정리했어요',
+            en: 'AI was briefly unavailable, so here are the word counts',
+            ja: 'AIが一時的に不安定なため、言葉の集計でまとめました',
+            zh: 'AI 暂时不稳定，先用词语统计整理',
+            es: 'La IA no respondió, así que aquí están los recuentos'
+        };
+        const SUB = {
+            ko: '참여 {0}명 · 낱말 {1}개',
+            en: '{0} students · {1} words',
+            ja: '{0}人参加・言葉{1}個',
+            zh: '{0} 人参与 · {1} 个词语',
+            es: '{0} estudiantes · {1} palabras'
+        };
+        const UNIT = { ko: '{0}명', en: '{0} students', ja: '{0}人', zh: '{0} 人', es: '{0}' };
+        const top = agg.words.filter(w => !w.hidden).slice(0, 8);
+        const l = HEAD[lang] ? lang : 'ko';
+        return {
+            headline: HEAD[l],
+            summary: SUB[l].replace('{0}', String(agg.students)).replace('{1}', String(top.length)),
+            concepts: top.map(w => ({ term: w.label, note: UNIT[l].replace('{0}', String(w.n)) })),
+            misconceptions: [],
+            gaps: [],
+            next: '',
+            at: Date.now(),
+            local: true
+        };
+    }
+
     /* AI 수업 정리 — 실제 데이터만 넘기고 결과를 meta에 남겨 새 창에서도 보이게 */
     async buildSummary(lang) {
         const agg = this.aggregate();
@@ -1065,11 +1096,17 @@ export class ReviewWordcloudRoom {
             lines.join('\n')
         ].join('\n');
 
-        let r = await askAI(this.env, SUMMARY_SYSTEM, user, 900);
-        if (!r || !r.ok) r = await askAI(this.env, SUMMARY_SYSTEM, user, 900);
-        if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'ai_failed' };
+        let r = await askAI(this.env, SUMMARY_SYSTEM, user, 1100);
+        if (!r || !r.ok) r = await askAI(this.env, SUMMARY_SYSTEM, user, 1100);
+        /* AI가 잠시 비어 버려도 교사 화면이 막히지 않게 낱말 통계로 정리한다 */
+        if (!r || !r.ok) return { ok: true, data: this.localSummary(agg, lang), model: '' };
         const j = parseJsonLoose(r.text);
-        if (!j) return { ok: false, error: 'unparsed', model: r.model, data: { headline: '', summary: clip(r.text, 900) } };
+        if (!j) {
+            if (r.text && r.text.replace(/\s/g, '').length > 20) {
+                return { ok: true, data: { headline: '', summary: clip(r.text, 1200), concepts: [], misconceptions: [], gaps: [], next: '', at: Date.now(), model: '' }, model: '' };
+            }
+            return { ok: true, data: this.localSummary(agg, lang), model: '' };
+        }
 
         const arr = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
         const data = {
