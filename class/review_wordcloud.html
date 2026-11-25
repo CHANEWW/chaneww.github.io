@@ -1080,6 +1080,24 @@ function makeSprite(word, worldH, t, idx) {
     return sp;
 }
 
+/* 낱말이 화면에서 겹치지 않도록 구 위에서 조금씩 돌려 자리를 잡는다 */
+function avoidOverlap(v, halfAng, placed) {
+    var out = v.clone();
+    for (var k = 0; k < 16; k++) {
+        var clash = false;
+        for (var i = 0; i < placed.length; i++) {
+            var lim = Math.min(1.6, placed[i].ang + halfAng);
+            if (out.dot(placed[i].v) > Math.cos(lim)) { clash = true; break; }
+        }
+        if (!clash) return out;
+        var a = 0.32 + k * 0.11;
+        var nx = out.x * Math.cos(a) - out.z * Math.sin(a);
+        var nz = out.x * Math.sin(a) + out.z * Math.cos(a);
+        out.set(nx, out.y + ((k % 3) - 1) * 0.05, nz).normalize();
+    }
+    return out;
+}
+
 function fib(i, n) {
     if (n <= 1) return { x: 0, y: 0, z: 1 };
     var y = 1 - (i / (n - 1)) * 2;
@@ -1126,6 +1144,7 @@ function rebuildCloud() {
     var R = (SKY.portrait ? 4.85 : 6.05) * spread;
     var stable = list.slice().sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; });
 
+    var placed = [];
     stable.forEach(function (w, i) {
         var t = maxN > 1 ? (w.n - 1) / (maxN - 1) : 1;
         var h = (0.60 + 1.00 * Math.pow(t, 0.62)) * sizeScale;
@@ -1133,7 +1152,12 @@ function rebuildCloud() {
         var p = fib(i, n);
         var jitter = 1 + ((hashStr(w.k) % 100) / 100 - 0.5) * 0.12;
         var rad = R * (1.02 - 0.34 * t) * jitter;
-        sp.position.set(p.x * rad, p.y * rad * 0.94, p.z * rad);
+        var dir = new THREE.Vector3(p.x, p.y * 0.94, p.z).normalize();
+        var wWorld = Math.max(h, sp.userData.target.x);
+        var halfAng = Math.min(0.85, (wWorld * 0.40) / rad);
+        dir = avoidOverlap(dir, halfAng, placed);
+        placed.push({ v: dir.clone(), ang: halfAng });
+        sp.position.copy(dir.multiplyScalar(rad));
         sp.userData.base.copy(sp.position);
         sp.userData.grow = 0;
         if (w.hidden) sp.material.opacity = 0.26;
