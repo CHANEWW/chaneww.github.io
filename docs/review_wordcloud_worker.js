@@ -121,6 +121,21 @@ const PII_RULES = [
     { re: /\d{7,}/, code: 'number' }
 ];
 
+/* 빈정거림 표지 — '역시 대단하시네'처럼 남을 향한 말은 문맥 AI가 놓칠 때가 있어 규칙으로도 잡는다.
+   학습 내용이 아니라 사람을 향한 문장은 이 도구의 기록으로 남기지 않는다. */
+const TEASE_WORDS = ['역시', '대단', '잘한다', '잘해', '훌륭', '빠지는 게 없', '못하는 게 없'];
+const TARGET_MARKS = [/\d+\s*번/, '너는', '넌 ', '걔', '쟤', '얘', '애가', '네가', '니가'];
+
+function looksLikeTease(low) {
+    let target = false, tease = false;
+    for (const m of TARGET_MARKS) {
+        if (typeof m === 'string' ? low.indexOf(m) >= 0 : m.test(low)) { target = true; break; }
+    }
+    if (!target) return false;
+    for (const w of TEASE_WORDS) if (low.indexOf(w) >= 0) { tease = true; break; }
+    return tease;
+}
+
 /* 낱말 정규화 — 학생마다 조금씩 다르게 쓴 같은 낱말을 하나로 모은다.
    (조사·띄어쓰기·대소문자·문장부호·흔한 동의어) */
 const SYNONYMS = {
@@ -262,6 +277,7 @@ function roughCheck(text) {
     let hits = 0;
     for (const w of ATTACK_HINT) if (low.indexOf(w.toLowerCase()) >= 0) hits++;
     if (hits >= 2) return { verdict: 'block', reason: 'attack' };
+    if (looksLikeTease(low)) return { verdict: 'block', reason: 'attack' };
 
     return { verdict: 'allow', reason: 'ok' };
 }
