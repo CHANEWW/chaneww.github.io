@@ -3701,6 +3701,6 @@ Object.assign(window.SVL_I18N_DICT, {
     "게시판을 비웠어요.": ["The board was cleared.", "掲示板を空にしました。", "留言板已清空。", "Se vació el tablón."],
     "글쓰기를 잠갔어요.": ["Posting is locked.", "書き込みをロックしました。", "已锁定发帖。", "Publicaciones bloqueadas."],
     "글쓰기를 열었어요.": ["Posting is open.", "書き込みを開きました。", "已开放发帖。", "Publicaciones abiertas."],
-    "{0}개": ["{0}", "{0}件", "{0} 条", "{0}"],
+    "{0}개": ["{0} posts", "{0}件", "{0} 条", "{0} mensajes"],
     "익명 ": ["Anonymous ", "匿名 ", "匿名 ", "Anónimo "]
 });
