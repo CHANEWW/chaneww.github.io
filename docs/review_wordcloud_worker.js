@@ -290,6 +290,7 @@ const SUMMARY_SYSTEM = [
     'You are helping a Korean middle-school science teacher read the 「1-Minute Blank-Page Recap」 from the end of a lesson: students sent key words and one sentence about what they learned.',
     'Give the teacher a short, concrete debrief they can use in the next lesson. Work only from the data given; never invent students, numbers or content.',
     'Be specific to this class: name the words students actually used, and quote at most a few short phrases.',
+    'Use ONLY words, phrases and counts that appear in the data below. Never introduce a word the class did not write, and never claim something the data does not show.',
     'Separate what the class understood, what is confused or missing, and what to reteach next time. If the class wrote very little, say so plainly instead of padding.',
     'A misconception is a statement in the answers that is scientifically wrong or misleading; give the correct idea in one sentence the teacher can say aloud.',
     '',
@@ -1064,7 +1065,8 @@ export class ReviewWordcloudRoom {
             lines.join('\n')
         ].join('\n');
 
-        const r = await askAI(this.env, SUMMARY_SYSTEM, user, 900);
+        let r = await askAI(this.env, SUMMARY_SYSTEM, user, 900);
+        if (!r || !r.ok) r = await askAI(this.env, SUMMARY_SYSTEM, user, 900);
         if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'ai_failed' };
         const j = parseJsonLoose(r.text);
         if (!j) return { ok: false, error: 'unparsed', model: r.model, data: { headline: '', summary: clip(r.text, 900) } };
