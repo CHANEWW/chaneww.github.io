@@ -333,7 +333,10 @@ export class ScienceBingoRoom {
             ended: this.meta('ended', '0') === '1',
             rev: this.rev(),
             cur: curOut,
-            called: called.map(id => (map[id] ? { id: id, term: map[id].term, hint: map[id].hint } : null)).filter(Boolean),
+            /* 학생에게는 부른 용어의 '번호'만 보낸다 — 힌트 모드에서 정답이 새지 않도록 */
+            called: isHost
+                ? called.map(id => (map[id] ? { id: id, term: map[id].term, hint: map[id].hint } : null)).filter(Boolean)
+                : called.slice(),
             count: players.length,
             rank: rank.filter(x => x.bingos > 0).slice(0, isHost ? 40 : 8),
             me: null,
