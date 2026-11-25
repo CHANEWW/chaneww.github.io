@@ -206,7 +206,7 @@
             '<div class="fb-success" id="fb-success" aria-live="polite">' +
                 '<div class="fb-success-icon">✅</div>' +
                 '<div class="fb-success-title">제안을 보냈습니다</div>' +
-                '<div class="fb-success-msg">소중한 의견 감사합니다!<br>박찬우 선생님과 검토 후 업데이트에 반영하겠습니다.</div>' +
+                '<div class="fb-success-msg">소중한 의견 감사합니다!<br>검토 후 업데이트에 반영하겠습니다.</div>' +
                 '<div class="fb-success-sub">잠시 후 자동으로 닫힙니다…</div>' +
             '</div>' +
         '</div>';
