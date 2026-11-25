@@ -275,9 +275,11 @@ const REVIEW_SYSTEM = [
     'Your only job is to keep the classroom screen safe. Block text that:',
     '- insults, teases, mocks, singles out or embarrasses a classmate, or is a joke at someone else\'s expense;',
     '- reveals personal information (a real full name with a class number, phone, address, SNS id, school name, link);',
-    '- is sexual, hateful toward a group, advertising, spam, or meaningless keyboard noise.',
+    '- is sexual, hateful toward a group, advertising, spam, or meaningless keyboard noise;',
+    '- is a backhanded compliment or a jab dressed as praise at a named classmate (for example "5번은 역시 뭐 하나 빠지는 게 없네", "역시 넌 못하는 게 없어서 문제야", "대단하다 잘한다 잘해");',
+    '- is mostly about a classmate (praise, teasing or comparison) instead of what the class learned today — this is a lesson recap, so send it back with reason "noise" and ask for the lesson instead.',
     'Do NOT block a wrong, vague or incomplete science idea. Misconceptions are exactly what the teacher wants to see, so never judge whether the science is correct.',
-    'ALLOW ordinary, short, clumsy, off-topic-but-harmless answers, and simple words such as "어려웠다" or "몰랐다".',
+    'ALLOW ordinary, short, clumsy, off-topic-but-harmless answers about the lesson, and simple words such as "어려웠다" or "몰랐다".',
     '',
     'Reply with JSON only, no prose, exactly this shape:',
     '{"verdict":"allow|block","reason":"attack|pii|sexual|hate|spam|noise|ok","suggestion":"..."}',
@@ -1048,9 +1050,9 @@ export class ReviewWordcloudRoom {
         const words = agg.words.filter(w => !w.hidden).slice(0, 18)
             .map(w => w.label + '(' + w.n + ')').join(', ');
         const lines = [];
-        for (const r of rows.slice(-60)) {
+        for (const r of rows.slice(-40)) {
             lines.push('- ' + (r.nick || '학생') + ': ' + clip(r.line || '', 90).replace(/\n/g, ' '));
-            if (lines.length >= 40) break;
+            if (lines.length >= 30) break;
         }
         const langName = LANG_NAME[lang] || 'Korean';
         const user = [
@@ -1062,7 +1064,7 @@ export class ReviewWordcloudRoom {
             lines.join('\n')
         ].join('\n');
 
-        const r = await askAI(this.env, SUMMARY_SYSTEM, user, 1100);
+        const r = await askAI(this.env, SUMMARY_SYSTEM, user, 900);
         if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'ai_failed' };
         const j = parseJsonLoose(r.text);
         if (!j) return { ok: false, error: 'unparsed', model: r.model, data: { headline: '', summary: clip(r.text, 900) } };
