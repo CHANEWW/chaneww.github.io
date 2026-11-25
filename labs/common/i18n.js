@@ -3704,3 +3704,8 @@ Object.assign(window.SVL_I18N_DICT, {
     "{0}개": ["{0} posts", "{0}件", "{0} 条", "{0} mensajes"],
     "익명 ": ["Anonymous ", "匿名 ", "匿名 ", "Anónimo "]
 });
+Object.assign(window.SVL_I18N_DICT, {
+    "주말·휴업일에는 급식이 운영되지 않습니다.": ["School lunch is not served on weekends or holidays.", "週末・休業日は給食がありません。", "周末和休假日不供应午餐。", "No hay comedor los fines de semana ni en los días festivos."],
+    "내일 급식 탭에서 내일 메뉴를 미리 볼 수 있어요.": ["Preview tomorrow's menu in the Tomorrow lunch tab.", "明日のメニューは「明日の給食」タブで見られます。", "在「明天午餐」标签中可预览明天的菜单。", "El menú de mañana se ve en la pestaña Comedor de mañana."],
+    "오늘 급식 탭에서 오늘 메뉴를 볼 수 있어요.": ["See today's menu in the Today lunch tab.", "今日のメニューは「今日の給食」タブで見られます。", "在「今天午餐」标签中可查看今天的菜单。", "El menú de hoy se ve en la pestaña Comedor de hoy."]
+});
