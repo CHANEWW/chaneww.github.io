@@ -641,6 +641,23 @@ camCam.updateMatrixWorld();
 
 var HOME = { yaw: 0, pitch: 0.19, dist: 13.8, tx: 0, ty: 1.65, tz: -6.0 };
 var view = { yaw: HOME.yaw, pitch: HOME.pitch, dist: HOME.dist, target: new THREE.Vector3(HOME.tx, HOME.ty, HOME.tz) };
+var autoDist = true;
+
+/* 좁은 화면(세로 폰)에서는 수평 화각이 좁아져 전광판이 잘리므로 거리를 벌린다 */
+function effFov() {
+    var w = window.innerWidth, h = window.innerHeight, f = 1, k = 0.62;
+    if (w < h) f = 1 + (1 - w / h) * k;
+    else if (h <= 500) f = 1 + k * 0.16;
+    return Math.min(88, 40 * f);
+}
+function homeDist() {
+    var vf = effFov() * Math.PI / 180;
+    var a = window.innerWidth / window.innerHeight;
+    var hf = 2 * Math.atan(Math.tan(vf / 2) * a);
+    var need = 13.6;                       /* 전광판 폭 11 + 좌우 여백 */
+    var d = need / (2 * Math.tan(hf / 2));
+    return clamp(Math.max(HOME.dist, d * 1.02), 10, 42);
+}
 
 function updateCam() {
     var cp = Math.cos(view.pitch);
@@ -657,6 +674,7 @@ function resize() {
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (autoDist) { view.dist = homeDist(); updateCam(); }
     layoutPanels();
 }
 window.addEventListener('resize', resize);
@@ -777,9 +795,9 @@ function makeAdTexture() {
     var c = document.createElement('canvas'); c.width = 256; c.height = 64;
     var g = c.getContext('2d');
     var grd = g.createLinearGradient(0, 0, 256, 64);
-    grd.addColorStop(0, '#123a63'); grd.addColorStop(0.5, '#1c5f8f'); grd.addColorStop(1, '#123a63');
+    grd.addColorStop(0, '#0c1a2a'); grd.addColorStop(0.5, '#1a3a58'); grd.addColorStop(1, '#0c1a2a');
     g.fillStyle = grd; g.fillRect(0, 0, 256, 64);
-    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 5;
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 5;
     for (var i = -64; i < 256; i += 22) {
         g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke();
     }
@@ -996,9 +1014,9 @@ function buildWorld() {
         scene.add(grp);
         return grp;
     }
-    stand(46, 9.5, 0, -12.2, 0);
-    stand(32, 9, -20.5, 0, Math.PI / 2);
-    stand(32, 9, 20.5, 0, -Math.PI / 2);
+    stand(46, 7.6, 0, -13.0, 0);
+    stand(34, 7.6, -20.8, 0, Math.PI / 2);
+    stand(34, 7.6, 20.8, 0, -Math.PI / 2);
 
     // 조명탑
     var glowTex = makeGlowTexture();
@@ -1138,6 +1156,7 @@ function buildBoard() {
     glCanvas.addEventListener('wheel', function (e) {
         e.preventDefault();
         view.dist = clamp(view.dist + e.deltaY * 0.012, 6, 46);
+        autoDist = false;
         updateCam();
     }, { passive: false });
 
@@ -1191,6 +1210,7 @@ function buildBoard() {
             var dy = e.touches[0].clientY - e.touches[1].clientY;
             var d = Math.hypot(dx, dy);
             if (pinchD > 0 && d > 0) view.dist = clamp(pinchStart * pinchD / d, 6, 46);
+            autoDist = false;
             updateCam();
         }
     }, { passive: false });
@@ -1513,13 +1533,18 @@ function layoutPanels() {
     var bar = document.querySelector('.top-right-bar');
     var cp = $('#ctrl-panel');
     if (!bar || !cp) return;
-    if (window.innerWidth <= 900) { cp.style.top = ''; return; }
+    if (window.innerWidth <= 900) { cp.style.top = ''; cp.style.maxHeight = ''; return; }
     var r = bar.getBoundingClientRect();
-    cp.style.top = Math.round(r.bottom + 12) + 'px';
+    var top = Math.round(r.bottom + 12);
+    cp.style.top = top + 'px';
+    var sp = document.querySelector('.side-ctrl-panel');
+    var limit = sp ? sp.getBoundingClientRect().top - 14 : window.innerHeight - 92;
+    cp.style.maxHeight = Math.max(230, Math.round(limit - top)) + 'px';
 }
 
 function homeView() {
-    view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = HOME.dist;
+    autoDist = true;
+    view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = homeDist();
     view.target.set(HOME.tx, HOME.ty, HOME.tz);
     updateCam();
 }
@@ -1638,6 +1663,7 @@ buildBoard();
 buildFrameRows();
 syncFrameRows();
 bindUI();
+view.dist = homeDist();
 updateCam();
 updateReadouts();
 updateCapture(0, true);
