@@ -14,6 +14,7 @@
     <!-- Three.js & OrbitControls (로컬 보관) -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/particle-fx.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1461,11 +1462,21 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
                 mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
                 mesh.scale.setScalar(base);
                 iceMat.needsUpdate = true;
+                // 얼음 조각마다 작은 빛 반짝임 (표면 광택)
+                const glintMat = new THREE.SpriteMaterial({
+                    map: PFX.sparkTexture('255,255,255'), color: 0xffffff, transparent: true,
+                    depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0
+                });
+                const glint = new THREE.Sprite(glintMat);
+                glint.scale.set(0.22, 0.22, 1);
+                glint.position.set(base * 0.55, base * 0.45, base * 0.4);
+                mesh.add(glint);
                 beakerGroup.add(mesh);
                 const yn = (baseY - BEAKER_BOTTOM - 0.22) / 0.92;
                 const rn = r / 0.9;
                 iceChunks.push({
                     mesh,
+                    glint: glint,
                     base,
                     baseY,
                     seed: Math.random() * 6.28,
@@ -1674,9 +1685,10 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
                 p.life -= dt;
                 if (p.life <= 0) { p.sp.visible = false; p.sp.material.opacity = 0; continue; }
                 const u = 1 - p.life / p.ttl;
-                p.sp.position.x += p.vx * dt;
-                p.sp.position.y += p.vy * dt;
-                p.sp.position.z += p.vz * dt;
+                const steamK = 0.8 + 0.5 * clamp((state.temp - 60) / 50, 0, 1);
+                p.sp.position.x += p.vx * dt * steamK;
+                p.sp.position.y += p.vy * dt * steamK;
+                p.sp.position.z += p.vz * dt * steamK;
                 p.vy *= 0.995;
                 const scale = p.size * (0.7 + u * 2.2);
                 p.sp.scale.setScalar(scale);
@@ -1684,6 +1696,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             }
         }
 
+        const liquidSparks = PFX.Sparks(scene, 40, '255,255,255');
         const bubbleMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, shininess: 120, specular: 0xffffff, depthWrite: false });
         const bubbleGeo = new THREE.SphereGeometry(0.045, 8, 8);
         const bubbles = [];
@@ -1722,10 +1735,16 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
                 const b = bubbles[i];
                 if (b.life <= 0) continue;
                 b.life -= dt;
-                b.m.position.y += b.vy * dt;
+                const heatK = 0.75 + 0.55 * clamp((state.temp + 10) / 120, 0, 1);
+                b.m.position.y += b.vy * heatK * dt;
                 b.m.position.x += b.vx * dt;
                 b.m.position.z += b.vz * dt;
-                if (b.life <= 0 || b.m.position.y > top - 0.03) { b.life = 0; b.m.visible = false; }
+                if (b.life <= 0 || b.m.position.y > top - 0.03) {
+                    if (b.m.visible && b.m.position.y > top - 0.06) {
+                        liquidSparks.burst(b.m.position, 0xe6f6ff, 2, 0.05, 0.45);   // 수면에서 터지는 기포
+                    }
+                    b.life = 0; b.m.visible = false;
+                }
             }
         }
 
@@ -2007,14 +2026,25 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         function applyVisuals(now, dt) {
             const v = visuals();
 
+            // 얼음은 온도가 높을수록 제자리 진동이 커진다
+            const warm = clamp((state.temp + 10) / 60, 0, 1.4);
             for (let i = 0; i < iceChunks.length; i++) {
                 const c = iceChunks[i];
                 const f = iceFactorFor(c);
                 c.mesh.visible = f > 0.03;
                 if (c.mesh.visible) {
                     c.mesh.scale.setScalar(c.base * (0.55 + 0.45 * f));
-                    c.mesh.position.y = c.baseY + Math.sin(now * 0.0012 + c.seed) * 0.025;
-                    c.mesh.rotation.y += dt * 0.12;
+                    const jitter = 0.006 + 0.03 * warm;
+                    c.mesh.position.x += (Math.random() - 0.5) * jitter;
+                    c.mesh.position.z += (Math.random() - 0.5) * jitter;
+                    c.mesh.position.y = c.baseY + Math.sin(now * 0.0012 + c.seed) * (0.02 + 0.03 * warm);
+                    c.mesh.rotation.y += dt * (0.1 + 0.35 * warm);
+                    c.mesh.rotation.x += dt * 0.06 * warm;
+                    if (c.glint) {
+                        const gl = 0.18 + 0.5 * Math.max(0, Math.sin(now * 0.0016 + c.seed * 2.3));
+                        c.glint.material.opacity = gl * f * 0.55;
+                        c.glint.scale.setScalar((0.16 + 0.1 * gl) / Math.max(0.4, c.mesh.scale.x));
+                    }
                 }
             }
 
@@ -2101,6 +2131,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
 
             updateSteam(dt, v.steam, BEAKER_BOTTOM + Math.max(0.12, h));
             updateBubbles(dt, v.bubbles, h);
+            liquidSparks.update(dt);
             updateMist(dt, v.mist);
             drawDisplay();
         }

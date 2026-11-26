@@ -21,6 +21,7 @@ var PRECACHE = [
     '/icon-512.png',
     '/labs/common/lib/three.min.js',
     '/labs/common/lib/OrbitControls.js',
+    '/labs/common/particle-fx.js',
     '/labs/common/ui-layout.css',
     '/labs/common/ui-layout.js',
     '/labs/common/feedback.css',

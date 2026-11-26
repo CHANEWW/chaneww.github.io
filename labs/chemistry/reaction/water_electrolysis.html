@@ -14,6 +14,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/particle-fx.js"></script>
 <style>
 /* ============================================================
    Science Virtual LAB — 공통 기반 스타일 (base.css)
@@ -1211,6 +1212,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             <button class="seg-btn" id="btnWater" type="button">💧 순수한 물</button>
         </div>
         <button class="seg-btn active" id="btnMolecule" type="button" style="width:100%;">🧪 수소·산소 모형 표시</button>
+        <button class="seg-btn" id="btnIon" type="button" style="width:100%;">⚛️ 이온 보기</button>
         <div class="state-badge" id="stateBadge">
             <span id="sbName">전원 꺼짐</span>
             <span class="sb-note" id="sbNote">전원을 켜 주세요</span>
@@ -1777,6 +1779,95 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         }
     })();
     var molOn = true, molAcc = 0;
+
+    /* ---------- 이온 보기: (+)극에 모이는 H⁺, (-)극에 모이는 OH⁻ ---------- */
+    var ionOn = false, ionAcc = 0;
+    var ionPool = [];
+    (function buildIonPool() {
+        var defs = [
+            { sign: 'H⁺', kind: 'cation', color: '#ea580c', x: 1.1 },   /* (+)극: 산화로 H⁺가 쌓인다 */
+            { sign: 'OH⁻', kind: 'anion', color: '#0369a1', x: -1.1 }   /* (-)극: 환원으로 OH⁻가 쌓인다 */
+        ];
+        for (var d = 0; d < defs.length; d++) {
+            var def = defs[d];
+            var chip = PFX.chipTexture(def.sign, def.color);
+            for (var i = 0; i < 10; i++) {
+                var mat = new THREE.SpriteMaterial({
+                    map: chip.tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0
+                });
+                var sp = new THREE.Sprite(mat);
+                var h = 0.17;
+                sp.scale.set(h * chip.aspect, h, 1);
+                sp.renderOrder = 9;
+                sp.visible = false;
+                scene.add(sp);
+                var aura = PFX.aura(def.kind, 0.15, { opacity: 0, depthTest: false });
+                aura.visible = false;
+                scene.add(aura);
+                ionPool.push({ def: def, sp: sp, aura: aura, chipH: h, life: 0, ttl: 1, x: 0, y: 0, z: 0, vy: 0, ph: 0 });
+            }
+        }
+    })();
+
+    function ionStrength() {
+        return (state.on && state.volt >= 2 && !state.busy) ? clamp((state.volt - 2) / 8, 0, 1) : 0;
+    }
+
+    var ionSide = 0;   /* 두 전극에 번갈아 이온이 생기도록 */
+    function spawnIon() {
+        var order = [];
+        for (var k = 0; k < 10; k++) {
+            order.push(ionSide === 0 ? k : 10 + k);            /* (+)극 H⁺ / (-)극 OH⁻ 번갈아 */
+            order.push(ionSide === 0 ? 10 + k : k);
+        }
+        ionSide = 1 - ionSide;
+        for (var oi = 0; oi < order.length; oi++) {
+            var i = order[oi];
+            var it = ionPool[i];
+            if (it.life > 0) continue;
+            it.life = it.ttl = 2.0 + Math.random() * 1.6;
+            it.x = it.def.x + (Math.random() - 0.5) * 0.34;
+            it.z = (Math.random() - 0.5) * 0.7;
+            it.y = 0.24 + Math.random() * 0.16;
+            it.vy = 0.22 + Math.random() * 0.26;
+            it.ph = Math.random() * 6.28;
+            it.sp.position.set(it.x, it.y, it.z);
+            it.sp.visible = true;
+            it.aura.visible = true;
+            return;
+        }
+    }
+
+    var ionClock = 0;
+    function updateIons(dt) {
+        ionClock += dt;
+        var st = ionStrength();
+        if (ionOn && st > 0.02) {
+            ionAcc += dt * (0.9 + st * 4.2);
+            while (ionAcc >= 1) { ionAcc -= 1; spawnIon(); }
+        } else {
+            ionAcc = 0;
+        }
+        for (var i = 0; i < ionPool.length; i++) {
+            var it = ionPool[i];
+            if (!ionOn) { it.life = 0; it.sp.visible = false; it.aura.visible = false; continue; }
+            if (it.life <= 0) continue;
+            it.life -= dt;
+            if (it.life <= 0) { it.sp.visible = false; it.aura.visible = false; continue; }
+            it.y += it.vy * dt;
+            var wob = Math.sin(ionClock * 2.2 + it.ph) * 0.02;
+            it.sp.position.set(it.x + wob, it.y, it.z + Math.cos(ionClock * 1.7 + it.ph) * 0.02);
+            var u = 1 - it.life / it.ttl;
+            var fade = Math.sin(Math.PI * Math.min(1, u * 1.08));
+            it.sp.material.opacity = fade;
+            var pulse = 0.6 + 0.25 * Math.sin(ionClock * 3.1 + it.ph);
+            it.aura.position.copy(it.sp.position);
+            it.aura.material.opacity = fade * pulse * 0.75;
+            var asc = 0.32 + 0.05 * Math.sin(ionClock * 2.4 + it.ph);
+            it.aura.scale.set(asc, asc, 1);
+            if (it.y > WATER_TOP - 0.06) { it.life = 0; it.sp.visible = false; it.aura.visible = false; }
+        }
+    }
 
     function spawnMolecule(kind) {
         for (var i = 0; i < molecules.length; i++) {
@@ -2609,6 +2700,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             }
         }
 
+        updateIons(dt);
         updateGasVisual();
     }
 
@@ -2800,6 +2892,18 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             molecules.forEach(function (m) { m.active = false; m.mesh.visible = false; });
         }
         setHint(molOn ? '🧪 전극에서 올라오는 수소(H₂)·산소(O₂) 분자 모형을 보여 줍니다.' : '🧪 분자 모형을 숨겼습니다. 기포의 부피만 봅니다.', false);
+    });
+
+    $('btnIon').addEventListener('click', function () {
+        ionOn = !ionOn;
+        this.classList.toggle('active', ionOn);
+        this.innerHTML = ionOn ? '⚛️ 이온 보기' : '⚛️ 이온 숨기기';
+        if (!ionOn) {
+            ionPool.forEach(function (it) { it.life = 0; it.sp.visible = false; it.aura.visible = false; });
+        }
+        setHint(ionOn
+            ? '⚛️ 전원을 켜면 (+)극에는 수소 이온(H⁺), (-)극에는 수산화 이온(OH⁻)이 모이는 모습이 보입니다.'
+            : '⚛️ 이온 표시를 숨겼습니다. 기체의 부피와 지시약 색만 봅니다.', false);
     });
 
     $('btnNaoh').addEventListener('click', function () {

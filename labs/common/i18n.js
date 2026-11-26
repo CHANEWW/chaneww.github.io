@@ -3853,3 +3853,41 @@ Object.assign(window.SVL_I18N_DICT, {
   "💧 수면에 떨어뜨렸습니다. 방울에서부터 지시약의 중성 색이 퍼집니다.": ["💧 Dropped on the surface. The indicator's neutral colour spreads out from the drop.", "💧 水面に落としました。しずくから指示薬の中性色が広がります。", "💧 已滴到水面。指示剂的中性色从水滴处扩散。", "💧 Gota en la superficie. El color neutro del indicador se extiende desde la gota."],
   "🚫 지시약을 비웠습니다. 용액이 원래의 푸른색으로 돌아갑니다.": ["🚫 Indicator emptied. The solution returns to its original blue.", "🚫 指示薬を空にしました。溶液が元の青に戻ります。", "🚫 已清除指示剂，溶液恢复原来的蓝色。", "🚫 Indicador vaciado. La disolución vuelve a su azul original."]
 });
+
+/* ============================================================
+   화학 9종 — 입자 생동감 · 이온 보기 표시
+   ============================================================ */
+Object.assign(window.SVL_I18N_DICT, {
+  "⚛️ 이온 보기": ["⚛️ Show ions", "⚛️ イオンを見る", "⚛️ 查看离子", "⚛️ Ver iones"],
+  "⚛️ 이온 숨기기": ["⚛️ Hide ions", "⚛️ イオンを隠す", "⚛️ 隐藏离子", "⚛️ Ocultar iones"],
+  "⚛️ 전원을 켜면 (+)극에는 수소 이온(H⁺), (-)극에는 수산화 이온(OH⁻)이 모이는 모습이 보입니다.": [
+    "⚛️ With the power on, hydrogen ions (H⁺) gather at the (+) electrode and hydroxide ions (OH⁻) at the (−) electrode.",
+    "⚛️ 電源を入れると、(+)極には水素イオン(H⁺)、(-)極には水酸化物イオン(OH⁻)が集まる様子が見えます。",
+    "⚛️ 接通电源后，可以看到 (+) 极聚集氢离子(H⁺)，(−) 极聚集氢氧根离子(OH⁻)。",
+    "⚛️ Con la corriente encendida, los iones H⁺ se reúnen en el electrodo (+) y los OH⁻ en el (−)."],
+  "⚛️ 이온 표시를 숨겼습니다. 기체의 부피와 지시약 색만 봅니다.": [
+    "⚛️ Ion display hidden. Only gas volumes and indicator colour are shown.",
+    "⚛️ イオン表示を隠しました。気体の体積と指示薬の色だけを見ます。",
+    "⚛️ 已隐藏离子显示。只查看气体体积和指示剂颜色。",
+    "⚛️ Visualización de iones oculta. Solo se ven los volúmenes de gas y el color del indicador."],
+  "⚛️ CO₂는 분자 상태로 녹아요. 이온으로 나뉘지 않습니다.": [
+    "⚛️ CO₂ dissolves as molecules; it does not split into ions.",
+    "⚛️ CO₂ は分子のまま溶けます。イオンに分かれません。",
+    "⚛️ CO₂ 以分子形式溶解，不会分成离子。",
+    "⚛️ El CO₂ se disuelve como moléculas; no se separa en iones."],
+  "⚛️ KNO₃은 물에 녹아 K⁺과 NO₃⁻으로 나뉘어 흩어져 있어요": [
+    "⚛️ KNO₃ dissolves and spreads out as K⁺ and NO₃⁻ ions",
+    "⚛️ KNO₃ は水に溶けて K⁺ と NO₃⁻ に分かれて広がっています",
+    "⚛️ KNO₃ 溶于水后分开成 K⁺ 和 NO₃⁻ 散开",
+    "⚛️ El KNO₃ se disuelve y se reparte en iones K⁺ y NO₃⁻"],
+  "⚛️ NaCl은 물에 녹아 Na⁺과 Cl⁻으로 나뉘어 흩어져 있어요": [
+    "⚛️ NaCl dissolves and spreads out as Na⁺ and Cl⁻ ions",
+    "⚛️ NaCl は水に溶けて Na⁺ と Cl⁻ に分かれて広がっています",
+    "⚛️ NaCl 溶于水后分开成 Na⁺ 和 Cl⁻ 散开",
+    "⚛️ El NaCl se disuelve y se reparte en iones Na⁺ y Cl⁻"],
+  "💧 이온 표시를 숨겼습니다. 입자만 보입니다.": [
+    "💧 Ion display hidden. Only the particles are shown.",
+    "💧 イオン表示を隠しました。粒子だけが見えます。",
+    "💧 已隐藏离子显示，只看到粒子。",
+    "💧 Visualización de iones oculta. Solo se ven las partículas."]
+});

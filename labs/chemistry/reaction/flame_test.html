@@ -14,6 +14,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/particle-fx.js"></script>
 <link rel="stylesheet" href="../../common/qr-modal.css">
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <style>
@@ -1112,13 +1113,13 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     /* ---------- 시료 데이터 (선 스펙트럼: [파장 nm, 세기]) ---------- */
     var ORDER = ['Li', 'Na', 'K', 'Cu', 'Ca', 'Ba', 'Sr'];
     var SAMPLES = {
-        Li: { name: '리튬', sym: 'Li', hex: 0xff3b2f, css: '#ff3b2f', label: '빨강', wave: '670 nm', lines: [[670, 1.0], [610, 0.32], [460, 0.16]] },
-        Na: { name: '나트륨', sym: 'Na', hex: 0xffd400, css: '#ffd400', label: '노랑', wave: '589 nm', lines: [[589, 1.0], [568, 0.28], [615, 0.16]] },
-        K:  { name: '칼륨', sym: 'K', hex: 0x9b5cff, css: '#9b5cff', label: '보라', wave: '766 nm', lines: [[766, 1.0], [769, 0.7], [404, 0.55]] },
-        Cu: { name: '구리', sym: 'Cu', hex: 0x2ee6c8, css: '#2ee6c8', label: '청록', wave: '515 nm', lines: [[515, 1.0], [578, 0.42], [610, 0.2]] },
-        Ca: { name: '칼슘', sym: 'Ca', hex: 0xff8a1e, css: '#ff8a1e', label: '주황', wave: '622 nm', lines: [[622, 1.0], [553, 0.45], [616, 0.6]] },
-        Ba: { name: '바륨', sym: 'Ba', hex: 0xc8f23a, css: '#c8f23a', label: '황록', wave: '524 nm', lines: [[524, 1.0], [553, 0.6], [578, 0.2]] },
-        Sr: { name: '스트론튬', sym: 'Sr', hex: 0xff1744, css: '#ff1744', label: '진빨강', wave: '606 nm', lines: [[606, 1.0], [688, 0.7], [483, 0.25]] }
+        Li: { name: '리튬', sym: 'Li', ion: 'Li⁺', hex: 0xff3b2f, css: '#ff3b2f', label: '빨강', wave: '670 nm', lines: [[670, 1.0], [610, 0.32], [460, 0.16]] },
+        Na: { name: '나트륨', sym: 'Na', ion: 'Na⁺', hex: 0xffd400, css: '#ffd400', label: '노랑', wave: '589 nm', lines: [[589, 1.0], [568, 0.28], [615, 0.16]] },
+        K:  { name: '칼륨', sym: 'K', ion: 'K⁺', hex: 0x9b5cff, css: '#9b5cff', label: '보라', wave: '766 nm', lines: [[766, 1.0], [769, 0.7], [404, 0.55]] },
+        Cu: { name: '구리', sym: 'Cu', ion: 'Cu²⁺', hex: 0x2ee6c8, css: '#2ee6c8', label: '청록', wave: '515 nm', lines: [[515, 1.0], [578, 0.42], [610, 0.2]] },
+        Ca: { name: '칼슘', sym: 'Ca', ion: 'Ca²⁺', hex: 0xff8a1e, css: '#ff8a1e', label: '주황', wave: '622 nm', lines: [[622, 1.0], [553, 0.45], [616, 0.6]] },
+        Ba: { name: '바륨', sym: 'Ba', ion: 'Ba²⁺', hex: 0xc8f23a, css: '#c8f23a', label: '황록', wave: '524 nm', lines: [[524, 1.0], [553, 0.6], [578, 0.2]] },
+        Sr: { name: '스트론튬', sym: 'Sr', ion: 'Sr²⁺', hex: 0xff1744, css: '#ff1744', label: '진빨강', wave: '606 nm', lines: [[606, 1.0], [688, 0.7], [483, 0.25]] }
     };
 
     var state = {
@@ -1271,6 +1272,73 @@ glow.visible = false;
     beadGlow.position.set(0, -0.19, 0);
     wire.add(beadGlow);
 
+    /* ---------- 시료 속 금속 양이온 표시 (Li⁺ · Na⁺ · K⁺ · Cu²⁺ …) ---------- */
+    var ionTexCache = {};
+    function ionTextureFor(key) {
+        if (ionTexCache[key]) return ionTexCache[key];
+        var sm = SAMPLES[key];
+        var chip = PFX.chipTexture(sm.ion, sm.css);
+        ionTexCache[key] = chip;
+        return chip;
+    }
+    var ionTagMat = new THREE.SpriteMaterial({ map: ionTextureFor(state.sample).tex, transparent: true, depthWrite: false, depthTest: false });
+    var ionTag = new THREE.Sprite(ionTagMat);
+    var ionTagH = 0.2;
+    var ionTagAspect = ionTextureFor(state.sample).aspect;
+    ionTag.scale.set(ionTagH * ionTagAspect, ionTagH, 1);
+    ionTag.position.set(0.28, -0.13, 0);
+    ionTag.renderOrder = 12;
+    wire.add(ionTag);
+    var ionAura = PFX.aura('cation', 0.23, { opacity: 0.0, depthTest: false });
+    ionAura.position.set(0.28, -0.13, -0.02);
+    wire.add(ionAura);
+
+    function updateIonTag() {
+        var sm = SAMPLES[state.sample];
+        var chip = ionTextureFor(state.sample);
+        ionTagMat.map = chip.tex;
+        ionTagMat.needsUpdate = true;
+        ionTag.scale.set(ionTagH * chip.aspect, ionTagH, 1);
+        ionAura.material.map = PFX.auraTexture('cation');
+        ionAura.visible = !state.quiz;
+        ionTag.visible = !state.quiz;
+        return sm;
+    }
+    updateIonTag();
+
+    /* ---------- 불꽃 속 들뜬 입자 · 빛 방출 ---------- */
+    var excited = [];
+    (function buildExcited() {
+        for (var i = 0; i < 22; i++) {
+            var mat = new THREE.SpriteMaterial({
+                map: PFX.sparkTexture('255,255,255'), transparent: true, depthWrite: false,
+                depthTest: false, blending: THREE.AdditiveBlending, opacity: 0
+            });
+            var sp = new THREE.Sprite(mat);
+            sp.visible = false;
+            flameGroup.add(sp);
+            excited.push({ sp: sp, life: 0, ttl: 1, x: 0, y: 0, z: 0, vy: 0, vx: 0, sz: 0.06, spin: 0 });
+        }
+    })();
+    var excitedAcc = 0;
+    function spawnExcited(color, heat) {
+        var it = null;
+        for (var i = 0; i < excited.length; i++) { if (excited[i].life <= 0) { it = excited[i]; break; } }
+        if (!it) return;
+        var a = Math.random() * Math.PI * 2, r = Math.random() * 0.26;
+        it.x = Math.cos(a) * r;
+        it.z = Math.sin(a) * r * 0.7;
+        it.y = 0.15 + Math.random() * 0.25;
+        it.vy = 0.7 + Math.random() * 0.9;
+        it.vx = (Math.random() - 0.5) * 0.25;
+        it.ttl = it.life = 0.5 + Math.random() * 0.6;
+        it.sz = 0.05 + Math.random() * 0.06;
+        it.sp.material.color.copy(color);
+        it.sp.visible = true;
+        it.sp.position.set(it.x, it.y, it.z);
+        it.sp.scale.setScalar(it.sz);
+    }
+
     // 드래그용 투명 히트 영역
     var hit = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, -0.1, 0);
@@ -1319,6 +1387,7 @@ glow.visible = false;
         if (state.quiz && !fromQuiz) {
             // 퀴즈 중에는 시료를 미리 알려주지 않는다.
         }
+        try { updateIonTag(); } catch (e) {}
         ORDER.forEach(function (k) {
             wells[k].userData.ring.visible = (k === key) && !state.quiz;
             wells[k].userData.ball.material.opacity = 1;
@@ -1480,6 +1549,44 @@ glow.visible = false;
         beadGlow.material.color.copy(col);
         beadGlow.material.opacity = state.heat * 0.8;
         beadGlow.scale.setScalar(0.55 + 0.4 * state.heat);
+
+        // 금속 양이온 표시: 불꽃에 닿으면 오라가 밝아지고 살짝 떠오른다
+        var showTag = !state.quiz;
+        ionTag.visible = showTag;
+        ionAura.visible = showTag;
+        if (showTag) {
+            var pulse = 0.55 + 0.25 * Math.sin(clockT * 3.1) + state.heat * 0.45;
+            ionTag.position.y = -0.13 + Math.sin(clockT * 1.7) * 0.008 + state.heat * 0.02;
+            ionTag.material.opacity = 0.92;
+            ionAura.position.y = ionTag.position.y;
+            ionAura.material.opacity = pulse * 0.55;
+            var sc = 0.44 + state.heat * 0.16;
+            ionAura.scale.set(sc, sc, 1);
+        }
+
+        // 들뜬 입자: 불꽃 속에서 금속 이온이 빛을 내며 흩어진다
+        if (state.heat > 0.08) {
+            excitedAcc += dt * (6 + 26 * state.heat);
+            while (excitedAcc >= 1) {
+                excitedAcc -= 1;
+                spawnExcited(col, state.heat);
+            }
+        } else {
+            excitedAcc = 0;
+        }
+        for (var ei = 0; ei < excited.length; ei++) {
+            var ex = excited[ei];
+            if (ex.life <= 0) continue;
+            ex.life -= dt;
+            if (ex.life <= 0) { ex.sp.visible = false; continue; }
+            var u = 1 - ex.life / ex.ttl;
+            ex.y += ex.vy * dt;
+            ex.x += ex.vx * dt;
+            ex.sp.position.set(ex.x, ex.y, ex.z);
+            var o = Math.sin(Math.PI * Math.min(1, u * 1.15));
+            ex.sp.material.opacity = o * (0.55 + 0.45 * state.heat);
+            ex.sp.scale.setScalar(ex.sz * (0.7 + u * 1.1));
+        }
 
         // 불티
         sparks.forEach(function (sp, i) {

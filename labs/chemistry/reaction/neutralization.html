@@ -13,6 +13,7 @@
     <!-- Three.js 및 OrbitControls 로컬 라이브러리 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/particle-fx.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -860,12 +861,22 @@
 
         // 이온 메쉬 캐시
         const ionMeshes = [];
-        const ionGeo = new THREE.SphereGeometry(0.28, 16, 16);
-        const hMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.6 });
-        const clMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.4 });
-        const naMat = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x7c3aed, emissiveIntensity: 0.4 });
-        const ohMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.6 });
-        const h2oMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.4, transparent: true, opacity: 0.85 });
+        const ionGeo = new THREE.SphereGeometry(0.28, 22, 18);
+        // 광택 재질: 하이라이트·테두리 빛이 살아 있는 입체 구 (공통 입자 규격)
+        const hMat = PFX.glossyMaterial(0xf97316, { emissive: 0.34 });
+        const clMat = PFX.glossyMaterial(0x10b981, { emissive: 0.26 });
+        const naMat = PFX.glossyMaterial(0x8b5cf6, { emissive: 0.26 });
+        const ohMat = PFX.glossyMaterial(0x0284c7, { emissive: 0.34 });
+        const h2oMat = PFX.glossyMaterial(0x06b6d4, { emissive: 0.30, transparent: true, opacity: 0.9 });
+        // 이온별 전하 성질 — 양이온은 따뜻한 톤, 음이온은 차가운 톤의 오라·배지
+        const ION_CHARGE = {
+            H:   { kind: 'cation', sign: '+' },
+            Na:  { kind: 'cation', sign: '+' },
+            Cl:  { kind: 'anion',  sign: '−' },
+            OH:  { kind: 'anion',  sign: '−' },
+            H2O: { kind: 'neutral', sign: '' }
+        };
+        const reactionSparks = PFX.Sparks(scene, 64, '255,224,178');
 
         // 2D 캔버스 이온 스프라이트 텍스처 생성기
         function createIonSpriteMat(text, strokeColor, fillColor) {
@@ -930,6 +941,17 @@
             sprite.position.set(0, 0.42, 0);
             mesh.add(sprite);
 
+            // 전하 오라 + 전하 배지
+            const charge = ION_CHARGE[type] || ION_CHARGE.H2O;
+            const fx = PFX.attachCharge(mesh, {
+                kind: charge.kind,
+                sign: charge.sign,
+                auraRadius: charge.kind === 'neutral' ? 0.34 : 0.52,
+                auraOpacity: charge.kind === 'neutral' ? 0.42 : 0.85,
+                badgeSize: 0.3,
+                badgeAt: { x: 0.29, y: 0.27, z: 0.18 }
+            });
+
             if (pos) {
                 mesh.position.copy(pos);
             } else {
@@ -946,8 +968,13 @@
                 vx: (Math.random() - 0.5) * 0.012,
                 vy: (Math.random() - 0.5) * 0.012,
                 vz: (Math.random() - 0.5) * 0.012,
-                isReacting: false
+                isReacting: false,
+                fx: fx,
+                spin: (Math.random() - 0.5) * 0.5,
+                born: performance.now()
             };
+            // 새로 생긴 입자는 살짝 튀어나오며 등장한다
+            mesh.scale.setScalar(0.35);
             ionGroup.add(mesh);
             particles.push(p);
             return p;
@@ -1131,7 +1158,9 @@
                     if (t < 1) {
                         requestAnimationFrame(animReact);
                     } else {
-                        // 결합 반응 섬광
+                        // 결합 반응 섬광 — 고리 + 튀는 불티로 순간 반짝임
+                        reactionSparks.burst(midPoint, 0xffd9a0, 10, 0.2, 1.9);
+                        reactionSparks.burst(midPoint, 0x8fe3ff, 6, 0.15, 1.3);
                         sparkMesh.position.copy(midPoint);
                         sparkMesh.rotation.x = Math.PI / 2;
                         sparkMesh.scale.set(0.2, 0.2, 0.2);
@@ -1156,6 +1185,7 @@
                         removeParticle(ohP);
                         const h2oP = createIonMesh('H2O', midPoint);
                         h2oP.vy = -0.004;
+                        h2oP.mesh.scale.setScalar(0.25);
 
                         isAnimatingReaction = false;
                         updateUI();
@@ -1206,8 +1236,14 @@
         });
 
         /* ---------- 렌더 루프 (이온 브라운 운동) ---------- */
+        let fxClock = 0;
+        let lastFrame = performance.now();
         function animate() {
             requestAnimationFrame(animate);
+            const nowMs = performance.now();
+            const dt = Math.min(0.05, (nowMs - lastFrame) / 1000);
+            lastFrame = nowMs;
+            fxClock += dt;
 
             // 비커 내 이온들 부유 모션
             particles.forEach(p => {
@@ -1225,8 +1261,13 @@
                         p.vy *= -1;
                     }
                 }
+                // 생동감: 전하 오라 맥박 + 등장 팝
+                if (p.fx) p.fx.update(fxClock, p.isReacting ? 1.35 : 1);
+                const s = p.mesh.scale.x;
+                if (s < 1) p.mesh.scale.setScalar(Math.min(1, s + (1 - s) * Math.min(1, dt * 7) + dt * 0.4));
             });
 
+            reactionSparks.update(dt);
             controls.update();
             renderer.render(scene, camera);
         }

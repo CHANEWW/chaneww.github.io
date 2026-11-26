@@ -13,6 +13,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/particle-fx.js"></script>
 <style>
     @font-face {
         font-family: 'SeoulNamsan';
@@ -1438,10 +1439,7 @@ const ionMats = {};
 function particleMaterials() {
     Object.keys(ION_DEF).forEach(k => {
         const def = ION_DEF[k];
-        ionMats[k] = new THREE.MeshStandardMaterial({
-            color: def.color, roughness: 0.42, metalness: 0.05,
-            emissive: new THREE.Color(def.color).multiplyScalar(0.18)
-        });
+        ionMats[k] = PFX.glossyMaterial(def.color, { emissive: 0.22, roughness: 0.24 });
     });
 }
 
@@ -1452,6 +1450,15 @@ function spawnIon(key, x, z, y) {
     const h = 0.158;
     chip.scale.set(h * tex.aspect, h, 1);
     chip.renderOrder = 5;
+    // 전하 오라(양이온=따뜻한 톤, 음이온=차가운 톤) + 전하 배지
+    const chargeFx = PFX.attachCharge(chip, {
+        kind: def.cation ? 'cation' : 'anion',
+        sign: def.cation ? (def.label.indexOf('²') >= 0 ? '2+' : '+') : (def.label.indexOf('²') >= 0 ? '2−' : '−'),
+        auraRadius: 0.132,
+        auraOpacity: 0.92,
+        badgeSize: 0.072,
+        badgeAt: { x: 0.085, y: 0.062, z: 0 }
+    });
     scene.add(chip);
     const top = Math.max(0.4, state.waterH);
     chip.position.set(
@@ -1463,7 +1470,8 @@ function spawnIon(key, x, z, y) {
         key: key, def: def, chip: chip,
         vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.12 - Math.random() * 0.1, (Math.random() - 0.5) * 0.5),
         jitter: 0.55 + Math.random() * 0.5,
-        reactAt: performance.now() + 700
+        reactAt: performance.now() + 700,
+        fx: chargeFx
     };
     state.ions.push(p);
     return p;
@@ -1554,6 +1562,7 @@ function makePileTag(prec) {
 
 /* ---------- 효과(물줄기·물보라·반짝임) ---------- */
 const fx = [];
+const ionSparks = PFX.Sparks(scene, 72, '255,244,214');
 const flashTex = (function () {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
@@ -1646,6 +1655,10 @@ function onReact(catIon, anIon, prec) {
     removeIon(catIon);
     removeIon(anIon);
     flashAt(pos, '#ffffff');
+    // 이온이 만나 앙금이 되는 순간: 밝은 불티가 사방으로 튄다
+    const sparkColor = new THREE.Color(prec.hex).lerp(new THREE.Color(0xfff4d6), 0.45).getHex();
+    ionSparks.burst(pos, sparkColor, 9, 0.075, 1.5);
+    ionSparks.burst(pos, 0xffffff, 4, 0.055, 0.9);
     makePrecip(prec, pos);
 
     const rec = state.reactions[prec.f];
@@ -1695,7 +1708,10 @@ function updateIons(dt, now) {
             const d = Math.sqrt(d2);
             let f = 0;
             if (d < 0.36) f = -(0.36 - d) * 5.0;                       // 밀어내기
-            else if (a.def.cation !== b.def.cation && PRECIP_LOOKUP[pairKey(a.key, b.key)]) f = 0.55;  // 끌어당기기
+            else if (a.def.cation !== b.def.cation && PRECIP_LOOKUP[pairKey(a.key, b.key)]) {
+                // 앙금이 될 짝끼리는 거리가 가까울수록 세게 서로 끌어당긴다 (결합 모션)
+                f = 0.55 + Math.max(0, 0.85 - d) * 2.4;
+            }
             if (f === 0) continue;
             const ux = dx / d, uy = dy / d, uz = dz / d;
             a.vel.x += ux * f * dt; a.vel.y += uy * f * dt; a.vel.z += uz * f * dt;
@@ -1705,6 +1721,7 @@ function updateIons(dt, now) {
     for (let i = 0; i < state.ions.length; i++) {
         const p = state.ions[i];
         const pos = p.chip.position;
+        if (p.fx) p.fx.update(now * 0.001, 1);
         p.vel.x += (Math.random() - 0.5) * p.jitter * 3.2 * dt;
         p.vel.z += (Math.random() - 0.5) * p.jitter * 3.2 * dt;
         p.vel.y += (Math.random() - 0.5) * p.jitter * 2.4 * dt;
@@ -1757,6 +1774,7 @@ function updatePrecips(dt) {
             if (g.position.y <= t.y) {
                 g.position.copy(t);
                 it.settled = true;
+                ionSparks.burst(t, 0xffffff, 3, 0.05, 0.55);
             }
         }
     }
@@ -2038,6 +2056,7 @@ function animate() {
     tryReact(now);
     if (state.precips.length) updatePrecips(dt);
     if (fx.length) updateFx(dt);
+    ionSparks.update(dt);
     controls.update();
     renderer.render(scene, camera);
 

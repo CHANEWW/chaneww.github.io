@@ -13,6 +13,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/particle-fx.js"></script>
 <style>
     @font-face {
         font-family: 'SeoulNamsan';
@@ -1016,6 +1017,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         <div class="slider-header"><span>🎚️ 압력</span><span class="val-strong" id="lbl-press">1 기압</span></div>
         <input type="range" id="rng-press" min="1" max="3" step="0.1" value="1">
     </div>
+    <button class="preset-btn" id="btn-ion">⚛️ 이온 보기</button>
     <button class="preset-btn" id="btn-action">❄️ 서서히 식히기</button>
     <div class="panel-note" id="cond-note">물 100 g에 녹는 최대 양을 넘으면, 넘은 만큼이 결정으로 가라앉아요.</div>
 </div>
@@ -1099,17 +1101,20 @@ const SOLIDS = {
     kno3: {
         name: '질산 칼륨', formula: 'KNO₃', short: 'KNO₃',
         pts: [[0, 13.3], [10, 20.9], [20, 31.6], [30, 45.8], [40, 63.9], [50, 85.5], [60, 110], [70, 138], [80, 169]],
-        color: '#3b82f6', bead: 0x2f6fe0, maxAmount: 180, unit: 'g'
+        color: '#3b82f6', bead: 0x2f6fe0, maxAmount: 180, unit: 'g',
+        ions: ['K⁺', 'NO₃⁻'], ionCss: ['#ea580c', '#0369a1']   /* 이온 결합 물질: 물에 녹으면 이온으로 나뉜다 */
     },
     nacl: {
         name: '염화 나트륨', formula: 'NaCl', short: 'NaCl',
         pts: [[0, 35.7], [10, 35.8], [20, 36.0], [30, 36.3], [40, 36.6], [50, 37.0], [60, 37.3], [70, 37.8], [80, 38.4]],
-        color: '#0d9488', bead: 0x0d9488, maxAmount: 60, unit: 'g'
+        color: '#0d9488', bead: 0x0d9488, maxAmount: 60, unit: 'g',
+        ions: ['Na⁺', 'Cl⁻'], ionCss: ['#ea580c', '#0369a1']
     },
     co2: {
         name: '이산화 탄소', formula: 'CO₂', short: 'CO₂',
         pts: [[0, 100], [10, 69], [20, 50], [30, 38], [40, 29], [50, 23], [60, 17], [80, 11]],
-        color: '#7c3aed', bead: 0x7c3aed, maxAmount: 320, unit: '', gas: true
+        color: '#7c3aed', bead: 0x7c3aed, maxAmount: 320, unit: '', gas: true,
+        ions: null   /* CO₂는 분자 상태로 녹는다 — 이온으로 나뉘지 않는다 */
     }
 };
 
@@ -1136,6 +1141,7 @@ const state = {
     sinking: [],
     bubbles: [],
     crystalCount: 0,
+    ionOn: false,     // 이온 보기 (이온 결합 물질만)
     coolAnim: null,
     spawnTimer: 0,
     crystalTimer: 0
@@ -1314,9 +1320,38 @@ const beadGeo = new THREE.SphereGeometry(0.072, 14, 12);
 const crystalGeo = new THREE.OctahedronGeometry(0.115, 0);
 
 function beadMaterial() {
-    return new THREE.MeshStandardMaterial({
-        color: sub().bead, roughness: 0.35, metalness: 0.05,
-        emissive: new THREE.Color(sub().bead).multiplyScalar(0.25)
+    return PFX.glossyMaterial(sub().bead, { emissive: 0.26, roughness: 0.2 });
+}
+
+/* ---------- 이온 보기: 녹은 용질이 이온으로 나뉜 모습 ---------- */
+var ionChipCache = {};
+function ionChip(formula, css) {
+    var key = formula;
+    if (!ionChipCache[key]) ionChipCache[key] = PFX.chipTexture(formula, css);
+    return ionChipCache[key];
+}
+function attachIonChip(b, index) {
+    var s = sub();
+    if (!s.ions) return;
+    if (b.ionChip) b.mesh.remove(b.ionChip);
+    var which = index % 2;
+    var chip = ionChip(s.ions[which], s.ionCss[which]);
+    var mat = new THREE.SpriteMaterial({ map: chip.tex, transparent: true, depthWrite: false, depthTest: false });
+    var sp = new THREE.Sprite(mat);
+    var h = 0.115;
+    sp.scale.set(h * chip.aspect, h, 1);
+    sp.position.set(0, 0.115, 0);
+    sp.renderOrder = 6;
+    b.mesh.add(sp);
+    b.ionChip = sp;
+}
+function detachIonChip(b) {
+    if (b.ionChip) { b.mesh.remove(b.ionChip); b.ionChip = null; }
+}
+function applyIonMode() {
+    var on = state.ionOn && !!sub().ions;
+    state.beads.forEach(function (b, i) {
+        if (on) attachIonChip(b, i); else detachIonChip(b);
     });
 }
 
@@ -1335,6 +1370,7 @@ function addBead(x, y, z, pop) {
     };
     if (pop) m.scale.setScalar(0.2);
     state.beads.push(b);
+    if (state.ionOn && sub().ions) attachIonChip(b, state.beads.length - 1);
     return b;
 }
 
@@ -1460,6 +1496,8 @@ function updateBeads(dt) {
         }
         if (p.y < minY) { p.y = minY; b.vel.y = Math.abs(b.vel.y); }
         if (p.y > maxY) { p.y = maxY; b.vel.y = -Math.abs(b.vel.y); }
+        b.mesh.rotation.y += dt * 0.8;
+        b.mesh.rotation.x += dt * 0.35;
     }
 
     for (let i = 0; i < state.crystals.length; i++) {
@@ -1735,8 +1773,14 @@ function setSubstance(k) {
     if (k === 'kno3') { state.temp = 20; state.amount = 60; rngTemp.value = 20; rngAmount.value = 60; }
     if (k === 'nacl') { state.temp = 20; state.amount = 45; rngTemp.value = 20; rngAmount.value = 45; }
     if (k === 'co2') { state.temp = 10; state.amount = 140; rngPress.value = 1; state.press = 1; rngTemp.value = 10; rngAmount.value = 140; }
+    if (!s.ions && state.ionOn) {
+        state.ionOn = false;
+        var ib = document.getElementById('btn-ion');
+        if (ib) { ib.classList.remove('on'); ib.textContent = '⚛️ 이온 보기'; }
+    }
     tipFor(k);
     refreshAll();
+    applyIonMode();
 }
 
 function tipFor(k) {
@@ -1746,6 +1790,29 @@ function tipFor(k) {
     else if (k === 'nacl') el.textContent = '🧂 소금은 온도가 변해도 용해도가 거의 그대로예요';
     else el.textContent = '🥤 기체는 온도가 높아지거나 압력이 낮아지면 녹아 있기 어려워요';
 }
+
+/* 이온 보기 토글 — 이온 결합 물질(KNO₃·NaCl)만 해당 */
+document.getElementById('btn-ion').addEventListener('click', function () {
+    var s = sub();
+    var tip = document.getElementById('guide-tooltip');
+    if (!s.ions) {
+        tip.style.opacity = '1';
+        tip.textContent = '⚛️ CO₂는 분자 상태로 녹아요. 이온으로 나뉘지 않습니다.';
+        return;
+    }
+    state.ionOn = !state.ionOn;
+    this.classList.toggle('on', state.ionOn);
+    this.textContent = state.ionOn ? '⚛️ 이온 숨기기' : '⚛️ 이온 보기';
+    applyIonMode();
+    tip.style.opacity = '1';
+    var MSG = {
+        kno3: '⚛️ KNO₃은 물에 녹아 K⁺과 NO₃⁻으로 나뉘어 흩어져 있어요',
+        nacl: '⚛️ NaCl은 물에 녹아 Na⁺과 Cl⁻으로 나뉘어 흩어져 있어요'
+    };
+    tip.textContent = state.ionOn
+        ? (MSG[state.key] || '⚛️ 이온으로 나뉘어 흩어져 있어요')
+        : '💧 이온 표시를 숨겼습니다. 입자만 보입니다.';
+});
 
 /* 서서히 식히기 / 따뜻하게 */
 document.getElementById('btn-action').addEventListener('click', function () {

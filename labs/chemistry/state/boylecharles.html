@@ -13,6 +13,7 @@
     <!-- Three.js 및 OrbitControls 3D 엔진 라이브러리 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/particle-fx.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1203,7 +1204,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         </button>
         <button class="control-tab-btn" id="btn-view">
             <span>📷</span>
-            <span id="view-text">비스듬 시점</span>
+            <span id="view-text">정면 시점</span>
         </button>
     </div>
 
@@ -1222,7 +1223,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         scene.background = new THREE.Color(0xf2f2f7);
 
         const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.set(1.9, 3.5, 10.2);
+        // 실험을 열면 정면 시점: 피스톤 높이·눈금·압력계·온도가 한눈에 들어온다
+        camera.position.set(0, 2.32, 9.45);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1234,7 +1236,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
-        controls.target.set(0, 2.05, 0);
+        controls.target.set(0, 2.08, 0);
         controls.maxPolarAngle = Math.PI / 2 + 0.03;
         controls.minDistance = 3;
         controls.maxDistance = 16;
@@ -1345,6 +1347,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         pistonGroup.add(pistonGrab);
 
         // --- 6. 기체 입자 ---
+        const _sparkTmp = new THREE.Vector3();
+        let sparkHex = 0xffc080;
         const PARTICLE_COUNT = 220;
         const particleGeom = new THREE.BufferGeometry();
         const positions = new Float32Array(PARTICLE_COUNT * 3);
@@ -1395,6 +1399,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             return new THREE.CanvasTexture(c);
         }
 
+        const gasTrails = PFX.Streaks(scene, PARTICLE_COUNT, 0xffb070, { opacity: 0.20 });
+        const gasSparks = PFX.Sparks(scene, 64, '255,206,150');
         const particleMat = new THREE.PointsMaterial({
             color: 0xff7b2e,
             size: 0.13,
@@ -1429,6 +1435,54 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         gaugeBody.rotation.x = Math.PI / 2;
         gaugeGroup.add(gaugeBody);
 
+        // 눈금판: 0~250 kPa, 바늘 각도(rotation.z = 0.72π - k·1.44π)와 같은 위치에 인쇄
+        (function buildGaugeFace() {
+            const S = 512, cv = document.createElement('canvas');
+            cv.width = cv.height = S;
+            const c = cv.getContext('2d');
+            const cx = S / 2, cy = S / 2, R = S * 0.47;
+            c.fillStyle = '#ffffff';
+            c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+            c.lineWidth = 8; c.strokeStyle = '#eef2f7';
+            c.beginPath(); c.arc(cx, cy, R - 4, 0, Math.PI * 2); c.stroke();
+            const P_MAX = 250;
+            const pos = (k, r) => {
+                const th = Math.PI * 0.72 - k * Math.PI * 1.44;   // +y 축에서 젠 각
+                return { x: cx - Math.sin(th) * r, y: cy - Math.cos(th) * r };
+            };
+            for (let p = 0; p <= P_MAX; p += 10) {
+                const k = p / P_MAX;
+                const major = (p % 50 === 0);
+                const a = pos(k, R * (major ? 0.72 : 0.83));
+                const b = pos(k, R * 0.94);
+                c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+                c.lineWidth = major ? 5 : 2.2;
+                c.strokeStyle = major ? '#334155' : '#9aa7b8';
+                c.stroke();
+                if (major) {
+                    const t = pos(k, R * 0.56);
+                    c.font = 'bold 42px "SeoulNamsan", sans-serif';
+                    c.fillStyle = '#334155';
+                    c.textAlign = 'center';
+                    c.textBaseline = 'middle';
+                    c.fillText(String(p), t.x, t.y);
+                }
+            }
+            c.font = 'bold 34px "SeoulNamsan", sans-serif';
+            c.fillStyle = '#64748b';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText('kPa', cx, cy + R * 0.62);
+            const tex = new THREE.CanvasTexture(cv);
+            tex.generateMipmaps = false;
+            tex.minFilter = THREE.LinearFilter;
+            const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+            face.scale.set(0.8, 0.8, 1);
+            face.position.z = 0.055;
+            face.renderOrder = 1;
+            gaugeGroup.add(face);
+        })();
+
         const gaugeRim = new THREE.Mesh(
             new THREE.TorusGeometry(0.42, 0.035, 12, 48),
             new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6, roughness: 0.3 })
@@ -1451,7 +1505,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         gaugeGroup.add(gaugePin);
 
         gaugeGroup.position.set(1.75, 2.3, 0.2);
-        gaugeGroup.rotation.y = -0.35;
+        gaugeGroup.rotation.y = 0;   // 정면 시점에서 눈금이 왜곡 없이 보이도록
         scene.add(gaugeGroup);
 
         // 압력계 지지대
@@ -1646,6 +1700,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
             // 온도에 따른 입자 색
             particleMat.color.copy(particleColorForTemp(T_K));
+            sparkHex = particleColorForTemp(T_K).lerp(new THREE.Color(0xffffff), 0.55).getHex();
+            gasTrails.setColor(particleColorForTemp(T_K).getHex());
 
             drawGraph();
         }
@@ -1714,21 +1770,23 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             T_K = 300;
             records = [];
             setMode(mode);
-            camera.position.set(1.9, 3.5, 10.2);
-            controls.target.set(0, 2.05, 0);
+            camera.position.set(0, 2.32, 9.45);
+            controls.target.set(0, 2.08, 0);
         });
 
-        let obliqueView = true;
+        let obliqueView = false;   // 기본은 정면 시점
         document.getElementById('btn-view').addEventListener('click', () => {
             obliqueView = !obliqueView;
             if (obliqueView) {
                 camera.position.set(1.9, 3.5, 10.2);
                 document.getElementById('view-text').innerText = '비스듬 시점';
+                controls.target.set(0, 2.05, 0);
             } else {
-                camera.position.set(0, 2.3, 9.4);
+                camera.position.set(0, 2.32, 9.45);
                 document.getElementById('view-text').innerText = '정면 시점';
+                controls.target.set(0, 2.08, 0);
             }
-            controls.target.set(0, 2.05, 0);
+            controls.update();
         });
 
         document.getElementById('theme-toggle').addEventListener('click', (e) => {
@@ -1823,6 +1881,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             const topY = pistonYNow - 0.07;
             const span = Math.max(0.15, topY - BASE_Y);
             const speedScale = Math.sqrt(T_K / 300) * 1.35;
+            const trailK = 0.022 + 0.03 * Math.min(1, speedScale);
 
             for (let i = 0; i < PARTICLE_COUNT; i++) {
                 const idx = i * 3;
@@ -1835,6 +1894,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 y += v.y * speedScale * dt;
                 z += v.z * speedScale * dt;
 
+                let hit = false;
                 // 벽 반사
                 const rr = Math.hypot(x, z);
                 if (rr > CYL_R - 0.03) {
@@ -1844,25 +1904,40 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                     v.z -= 2 * dot * nz;
                     x = nx * (CYL_R - 0.035);
                     z = nz * (CYL_R - 0.035);
+                    hit = true;
                 }
 
                 // 바닥 반사
                 if (y < BASE_Y + 0.03) {
                     y = BASE_Y + 0.03;
                     v.y = Math.abs(v.y);
+                    hit = true;
                 }
                 // 피스톤 반사
                 if (y > topY) {
                     y = topY;
                     v.y = -Math.abs(v.y);
+                    hit = true;
                 }
 
                 posAttr.array[idx] = x;
                 posAttr.array[idx + 1] = y;
                 posAttr.array[idx + 2] = z;
+
+                // 빠른 운동의 짧은 궤적
+                gasTrails.set(i,
+                    x - v.x * trailK, y - v.y * trailK, z - v.z * trailK,
+                    x, y, z);
+
+                // 벽에 부딪힌 순간의 짧은 반짝임 (가끔만)
+                if (hit && Math.random() < 0.22) {
+                    gasSparks.burst(_sparkTmp.set(x, y, z), sparkHex, 1, 0.06, 0.5);
+                }
             }
             posAttr.needsUpdate = true;
             particleMat.size = 0.09 + Math.min(0.04, span * 0.006);
+            gasTrails.update();
+            gasSparks.update(dt);
         }
 
         function animate() {
