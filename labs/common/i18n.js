@@ -3752,7 +3752,6 @@ Object.assign(window.SVL_I18N_DICT, {
 Object.assign(window.SVL_I18N_DICT, {
     "우리 반 자유게시판": ["Our class board", "うちのクラス掲示板", "我们班留言板", "Tablón de nuestra clase"],
     "좋아요": ["Like", "いいね", "点赞", "Me gusta"],
-    "댓글": ["Comments", "コメント", "评论", "Comentarios"],
     "댓글 남기기 (익명)": ["Write a comment (anonymous)", "コメントを書く（匿名）", "写评论（匿名）", "Escribe un comentario (anónimo)"],
     "아직 댓글이 없어요.": ["No comments yet.", "まだコメントはありません。", "还没有评论。", "Todavía no hay comentarios."],
     "댓글을 남겼어요.": ["Comment posted.", "コメントしました。", "评论已发表。", "Comentario publicado."],
