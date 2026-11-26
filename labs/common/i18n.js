@@ -3765,3 +3765,22 @@ Object.assign(window.SVL_I18N_DICT, {
     "닉네임 (비우면 익명)": ["Nickname (blank = anonymous)", "ニックネーム（空欄なら匿名）", "昵称（留空则匿名）", "Apodo (vacío = anónimo)"],
     "아직 글이 없어요. 첫 글을 남겨 보세요!": ["No posts yet. Leave the first one!", "まだ投稿がありません。最初の投稿をどうぞ！", "还没有帖子，来发第一条吧！", "Aún no hay publicaciones. ¡Deja la primera!"]
 });
+Object.assign(window.SVL_I18N_DICT, {
+    "없음 (기본)": ["None (plain)", "なし（基本）", "无（默认）", "Ninguno (base)"],
+    "BTB 용액": ["BTB solution", "BTB溶液", "BTB 溶液", "Disolución BTB"],
+    "만능지시약": ["Universal indicator", "万能指示薬", "万能指示剂", "Indicador universal"],
+    "💧 지시약을 골라 주세요": ["💧 Pick an indicator first", "💧 指示薬を選んでください", "💧 请先选择指示剂", "💧 Elige un indicador primero"],
+    "💧 지시약 넣기": ["💧 Add indicator", "💧 指示薬を入れる", "💧 加入指示剂", "💧 Añadir indicador"],
+    "🚫 지시약 비우기": ["🚫 Remove indicator", "🚫 指示薬を抜く", "🚫 倒掉指示剂", "🚫 Quitar indicador"],
+    "(+)극": ["(+) pole", "(+)極", "(+) 极", "Polo (+)"],
+    "(-)극": ["(–) pole", "(−)極", "(−) 极", "Polo (–)"],
+    "지시약을 골라 넣으면 전극 주변의 색으로 액성을 읽을 수 있습니다.": ["Choose and add an indicator to read the acidity from the colour around each electrode.", "指示薬を選んで入れると、電極まわりの色から液性を読み取れます。", "选择并加入指示剂后，就能从电极周围的颜色判断酸碱性。", "Elige y añade un indicador para leer la acidez por el color alrededor de cada electrodo."],
+    "BTB 용액: 산성은 노랑, 중성은 초록, 염기성은 파랑입니다.": ["BTB solution: yellow in acid, green in neutral, blue in base.", "BTB溶液：酸性は黄色、中性は緑、塩基性は青です。", "BTB 溶液：酸性为黄色，中性为绿色，碱性为蓝色。", "Disolución BTB: amarillo en ácido, verde en neutro, azul en base."],
+    "페놀프탈레인: 염기성에서만 선홍색으로 변합니다. (+)극은 무색 그대로입니다.": ["Phenolphthalein: turns crimson only in base. The (+) side stays colourless.", "フェノールフタレイン：塩基性でのみ紅色になります。(+)極は無色のままです。", "酚酞：仅在碱性中变红。(+) 极保持无色。", "Fenolftaleína: solo se vuelve carmesí en medio básico. El polo (+) sigue incoloro."],
+    "만능지시약: 산성은 빨강·주황, 중성은 초록, 염기성은 보라·남색입니다.": ["Universal indicator: red or orange in acid, green in neutral, purple or navy in base.", "万能指示薬：酸性は赤・橙、中性は緑、塩基性は紫・紺です。", "万能指示剂：酸性呈红、橙色，中性呈绿色，碱性呈紫、深蓝色。", "Indicador universal: rojo o naranja en ácido, verde en neutro, morado o azul marino en base."],
+    "💧 지시약을 넣었습니다. 아직 중성이라 용액 전체가 지시약의 중성 색입니다. 전원을 켜면 전극 주변 색이 달라집니다.": ["💧 Indicator added. The solution is still neutral, so it shows the indicator's neutral colour. Turn the power on and the colour changes around the electrodes.", "💧 指示薬を入れました。まだ中性なので、溶液全体が指示薬の中性の色です。電源を入れると電極まわりの色が変わります。", "💧 已加入指示剂。仍为中性，所以整个溶液呈指示剂的中性颜色。打开电源后电极周围的颜色会改变。", "💧 Indicador añadido. Sigue siendo neutro, así que la disolución muestra el color neutro del indicador. Enciende la corriente y el color cambiará alrededor de los electrodos."],
+    "💧 지시약을 넣었습니다. 이미 (+)극은 산성, (-)극은 염기성으로 진행되어 전극 주변에 색이 나타납니다.": ["💧 Indicator added. The (+) side is already acidic and the (–) side already basic, so colour appears around the electrodes at once.", "💧 指示薬を入れました。すでに(+)極は酸性、(-)極は塩基性なので、電極まわりにすぐ色が出ます。", "💧 已加入指示剂。此时 (+) 极已呈酸性、(−) 极已呈碱性，电极周围立刻出现颜色。", "💧 Indicador añadido. El polo (+) ya es ácido y el (–) ya es básico, así que el color aparece de inmediato."],
+    "💧 지시약을 바꿔 넣었습니다. 지금까지 진행된 정도에 맞춰 전극 주변 색이 바로 나타납니다.": ["💧 Indicator replaced. The colour appears right away, matching how far the electrolysis has gone.", "💧 指示薬を入れ替えました。これまでの進行度に合わせて電極まわりの色がすぐ出ます。", "💧 已更换指示剂。会按目前的电解进度立即显示电极周围的颜色。", "💧 Indicador cambiado. El color aparece al instante según el avance de la electrólisis."],
+    "🚫 지시약을 비웠습니다. 용액이 원래의 푸른색으로 돌아갑니다.": ["🚫 Indicator removed. The solution returns to its original blue.", "🚫 指示薬を抜きました。溶液が元の青い色に戻ります。", "🚫 已倒掉指示剂。溶液恢复原来的蓝色。", "🚫 Indicador retirado. La disolución vuelve a su azul original."],
+    "⚠️ 액성을 확인할 지시약을 먼저 골라 주세요.": ["⚠️ Pick an indicator to check acidity first.", "⚠️ 液性を調べる指示薬を先に選んでください。", "⚠️ 请先选择用于检验酸碱性的指示剂。", "⚠️ Elige primero un indicador para comprobar la acidez."]
+});
