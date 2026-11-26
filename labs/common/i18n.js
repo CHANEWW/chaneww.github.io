@@ -3891,3 +3891,41 @@ Object.assign(window.SVL_I18N_DICT, {
     "💧 已隐藏离子显示，只看到粒子。",
     "💧 Visualización de iones oculta. Solo se ven las partículas."]
 });
+
+/* ============================================================
+   축구장 다중 시점 전광판 3D — labs/physics/light/stadium_led_board.html
+   ============================================================ */
+Object.assign(window.SVL_I18N_DICT, {
+  "축구장 다중 시점 전광판 3D": ["Stadium Multi-View LED Board 3D", "スタジアム多視点LEDボード 3D", "球场多视角LED广告牌 3D", "Panel LED multívista del estadio 3D"],
+  "송출 속도": ["Send rate", "送出速度", "播放速度", "Velocidad de emisión"],
+  "분할": ["Split", "分割", "分割", "División"],
+  "눈에 보이는 잔상": ["Ghosting (bare eye)", "肉眼の残像", "肉眼残留", "Persistencia a simple vista"],
+  "동기 · 또렷": ["Synced · sharp", "同期・鮮明", "同步 · 清晰", "Sincronizada · nítida"],
+  "동기 · 겹침": ["Synced · blended", "同期・重なり", "同步 · 重叠", "Sincronizada · mezclada"],
+  "어긋남 · 깜빡": ["Off-sync · flicker", "非同期・ちらつき", "不同步 · 闪烁", "Sin sincronía · parpadeo"],
+  "어긋남 · 겹침": ["Off-sync · blended", "非同期・重なり", "不同步 · 重叠", "Sin sincronía · mezclada"],
+  "💡 순환 속도를 낮추면 A→B→C가 하나씩 보이고, 60fps로 올리면 눈이 합쳐 잔상으로 겹쳐 보입니다.": ["💡 Slow the cycle and A→B→C appear one at a time; at 60 fps your eye merges them into overlapping ghosts.", "💡 循環速度を下げるとA→B→Cが一つずつ見え、60fpsに上げると目が合成して残像で重なって見えます。", "💡 降低循环速度就能依次看到 A→B→C；升到 60fps 后眼睛会把它们合成，残留影像重叠在一起。", "💡 Baja la velocidad y verás A→B→C uno a uno; a 60 fps el ojo los une y se superponen como fantasmas."],
+  "REC · 가상 카메라": ["REC · Virtual camera", "REC・仮想カメラ", "REC · 虚拟相机", "REC · Cámara virtual"],
+  "🎛 전광판 조절": ["🎛 Board controls", "🎛 ボード調整", "🎛 广告牌调节", "🎛 Ajustes del panel"],
+  "분할 프레임 수": ["Frames per cycle", "分割フレーム数", "分割帧数", "Fotogramas por ciclo"],
+  "프레임 순환 속도": ["Frame cycle speed", "フレーム切替速度", "帧循环速度", "Velocidad del ciclo"],
+  "속도를 낮추면 프레임이 하나씩 눈에 보이고, 빠르게 돌면 눈이 합쳐 잔상으로 겹칩니다.": ["Slow it down and the frames appear one at a time; speed it up and your eye merges them into ghosts.", "遅くするとフレームが一つずつ見え、速くすると目が合成して残像として重なります。", "放慢时会一帧一帧地看到，加快后眼睛会把它们合成，残留影像重叠起来。", "Si lo bajas verás los fotogramas uno a uno; si lo subes, el ojo los une y se superponen."],
+  "프레임 내용 직접 입력": ["Edit each frame", "フレーム内容を入力", "编辑每帧内容", "Edita cada fotograma"],
+  "글자를 비우면 무늬만 나옵니다. 색은 프레임마다 달라 겹칠 때 구분됩니다.": ["Leave the text empty to show only a pattern. Each frame has its own colour so you can tell them apart when they overlap.", "文字を空にすると模様だけになります。フレームごとに色が違うので、重なったときも区別できます。", "文字留空则只显示图案。每帧颜色不同，重叠时也能分辨。", "Deja el texto vacío para ver solo un patrón. Cada fotograma tiene su color para distinguirlos al superponerse."],
+  "가상 카메라 뷰파인더": ["Virtual camera viewfinder", "仮想カメラのビューファインダー", "虚拟相机取景器", "Visor de cámara virtual"],
+  "📷 뷰파인더 켜기": ["📷 Show the viewfinder", "📷 ビューファインダーを表示", "📷 打开取景器", "📷 Mostrar el visor"],
+  "📷 뷰파인더 끄기": ["📷 Hide the viewfinder", "📷 ビューファインダーを隠す", "📷 关闭取景器", "📷 Ocultar el visor"],
+  "카메라 프레임 레이트": ["Camera frame rate", "カメラのフレームレート", "相机帧率", "Fotogramas por segundo de la cámara"],
+  "셔터(빛을 받는 시간)": ["Shutter (exposure time)", "シャッター（光を受ける時間）", "快门（曝光时间）", "Obturador (tiempo de exposición)"],
+  "위상(셔터 타이밍)": ["Phase (shutter timing)", "位相（シャッターのタイミング）", "相位（快门时机）", "Fase (momento del obturador)"],
+  "⚡ 위상 자동 맞추기": ["⚡ Auto-match the phase", "⚡ 位相を自動で合わせる", "⚡ 自动对齐相位", "⚡ Ajustar la fase automáticamente"],
+  "카메라를 켜면 지금 화면이 어떻게 찍히는지 뷰파인더로 비교할 수 있습니다.": ["Turn the camera on to compare what it records with what your eye sees.", "カメラをオンにすると、いまの画面がどう撮れるかをビューファインダーで比べられます。", "打开相机后，可以在取景器中对比它拍到什么。", "Enciende la cámara para comparar lo que graba con lo que ves a ojo."],
+  "무늬 없음": ["No pattern", "模様なし", "无图案", "Sin patrón"],
+  "사선": ["Diagonal", "斜線", "斜线", "Diagonal"],
+  "물결": ["Waves", "波", "波浪", "Ondas"],
+  "체크": ["Checker", "チェック", "格子", "Cuadros"],
+  "프레임 글자": ["Frame text", "フレームの文字", "帧文字", "Texto del fotograma"],
+  "프레임 무늬": ["Frame pattern", "フレームの模様", "帧图案", "Patrón del fotograma"],
+  "순환 속도와 위상을 카메라에 맞췄습니다": ["Cycle speed and phase matched to the camera", "切替速度と位相をカメラに合わせました", "已把循环速度和相位对齐到相机", "Velocidad y fase ajustadas a la cámara"],
+  "처음 상태로 되돌렸습니다": ["Back to the starting state", "最初の状態に戻しました", "已恢复到初始状态", "Vuelto al estado inicial"]
+});
