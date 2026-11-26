@@ -3906,6 +3906,7 @@ Object.assign(window.SVL_I18N_DICT, {
   "어긋남 · 겹침": ["Off-sync · blended", "非同期・重なり", "不同步 · 重叠", "Sin sincronía · mezclada"],
   "💡 순환 속도를 낮추면 A→B→C가 하나씩 보이고, 60fps로 올리면 눈이 합쳐 잔상으로 겹쳐 보입니다.": ["💡 Slow the cycle and A→B→C appear one at a time; at 60 fps your eye merges them into overlapping ghosts.", "💡 循環速度を下げるとA→B→Cが一つずつ見え、60fpsに上げると目が合成して残像で重なって見えます。", "💡 降低循环速度就能依次看到 A→B→C；升到 60fps 后眼睛会把它们合成，残留影像重叠在一起。", "💡 Baja la velocidad y verás A→B→C uno a uno; a 60 fps el ojo los une y se superponen como fantasmas."],
   "REC · 가상 카메라": ["REC · Virtual camera", "REC・仮想カメラ", "REC · 虚拟相机", "REC · Cámara virtual"],
+  "🎛 조절": ["🎛 Adjust", "🎛 調整", "🎛 调节", "🎛 Ajustes"],
   "🎛 전광판 조절": ["🎛 Board controls", "🎛 ボード調整", "🎛 广告牌调节", "🎛 Ajustes del panel"],
   "분할 프레임 수": ["Frames per cycle", "分割フレーム数", "分割帧数", "Fotogramas por ciclo"],
   "프레임 순환 속도": ["Frame cycle speed", "フレーム切替速度", "帧循环速度", "Velocidad del ciclo"],
