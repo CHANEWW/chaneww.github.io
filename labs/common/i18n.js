@@ -3820,3 +3820,36 @@ Object.assign(window.SVL_I18N_DICT, {
   "천왕성의 천문 기호 ♅ · 발견자 허셜(Herschel)의 이름 첫 글자 H에 태양을 더한 모양이에요.": ["Uranus's symbol ♅ combines the H of discoverer Herschel with the Sun.", "天王星の天文記号♅・発見者ハーシェルの頭文字Hに太陽を合わせた形です。", "天王星的天文符号♅ · 由发现者赫歇尔的姓氏首字母 H 加上太阳组成。", "El símbolo de Urano ♅ combina la H de su descubridor Herschel con el Sol."],
   "해왕성의 천문 기호 ♆ · 바다의 신 넵투누스(포세이돈)의 삼지창이에요.": ["Neptune's symbol ♆ is the trident of Neptune (Poseidon), god of the sea.", "海王星の天文記号♆・海の神ネプトゥヌス（ポセイドン）の三叉槍です。", "海王星的天文符号♆ · 是海神涅普顿（波塞冬）的三叉戟。", "El símbolo de Neptuno ♆ es el tridente de Neptuno (Poseidón), dios del mar."]
 });
+
+/* ============================================================
+   물의 전기분해 3D — 지시약 카드 · 스포이트 적하 · 국소 확산
+   ============================================================ */
+Object.assign(window.SVL_I18N_DICT, {
+  "없음 (기본)": ["None (default)", "なし（基本）", "无（默认）", "Ninguno (por defecto)"],
+  "만능지시약": ["Universal indicator", "万能指示薬", "万能指示剂", "Indicador universal"],
+  "지시약 없음": ["No indicator", "指示薬なし", "无指示剂", "Sin indicador"],
+  "지시약 없이 물의 원래 색": ["The water's own colour, no indicator", "指示薬なし、水そのものの色", "不加指示剂时水的原色", "El color propio del agua, sin indicador"],
+  "산성 노랑 · 중성 초록 · 염기성 파랑": ["Acid yellow · neutral green · base blue", "酸性は黄色・中性は緑・塩基性は青", "酸性黄 · 中性绿 · 碱性蓝", "Ácido amarillo · neutro verde · base azul"],
+  "염기성에서만 선홍색": ["Crimson only in a base", "塩基性でのみ紅色", "仅在碱性中呈鲜红", "Carmesí solo en medio básico"],
+  "산성 빨강 · 염기성 보라": ["Acid red · base purple", "酸性は赤・塩基性は紫", "酸性红 · 碱性紫", "Ácido rojo · base púrpura"],
+  "스포이트에 담김": ["In the pipette", "スポイトに入れた", "已吸入滴管", "En el cuentagotas"],
+  "🧽 지시약 비우기": ["🧽 Empty the indicator", "🧽 指示薬を空にする", "🧽 清除指示剂", "🧽 Vaciar el indicador"],
+  "✋ 스포이트 내려놓기": ["✋ Put the pipette down", "✋ スポイトを置く", "✋ 放下滴管", "✋ Dejar el cuentagotas"],
+  "지시약을 고르면 그 지시약 스포이트를 들고 전극에 떨어뜨릴 수 있습니다.": ["Pick an indicator to hold its pipette and drip it onto an electrode.", "指示薬を選ぶと、その指示薬のスポイトを持って電極に落とせます。", "选择指示剂后，就能拿起它的滴管滴到电极上。", "Elige un indicador y su cuentagotas para dejarlo caer en un electrodo."],
+  "BTB 용액은 산성에서 노랑, 중성에서 초록, 염기성에서 파랑입니다. 떨어뜨린 자리부터 색이 퍼집니다.": ["BTB is yellow in acid, green in neutral and blue in a base. The colour spreads from where you drip it.", "BTBは酸性で黄色、中性で緑、塩基性で青です。落とした所から色が広がります。", "BTB 在酸性中呈黄色，中性呈绿色，碱性呈蓝色。颜色从滴落处向外扩散。", "El BTB es amarillo en ácido, verde en neutro y azul en base. El color se extiende desde donde goteas."],
+  "페놀프탈레인은 염기성에서만 선홍색으로 변합니다. (+)극은 산성이어도 무색입니다.": ["Phenolphthalein turns crimson only in a base. The (+) electrode stays colourless even when acidic.", "フェノールフタレインは塩基性でのみ紅色になります。(+)極は酸性でも無色です。", "酚酞仅在碱性中变鲜红。(+) 极即使呈酸性也无色。", "La fenolftaleína solo se vuelve carmesí en medio básico. El electrodo (+) sigue incoloro aunque sea ácido."],
+  "만능지시약은 산성에서 빨강·주황, 중성에서 초록, 염기성에서 보라·남색입니다.": ["Universal indicator is red–orange in acid, green in neutral and purple–indigo in a base.", "万能指示薬は酸性で赤・橙、中性で緑、塩基性で紫・藍です。", "万能指示剂在酸性中呈红、橙色，中性呈绿色，碱性呈紫、靛蓝色。", "El indicador universal es rojo-anaranjado en ácido, verde en neutro y púrpura-añil en base."],
+  "전극 근처에 스포이트로 지시약을 떨어뜨리면 그 자리부터 색이 퍼집니다.": ["Drip the indicator near an electrode with the pipette and the colour spreads from that spot.", "電極の近くにスポイトで指示薬を落とすと、その場所から色が広がります。", "用滴管把指示剂滴在电极附近，颜色就会从那里扩散开。", "Gotea el indicador cerca de un electrodo con el cuentagotas y el color se extiende desde ahí."],
+  "(+)극에 떨어뜨리기": ["Drop it on the (+) electrode", "(+)極に落とす", "滴到 (+) 极", "Dejarlo en el electrodo (+)"],
+  "(-)극에 떨어뜨리기": ["Drop it on the (−) electrode", "(-)極に落とす", "滴到 (−) 极", "Dejarlo en el electrodo (−)"],
+  "수면에 떨어뜨리기": ["Drop it on the surface", "水面に落とす", "滴到水面", "Dejarlo en la superficie"],
+  "💧 스포이트에 지시약을 담았어요. (+)극이나 (-)극 위로 가져가 떨어뜨려 보세요.": ["💧 The pipette holds the indicator. Take it over the (+) or (−) electrode and let a drop fall.", "💧 スポイトに指示薬を入れました。(+)極や(-)極の上へ持っていって落としてみましょう。", "💧 滴管已吸入指示剂。拿到 (+) 极或 (−) 极上方滴下试试。", "💧 El cuentagotas tiene el indicador. Llévalo sobre el electrodo (+) o (−) y deja caer una gota."],
+  "✋ 스포이트를 내려놓았습니다.": ["✋ The pipette is put down.", "✋ スポイトを置きました。", "✋ 已放下滴管。", "✋ Has dejado el cuentagotas."],
+  "✋ 수조 밖을 눌러 스포이트를 내려놓았습니다.": ["✋ You pressed outside the cell, so the pipette is put down.", "✋ 水槽の外を押したのでスポイトを置きました。", "✋ 你点了水槽外，已放下滴管。", "✋ Pulsaste fuera de la cubeta y has dejado el cuentagotas."],
+  "💧 떨어뜨렸습니다. 아직 중성이라 지시약의 중성 색만 퍼집니다. 전원을 켜면 전극 주변 색이 달라집니다.": ["💧 A drop fell. It is still neutral, so only the indicator's neutral colour spreads. Turn the power on to change the colour near the electrodes.", "💧 落としました。まだ中性なので指示薬の中性色だけが広がります。電源を入れると電極付近の色が変わります。", "💧 已滴下。目前仍是中性，因此只有指示剂的中性色扩散。接通电源后电极附近的颜色会改变。", "💧 Ha caído una gota. Aún es neutro, así que solo se extiende el color neutro. Enciende la corriente para que cambie el color junto a los electrodos."],
+  "💧 (+)극에 떨어뜨렸습니다. 방울에서부터 산성 색이 퍼집니다.": ["💧 Dropped on the (+) electrode. The acid colour spreads out from the drop.", "💧 (+)極に落としました。しずくから酸性の色が広がります。", "💧 已滴到 (+) 极。酸性颜色从水滴处扩散。", "💧 Gota en el electrodo (+). El color ácido se extiende desde la gota."],
+  "💧 (+)극에 떨어뜨렸습니다. 페놀프탈레인은 산성에서 무색이라 색이 변하지 않습니다.": ["💧 Dropped on the (+) electrode. Phenolphthalein stays colourless in acid, so nothing changes.", "💧 (+)極に落としました。フェノールフタレインは酸性で無色なので色は変わりません。", "💧 已滴到 (+) 极。酚酞在酸性中无色，所以颜色不变。", "💧 Gota en el electrodo (+). La fenolftaleína es incolora en ácido, así que no cambia."],
+  "💧 (-)극에 떨어뜨렸습니다. 방울에서부터 염기성 색이 퍼집니다.": ["💧 Dropped on the (−) electrode. The base colour spreads out from the drop.", "💧 (-)極に落としました。しずくから塩基性の色が広がります。", "💧 已滴到 (−) 极。碱性颜色从水滴处扩散。", "💧 Gota en el electrodo (−). El color básico se extiende desde la gota."],
+  "💧 수면에 떨어뜨렸습니다. 방울에서부터 지시약의 중성 색이 퍼집니다.": ["💧 Dropped on the surface. The indicator's neutral colour spreads out from the drop.", "💧 水面に落としました。しずくから指示薬の中性色が広がります。", "💧 已滴到水面。指示剂的中性色从水滴处扩散。", "💧 Gota en la superficie. El color neutro del indicador se extiende desde la gota."],
+  "🚫 지시약을 비웠습니다. 용액이 원래의 푸른색으로 돌아갑니다.": ["🚫 Indicator emptied. The solution returns to its original blue.", "🚫 指示薬を空にしました。溶液が元の青に戻ります。", "🚫 已清除指示剂，溶液恢复原来的蓝色。", "🚫 Indicador vaciado. La disolución vuelve a su azul original."]
+});
