@@ -3917,8 +3917,8 @@ Object.assign(window.SVL_I18N_DICT, {
   "📷 뷰파인더 켜기": ["📷 Show the viewfinder", "📷 ビューファインダーを表示", "📷 打开取景器", "📷 Mostrar el visor"],
   "📷 뷰파인더 끄기": ["📷 Hide the viewfinder", "📷 ビューファインダーを隠す", "📷 关闭取景器", "📷 Ocultar el visor"],
   "카메라 프레임 레이트": ["Camera frame rate", "カメラのフレームレート", "相机帧率", "Fotogramas por segundo de la cámara"],
-  "셔터(빛을 받는 시간)": ["Shutter (exposure time)", "シャッター（光を受ける時間）", "快门（曝光时间）", "Obturador (tiempo de exposición)"],
-  "위상(셔터 타이밍)": ["Phase (shutter timing)", "位相（シャッターのタイミング）", "相位（快门时机）", "Fase (momento del obturador)"],
+  "셔터 (빛을 받는 시간)": ["Shutter (exposure time)", "シャッター（光を受ける時間）", "快门（曝光时间）", "Obturador (tiempo de exposición)"],
+  "위상 (셔터 타이밍)": ["Phase (shutter timing)", "位相（シャッターのタイミング）", "相位（快门时机）", "Fase (momento del obturador)"],
   "⚡ 위상 자동 맞추기": ["⚡ Auto-match the phase", "⚡ 位相を自動で合わせる", "⚡ 自动对齐相位", "⚡ Ajustar la fase automáticamente"],
   "카메라를 켜면 지금 화면이 어떻게 찍히는지 뷰파인더로 비교할 수 있습니다.": ["Turn the camera on to compare what it records with what your eye sees.", "カメラをオンにすると、いまの画面がどう撮れるかをビューファインダーで比べられます。", "打开相机后，可以在取景器中对比它拍到什么。", "Enciende la cámara para comparar lo que graba con lo que ves a ojo."],
   "무늬 없음": ["No pattern", "模様なし", "无图案", "Sin patrón"],
@@ -3928,5 +3928,11 @@ Object.assign(window.SVL_I18N_DICT, {
   "프레임 글자": ["Frame text", "フレームの文字", "帧文字", "Texto del fotograma"],
   "프레임 무늬": ["Frame pattern", "フレームの模様", "帧图案", "Patrón del fotograma"],
   "순환 속도와 위상을 카메라에 맞췄습니다": ["Cycle speed and phase matched to the camera", "切替速度と位相をカメラに合わせました", "已把循环速度和相位对齐到相机", "Velocidad y fase ajustadas a la cámara"],
-  "처음 상태로 되돌렸습니다": ["Back to the starting state", "最初の状態に戻しました", "已恢复到初始状态", "Vuelto al estado inicial"]
+  "처음 상태로 되돌렸습니다": ["Back to the starting state", "最初の状態に戻しました", "已恢复到初始状态", "Vuelto al estado inicial"],
+  "🎛 카메라 조절": ["🎛 Camera settings", "🎛 カメラ調整", "🎛 相机调节", "🎛 Ajustes de cámara"],
+  "🎛 전광판": ["🎛 Board", "🎛 ボード", "🎛 广告牌", "🎛 Panel"],
+  "📷 카메라": ["📷 Camera", "📷 カメラ", "📷 相机", "📷 Cámara"],
+  "낮추면 프레임이 하나씩 보이고, 빠르게 돌면 눈에 잔상으로 겹칩니다.": ["Slow it down and you see one frame at a time; speed it up and the frames overlap as ghosts.", "遅くするとフレームが一つずつ見え、速くすると残像として重なります。", "放慢时一帧一帧地看到，加快后残影会重叠。", "Si lo bajas verás un fotograma cada vez; si lo subes se superponen como fantasmas."],
+  "셔터를 짧게 열수록 한 순간만 찍혀 한 프레임이 또렷합니다.": ["The shorter the shutter, the more a single instant is recorded, so one frame stays sharp.", "シャッターを短く開くほど一瞬だけが写り、1フレームが鮮明になります。", "快门越短，只记录一个瞬间，单帧更清晰。", "Cuanto más corto el obturador, más se captura un solo instante y un fotograma queda nítido."],
+  "뷰파인더를 켜면 지금 화면이 어떻게 찍히는지 나란히 볼 수 있습니다.": ["Turn the viewfinder on to see side by side what the camera records.", "ビューファインダーをオンにすると、カメラにどう写るかを並べて見られます。", "打开取景器即可并排看到相机拍到的画面。", "Enciende el visor para comparar en paralelo lo que graba la cámara."]
 });
