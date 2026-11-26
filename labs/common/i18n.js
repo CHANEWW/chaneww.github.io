@@ -3747,3 +3747,22 @@ Object.assign(window.SVL_I18N_DICT, {
     "위험 폭탄을 베면 점수가 깎이고 콤보가 끊겨요.": ["Cutting a danger bomb costs points and breaks your combo.", "危険な爆弾を切ると点数が減り、コンボが途切れます。", "切到危险炸弹会扣分并中断连击。", "Cortar una bomba peligrosa resta puntos y rompe el combo."],
     "60초 동안 최고 점수에 도전!": ["Challenge the high score in 60 seconds!", "60秒の間に最高得点に挑戦！", "在 60 秒内挑战最高分！", "¡Supera la mejor puntuación en 60 segundos!"]
 });
+
+/* ==== 「지금 우리 반은」 자유게시판 — 좋아요·댓글 문구 (2026-11-26) ==== */
+Object.assign(window.SVL_I18N_DICT, {
+    "우리 반 자유게시판": ["Our class board", "うちのクラス掲示板", "我们班留言板", "Tablón de nuestra clase"],
+    "좋아요": ["Like", "いいね", "点赞", "Me gusta"],
+    "댓글": ["Comments", "コメント", "评论", "Comentarios"],
+    "댓글 남기기 (익명)": ["Write a comment (anonymous)", "コメントを書く（匿名）", "写评论（匿名）", "Escribe un comentario (anónimo)"],
+    "아직 댓글이 없어요.": ["No comments yet.", "まだコメントはありません。", "还没有评论。", "Todavía no hay comentarios."],
+    "댓글을 남겼어요.": ["Comment posted.", "コメントしました。", "评论已发表。", "Comentario publicado."],
+    "이 댓글을 지울까요?": ["Delete this comment?", "このコメントを削除しますか？", "要删除这条评论吗？", "¿Eliminar este comentario?"],
+    "댓글을 지웠어요.": ["Comment deleted.", "コメントを削除しました。", "评论已删除。", "Comentario eliminado."],
+    "정치 이야기는 게시판에 올릴 수 없어요.": ["Political talk can't be posted on the class board.", "政治の話は掲示板に投稿できません。", "政治话题不能发布在班级留言板上。", "Los temas políticos no se pueden publicar en el tablón."],
+    "좋아요를 남기지 못했어요. 잠시 뒤 다시 해 주세요.": ["Couldn't save your like. Try again in a moment.", "いいねを保存できませんでした。少し後でもう一度お試しください。", "未能保存点赞，请稍后再试。", "No se pudo guardar tu me gusta. Inténtalo de nuevo en un momento."],
+    "좋아요를 남기지 못했어요. 연결을 확인해 주세요.": ["Couldn't save your like. Check your connection.", "いいねを保存できませんでした。接続を確認してください。", "未能保存点赞，请检查网络连接。", "No se pudo guardar tu me gusta. Revisa la conexión."],
+    "잠깐! 댓글은 10분에 12개까지 남길 수 있어요.": ["Hang on! You can leave up to 12 comments in 10 minutes.", "ちょっと待って！コメントは10分に12個までです。", "等等！10 分钟内最多可以发 12 条评论。", "¡Espera! Puedes dejar hasta 12 comentarios cada 10 minutos."],
+    "친구에게 응원·감사·짧은 이야기를 남겨 보세요. 욕설·비방·정치 이야기·개인정보만 걸러요.": ["Leave a cheer, thanks or a short story for your friends. Only insults, put-downs, politics and personal information get filtered.", "友だちに応援・感謝・短い話を残してみましょう。悪口・中傷・政治の話・個人情報だけを除きます。", "给同学留下鼓励、感谢或短话吧。只过滤脏话、贬低、政治话题和个人信息。", "Deja un ánimo, un agradecimiento o una historia corta. Solo se filtran insultos, descalificaciones, política y datos personales."],
+    "닉네임 (비우면 익명)": ["Nickname (blank = anonymous)", "ニックネーム（空欄なら匿名）", "昵称（留空则匿名）", "Apodo (vacío = anónimo)"],
+    "아직 글이 없어요. 첫 글을 남겨 보세요!": ["No posts yet. Leave the first one!", "まだ投稿がありません。最初の投稿をどうぞ！", "还没有帖子，来发第一条吧！", "Aún no hay publicaciones. ¡Deja la primera!"]
+});
