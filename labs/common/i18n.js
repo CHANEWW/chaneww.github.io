@@ -3784,3 +3784,39 @@ Object.assign(window.SVL_I18N_DICT, {
     "🚫 지시약을 비웠습니다. 용액이 원래의 푸른색으로 돌아갑니다.": ["🚫 Indicator removed. The solution returns to its original blue.", "🚫 指示薬を抜きました。溶液が元の青い色に戻ります。", "🚫 已倒掉指示剂。溶液恢复原来的蓝色。", "🚫 Indicador retirado. La disolución vuelve a su azul original."],
     "⚠️ 액성을 확인할 지시약을 먼저 골라 주세요.": ["⚠️ Pick an indicator to check acidity first.", "⚠️ 液性を調べる指示薬を先に選んでください。", "⚠️ 请先选择用于检验酸碱性的指示剂。", "⚠️ Elige primero un indicador para comprobar la acidez."]
 });
+Object.assign(window.SVL_I18N_DICT, {
+    "산성(액성)": ["Acidic", "酸性", "酸性", "Ácido"],
+    "염기성(액성)": ["Basic", "塩基性", "碱性", "Básico"]
+});
+
+/* ============================================================
+   별의 연주 운동 3D — 지구에서 보기 · 지구에서 본 하늘 패널
+   ============================================================ */
+Object.assign(window.SVL_I18N_DICT, {
+  "지구에서 보기": ["View from Earth", "地球から見る", "从地球看", "Ver desde la Tierra"],
+  "우주에서 보기": ["View from space", "宇宙から見る", "从宇宙看", "Ver desde el espacio"],
+  "🌍 지구에서 본 하늘": ["🌍 Sky from Earth", "🌍 地球から見た空", "🌍 从地球看到的天空", "🌍 El cielo desde la Tierra"],
+  "태양이 지나는 별자리": ["Constellation the Sun passes through", "太陽が通る星座", "太阳经过的星座", "Constelación por donde pasa el Sol"],
+  "한밤중 남중 별자리 (태양 반대편)": ["Midnight meridian constellation (opposite the Sun)", "真夜中に南中する星座（太陽の反対側）", "午夜南中星座（太阳对面）", "Constelación del meridiano a medianoche (opuesta al Sol)"],
+  "☀️ 태양 쪽": ["☀️ Toward the Sun", "☀️ 太陽の方向", "☀️ 朝太阳方向", "☀️ Hacia el Sol"],
+  "🌙 한밤중 남쪽": ["🌙 Midnight south", "🌙 真夜中の南", "🌙 午夜南方", "🌙 Sur de medianoche"],
+  "끌어서 하늘을 둘러보세요. 태양은 별자리 사이를 서→동으로 한 달에 약 30°씩 움직여요.": ["Drag to look around the sky. The Sun moves west to east about 30° a month through the constellations.", "ドラッグして空を見回してください。太陽は星座の間を西から東へ月に約30°ずつ動きます。", "拖动可以环顾天空。太阳在星座之间每月约向东移动30°。", "Arrastra para mirar el cielo. El Sol avanza de oeste a este unos 30° al mes entre las constelaciones."],
+  "지구에서 본 하늘 — 끌어서 둘러보세요. 태양이 별자리 앞을 지나요": ["The sky from Earth — drag to look around. The Sun passes in front of the constellations.", "地球から見た空・ドラッグで見回してください。太陽が星座の前を通ります。", "从地球看到的天空 · 拖动环顾，太阳正从星座前经过。", "El cielo desde la Tierra: arrastra para mirar. El Sol pasa delante de las constelaciones."],
+  "‘지구에서’를 누르면 지구에서 본 하늘에서 태양이 별자리 앞을 지나는 모습을 볼 수 있어요.": ["Press ‘From Earth’ to see the Sun passing in front of the constellations as seen from Earth.", "「地球から」を押すと、地球から見た空で太陽が星座の前を通る様子が見られます。", "按「从地球」即可看到从地球看太阳经过星座前方的样子。", "Pulsa «Desde la Tierra» para ver el Sol pasar delante de las constelaciones."]
+});
+
+/* ============================================================
+   태양계 3D — 천문 기호 뜻풀이
+   ============================================================ */
+Object.assign(window.SVL_I18N_DICT, {
+  "천문 기호의 뜻": ["What the astronomical symbol means", "天文記号の意味", "天文符号的含义", "Qué significa el símbolo astronómico"],
+  "태양의 천문 기호는 ☉ · 가운데 점이 있는 원으로, 빛의 근원인 태양을 뜻해요.": ["The Sun's astronomical symbol is ☉ — a circle with a central dot, the source of light.", "太陽の天文記号は☉・中心に点のある円で、光の源である太陽を表します。", "太阳的天文符号是☉ · 中间带点的圆，象征光的源头太阳。", "El símbolo astronómico del Sol es ☉: un círculo con un punto central, la fuente de luz."],
+  "수성의 천문 기호 ☿ · 로마 신화 메르쿠리우스의 날개 달린 모자와 지팡이에서 왔어요.": ["Mercury's symbol ☿ comes from the winged hat and staff of Mercury in Roman myth.", "水星の天文記号☿・ローマ神話のメルクリウスの翼のついた帽子と杖に由来します。", "水星的天文符号☿ · 源自罗马神话中墨丘利的有翼帽子和手杖。", "El símbolo de Mercurio ☿ viene del sombrero alado y el bastón de Mercurio en la mitología romana."],
+  "금성의 천문 기호 ♀ · 비너스(아프로디테)의 손거울 모양이에요.": ["Venus's symbol ♀ is the hand mirror of Venus (Aphrodite).", "金星の天文記号♀・ビーナス（アフロディテ）の手鏡の形です。", "金星的天文符号♀ · 是维纳斯（阿佛洛狄忒）的手镜形状。", "El símbolo de Venus ♀ es el espejo de mano de Venus (Afrodita)."],
+  "지구의 천문 기호 ♁ · 십자가 얹힌 지구본이며, ⊕도 같은 뜻으로 쓰여요.": ["Earth's symbol ♁ is a globe topped with a cross; ⊕ is also used for Earth.", "地球の天文記号♁・十字架をのせた地球儀で、⊕も同じ意味で使われます。", "地球的天文符号♁ · 是顶端带十字的地球仪，⊕也表示地球。", "El símbolo de la Tierra ♁ es un globo con una cruz; ⊕ también se usa para la Tierra."],
+  "화성의 천문 기호 ♂ · 전쟁의 신 마르스(아레스)의 방패와 창이에요.": ["Mars's symbol ♂ is the shield and spear of Mars (Ares), god of war.", "火星の天文記号♂・戦いの神マルス（アレス）の盾と槍です。", "火星的天文符号♂ · 是战神玛尔斯（阿瑞斯）的盾与矛。", "El símbolo de Marte ♂ es el escudo y la lanza de Marte (Ares), dios de la guerra."],
+  "목성의 천문 기호 ♃ · 유피테르(제우스)의 번개를 그린 모양이에요.": ["Jupiter's symbol ♃ is a stylised thunderbolt of Jupiter (Zeus).", "木星の天文記号♃・ユピテル（ゼウス）の稲妻をかたどった形です。", "木星的天文符号♃ · 是朱庇特（宙斯）的闪电形状。", "El símbolo de Júpiter ♃ es un rayo estilizado de Júpiter (Zeus)."],
+  "토성의 천문 기호 ♄ · 사투르누스(크로노스)의 낫 모양이에요.": ["Saturn's symbol ♄ is the sickle of Saturn (Cronus).", "土星の天文記号♄・サトゥルヌス（クロノス）の鎌の形です。", "土星的天文符号♄ · 是萨图尔努斯（克洛诺斯）的镰刀形状。", "El símbolo de Saturno ♄ es la hoz de Saturno (Cronos)."],
+  "천왕성의 천문 기호 ♅ · 발견자 허셜(Herschel)의 이름 첫 글자 H에 태양을 더한 모양이에요.": ["Uranus's symbol ♅ combines the H of discoverer Herschel with the Sun.", "天王星の天文記号♅・発見者ハーシェルの頭文字Hに太陽を合わせた形です。", "天王星的天文符号♅ · 由发现者赫歇尔的姓氏首字母 H 加上太阳组成。", "El símbolo de Urano ♅ combina la H de su descubridor Herschel con el Sol."],
+  "해왕성의 천문 기호 ♆ · 바다의 신 넵투누스(포세이돈)의 삼지창이에요.": ["Neptune's symbol ♆ is the trident of Neptune (Poseidon), god of the sea.", "海王星の天文記号♆・海の神ネプトゥヌス（ポセイドン）の三叉槍です。", "海王星的天文符号♆ · 是海神涅普顿（波塞冬）的三叉戟。", "El símbolo de Neptuno ♆ es el tridente de Neptuno (Poseidón), dios del mar."]
+});
