@@ -1310,9 +1310,13 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     var dragRay = new THREE.Raycaster();
 
+    /* 도가니가 전자저울 위에 올려져 있을 때만 저울이 질량을 읽는다.
+       가열대(불) 위·이동 중·실험대 위에서는 접시가 비어 있으므로 0을 가리킨다. */
     function measured() {
         if (state.place !== 'scale' || !state.metalAdded) return 0;
-        return state.heated ? product() : state.mass;
+        if (state.heated) return product();
+        if (state.heating > 0) return state.mass + oxygen() * Math.min(1, (1 - state.heating / 4.0) * 1.1);
+        return state.mass;
     }
 
     function placeCrucible(k) {
@@ -1335,6 +1339,9 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         if (state.heating > 0) return;
         var hit = S.pick([crucible], ev);
         if (!hit.length) return;
+        /* 도가니를 집어 드는 순간 저울 접시에서 벗어나므로 눈금은 0으로 돌아간다 */
+        state.place = 'drag';
+        state.shown = 0;
         drag = { lift: Math.max(crucible.position.y, 0.7) + 0.15 };
         dragPlane.set(new THREE.Vector3(0, 1, 0), -drag.lift);
         S.controls.enabled = false;
@@ -1477,12 +1484,13 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             flameLight.intensity = 0.9;
             flameOuter.material.color.setHex(state.metal === 'mg' ? 0x8fd0ff : 0x3f8ce8);
             if (Math.random() < 0.04) {
-                state.shown = state.mass + oxygen() * Math.min(1, k * 1.1);
+                if (state.place === 'scale') state.shown = state.mass + oxygen() * Math.min(1, k * 1.1);
             }
-            state.shown = state.mass + oxygen() * Math.min(1, k * 1.1);
+            /* 저울 위에 없는 동안(가열대 위)에는 저울 눈금을 건드리지 않는다 */
+            if (state.place === 'scale') state.shown = state.mass + oxygen() * Math.min(1, k * 1.1);
             if (state.heating === 0) {
                 state.heated = true;
-                state.shown = product();
+                state.shown = state.place === 'scale' ? product() : 0;
                 flame.visible = false;
                 flameLight.intensity = 0;
                 o2s.forEach(function (g) { g.visible = false; });
@@ -1508,7 +1516,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         if (!state.metalAdded) { S.toast('도가니에 구리나 마그네슘 가루를 먼저 넣어 주세요', 2600); return; }
         state.heating = 4.0;
         state.heated = false;
-        state.shown = state.mass;
+        state.shown = state.place === 'scale' ? state.mass : 0;
         updatePanel();
         S.toast(METAL[state.metal].name + '를 가열해요 · 공기 중 산소와 결합해요');
     }
@@ -1516,7 +1524,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     function resetAll() {
         state.heating = 0;
         state.heated = false;
-        state.shown = state.mass;
+        state.shown = state.place === 'scale' ? state.mass : 0;
         powderMat.color.setHex(METAL[state.metal].color);
         flame.visible = false;
         flameLight.intensity = 0;
@@ -1571,7 +1579,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
                     atoms.forEach(function (a) { a.visible = true; });
                 }
                 $('#val-mass-range').textContent = state.mass.toFixed(1) + ' g';
-                state.shown = state.mass;
+                state.shown = state.place === 'scale' ? state.mass : 0;
                 state.heated = false;
                 state.heating = 0;
                 powderMat.color.setHex(METAL[state.metal].color);
@@ -1598,6 +1606,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             powderMat.color.setHex(METAL.cu.color);
             resetAll();
             placeCrucible('table');
+            state.shown = 0;
             updateButtons();
         },
         onDark: drawGraph

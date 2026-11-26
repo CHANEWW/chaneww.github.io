@@ -44,6 +44,7 @@ html, body {
 }
 
 #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+#canvas-container canvas { touch-action: none; }
 
 /* ---------- visionOS 글래스모피즘 ---------- */
 .glass-panel {
@@ -1370,12 +1371,16 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     var CAM_TARGET = new THREE.Vector3(0.25, 1.45, 0);
     var homeDist = 11;
 
+    /* 초기 시점: 수조 정면에서 살짝 위를 바라보는 각도(위에서 내려다보지 않음),
+       수조·양 전극·기체 포집 눈금·전원 연결이 한눈에 들어오도록 거리를 넉넉히 잡는다. */
+    var CAM_DIR = new THREE.Vector3(0, 0.18, 1).normalize();
+
     function fitCamera() {
         var aspect = window.innerWidth / Math.max(1, window.innerHeight);
         var portrait = aspect < 1;
         CAM_TARGET.set(0.25, portrait ? 1.5 : 1.45, 0);
-        var needW = portrait ? 6.4 : 7.8;
-        var needH = portrait ? 8.6 : 5.9;
+        var needW = portrait ? 7.6 : 9.6;
+        var needH = portrait ? 10.2 : 7.3;
         var vfov = camera.fov * Math.PI / 180;
         var dW = (needW / 2) / (Math.tan(vfov / 2) * aspect);
         var dH = (needH / 2) / Math.tan(vfov / 2);
@@ -1383,12 +1388,22 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         var mz = parseFloat(document.documentElement.getAttribute('data-mzoom')) || 1;
         dist = clamp(dist / mz, 4, 26);
         homeDist = dist;
-        var dir = new THREE.Vector3(0.16, 0.42, 1).normalize().multiplyScalar(dist);
-        camera.position.copy(CAM_TARGET).add(dir);
+        camera.position.copy(CAM_TARGET).add(CAM_DIR.clone().multiplyScalar(dist));
         controls.target.copy(CAM_TARGET);
         controls.update();
     }
-    window.svlFitCamera = fitCamera;
+
+    /* 드래그로 돌린 뒤 남은 회전 관성(damping)을 한 번에 소진한 뒤 홈 시점을 잡는다.
+       그대로 두면 시점정렬 뒤에도 카메라가 몇 px씩 밀린다. */
+    function alignCamera() {
+        if (controls.enableDamping) {
+            controls.enableDamping = false;
+            controls.update();
+            controls.enableDamping = true;
+        }
+        fitCamera();
+    }
+    window.svlFitCamera = alignCamera;
 
     /* ---------- 조명 ---------- */
     var hemi = new THREE.HemisphereLight(0xffffff, 0xdbe4ee, 0.62);
@@ -2148,22 +2163,50 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         return true;
     }
 
-    /* ---------- 스포이트 들기 / 내려놓기 ---------- */
+    /* ---------- 스포이트 들기 / 내려놓기 ----------
+       터치는 포인터 캡처 때문에 e.target이 처음 누른 카드로 고정되므로,
+       "지금 포인터 아래에 UI가 있는지"는 실제 좌표로 판별한다. */
+    function uiAt(x, y) {
+        var el = null;
+        try { el = document.elementFromPoint(x, y); } catch (err) { return null; }
+        if (!el) return null;
+        if (el.closest && el.closest('#canvas-container')) return null;
+        return el;
+    }
+
+    function samePipPointer(e) {
+        return !(pipDrag && pipDrag.id !== undefined && e.pointerId !== undefined && e.pointerId !== pipDrag.id);
+    }
+
     function onPipMove(e) {
         if (!pip.held) return;
+        if (!samePipPointer(e)) return;
         if (pipDrag) {
             var dx = e.clientX - pipDrag.x, dy = e.clientY - pipDrag.y;
-            if (dx * dx + dy * dy > 144) pipDrag.moved = true;
+            if (!pipDrag.moved && dx * dx + dy * dy > 100) pipDrag.moved = true;
         }
-        /* 조절 패널 위에 있을 때는 스포이트를 그 자리에 둔다(패널 뒤쪽을 겨냥하지 않도록) */
-        if (e.target && e.target.closest && e.target.closest('.side-ctrl-panel')) return;
+        var dragging = !!(pipDrag && pipDrag.moved);
+        var overUI = uiAt(e.clientX, e.clientY);
+        /* 아직 끌기 전에는 조절 패널 위에서 스포이트를 그 자리에 둔다(패널 뒤쪽을 겨냥하지 않도록) */
+        if (overUI && !dragging) return;
         movePip(e.clientX, e.clientY);
+        if (overUI) {
+            /* 끌고 지나가는 중이라도 UI 위에서는 떨어뜨릴 수 없으므로 목표 표시를 감춘다 */
+            pip.target = null;
+            pip.zone = '';
+            targetGrp.visible = false;
+            pipLabel.sprite.visible = false;
+            pipArt.classList.remove('ready');
+            return;
+        }
         updatePipTarget(e.clientX, e.clientY);
-        if (pipDrag && pipDrag.moved && e.cancelable) e.preventDefault();
+        if (dragging && e.cancelable) e.preventDefault();
     }
 
     function onPipDown(e) {
         if (!pip.held) return;
+        /* 이미 끌고 있는 중이면 손을 뗄 때(onPipUp) 처리한다 */
+        if (pipDrag && pipDrag.moved) return;
         var el = e.target;
         if (el && el.closest && el.closest('.side-ctrl-panel, .pip-hud, .bottom-ctrl-bar, .bottom-right-bar, .top-left-bar, .top-right-bar, .sub-panel')) return;
         if (el !== renderer.domElement) return;
@@ -2182,16 +2225,20 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
 
     function onPipUp(e) {
         if (!pip.held) return;
-        e.stopPropagation();
-        if (pipDrag && pipDrag.moved) {
-            var el = null;
-            try { el = document.elementFromPoint(e.clientX, e.clientY); } catch (err) {}
-            if (el === renderer.domElement) {
-                movePip(e.clientX, e.clientY);
-                updatePipTarget(e.clientX, e.clientY);
-                if (pip.target) dropFromPip();
-            }
-        }
+        if (!samePipPointer(e)) return;
+        var wasDrag = !!(pipDrag && pipDrag.moved);
+        pipDrag = null;
+        if (!wasDrag) return;
+        movePip(e.clientX, e.clientY);
+        /* UI(패널·HUD) 위에서 손을 떼면 떨어뜨리지 않고 계속 들고 있는다 */
+        if (uiAt(e.clientX, e.clientY)) return;
+        updatePipTarget(e.clientX, e.clientY);
+        if (pip.target) dropFromPip();
+    }
+
+    function onPipCancel(e) {
+        if (!pip.held) return;
+        if (!samePipPointer(e)) return;
         pipDrag = null;
     }
 
@@ -2205,12 +2252,14 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         document.addEventListener('pointermove', onPipMove, true);
         document.addEventListener('pointerdown', onPipDown, true);
         document.addEventListener('pointerup', onPipUp, true);
+        document.addEventListener('pointercancel', onPipCancel, true);
         document.addEventListener('keydown', onPipKey);
     }
     function detachPip() {
         document.removeEventListener('pointermove', onPipMove, true);
         document.removeEventListener('pointerdown', onPipDown, true);
         document.removeEventListener('pointerup', onPipUp, true);
+        document.removeEventListener('pointercancel', onPipCancel, true);
         document.removeEventListener('keydown', onPipKey);
     }
 
@@ -2269,7 +2318,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
                 movePip(ev.clientX, ev.clientY);
                 updatePipTarget(ev.clientX, ev.clientY);
             }
-            pipDrag = { x: ev.clientX, y: ev.clientY, moved: false };
+            pipDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false };
         }
         attachPip();
         applyIndicatorUI();
@@ -2821,6 +2870,8 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         flash.visible = false;
         popLabel.visible = false;
         $('panelLog').classList.remove('show');
+        /* 초기화(🔄)도 처음 로드와 같은 정면·적정 거리 시점으로 되돌린다 */
+        alignCamera();
         // 지시약·액성 색도 초기 상태로
         lowerPip(null);
         state.ind = 'none';
@@ -2861,7 +2912,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
 
     $('btnReset').addEventListener('click', function () { reset(); });
     $('btnAlign').addEventListener('click', function () {
-        fitCamera();
+        alignCamera();
     });
 
     /* ---------- 3D 클릭: 전원 장치 토글 ---------- */
