@@ -3936,3 +3936,8 @@ Object.assign(window.SVL_I18N_DICT, {
   "셔터를 짧게 열수록 한 순간만 찍혀 한 프레임이 또렷합니다.": ["The shorter the shutter, the more a single instant is recorded, so one frame stays sharp.", "シャッターを短く開くほど一瞬だけが写り、1フレームが鮮明になります。", "快门越短，只记录一个瞬间，单帧更清晰。", "Cuanto más corto el obturador, más se captura un solo instante y un fotograma queda nítido."],
   "뷰파인더를 켜면 지금 화면이 어떻게 찍히는지 나란히 볼 수 있습니다.": ["Turn the viewfinder on to see side by side what the camera records.", "ビューファインダーをオンにすると、カメラにどう写るかを並べて見られます。", "打开取景器即可并排看到相机拍到的画面。", "Enciende el visor para comparar en paralelo lo que graba la cámara."]
 });
+
+/* 2026-11-27 「지금 우리 반은」 — 시간표 빈 응답·장애 안내 */
+Object.assign(window.SVL_I18N_DICT, {
+  "시간표 서버가 잠시 응답하지 않아 마지막으로 받은 시간표를 보여 주고 있어요.": ["The timetable server is not answering, so the last timetable we received is shown.", "時間割サーバーが応答しないため、最後に受け取った時間割を表示しています。", "课表服务器暂无响应，正在显示最后收到的课表。", "El servidor del horario no responde; se muestra el último horario recibido."]
+});

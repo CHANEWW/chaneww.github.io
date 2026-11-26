@@ -411,6 +411,7 @@ body.dark-mode .verybad{color:#ff9b8f}
         weekPicked: false,  /* 사용자가 주 전환을 직접 눌렀는지 — 자동 보정하지 않는다 */
         ttCtx: null,
         err: {},        /* 'comci:munsan' → 문구 */
+        stale: {},      /* 'comci:munsan' → 마지막 정상 수신 시각(직전 자료·백업 유지 중) */
         loading: {},
         lastFetch: 0
     };
@@ -490,7 +491,9 @@ body.dark-mode .verybad{color:#ff9b8f}
         '연결하지 못했어요. 인터넷을 확인해 주세요.': ['Could not connect. Check the internet.', '接続できませんでした。インターネットを確認してください。', '无法连接，请检查网络。', 'No se pudo conectar. Revisa la conexión.'],
         '연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.': ['Could not connect. Try again in a moment.', '接続できませんでした。しばらくしてから再度お試しください。', '无法连接，请稍后再试。', 'No se pudo conectar. Inténtalo de nuevo.'],
         '공지 서버 응답이 올바르지 않아요.': ['The notice server did not answer correctly.', 'お知らせサーバーの応答が正しくありません。', '公告服务器响应异常。', 'El servidor de avisos no respondió bien.'],
-        'PIN을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.': ['Could not check the PIN. Try again in a moment.', 'PINを確認できませんでした。しばらくしてから再度お試しください。', '未能验证 PIN，请稍后再试。', 'No se pudo verificar el PIN. Inténtalo de nuevo.']
+        'PIN을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.': ['Could not check the PIN. Try again in a moment.', 'PINを確認できませんでした。しばらくしてから再度お試しください。', '未能验证 PIN，请稍后再试。', 'No se pudo verificar el PIN. Inténtalo de nuevo.'],
+        /* ---- 시간표 빈 응답·장애 안내 (2026-11-27) ---- */
+        '시간표 서버가 잠시 응답하지 않아 마지막으로 받은 시간표를 보여 주고 있어요. ({0} 기준)': ['The timetable server is not answering, so the last timetable we received is shown. (as of {0})', '時間割サーバーが応答しないため、最後に受け取った時間割を表示しています。（{0} 時点）', '课表服务器暂无响应，正在显示最后收到的课表。（{0} 为准）', 'El servidor del horario no responde; se muestra el último horario recibido. ({0})']
     };
     var LIDX = { en: 0, ja: 1, zh: 2, es: 3 };
     function L(k) {
@@ -731,6 +734,49 @@ body.dark-mode .verybad{color:#ff9b8f}
         });
     }
 
+    /* ============================================================
+       빈 응답·장애 방어 (2026-11-27)
+       ------------------------------------------------------------
+       컴시간 Worker 가 빈 응답을 200 으로 내리면 화면이 정상 시간표를 빈 표로 덮었다.
+       ① 실제 수업(grid 에 0 이 아닌 값)과 교사 목록이 있을 때만 새 자료로 교체
+       ② 빈 응답·장애면 지금 들고 있는 시간표를 그대로 유지하고 안내만 표시
+       ③ 처음 열었는데 실패하면 마지막 정상 수신본(localStorage 백업)으로 복구
+       ============================================================ */
+    var COMCIGAN_BK = 'svl_comci_backup_';
+    function comciHasLessons(j) {
+        if (!j || !j.weeks) return false;
+        if (!j.teachers || j.teachers.length < 2) return false;
+        var any = false, k, i, d, p;
+        for (k in j.weeks) {
+            if (any) break;
+            var grid = (j.weeks[k] && j.weeks[k].grid) || [];
+            for (i = 0; i < grid.length && !any; i++) {
+                var days = String(grid[i] || '').split('|');
+                for (d = 0; d < days.length && !any; d++) {
+                    var cells = days[d].split(',');
+                    for (p = 0; p < cells.length; p++) {
+                        if ((parseInt(cells[p], 10) || 0) > 0) { any = true; break; }
+                    }
+                }
+            }
+        }
+        return any;
+    }
+    function comciBackupSave(school, raw) {
+        try { lsSet(COMCIGAN_BK + school, JSON.stringify({ at: Date.now(), raw: raw })); } catch (e) {}
+    }
+    function comciBackupLoad(school) {
+        try {
+            var o = JSON.parse(lsGet(COMCIGAN_BK + school) || 'null');
+            if (o && o.raw && comciHasLessons(o.raw)) return o;
+        } catch (e) {}
+        return null;
+    }
+    function fmtStamp(ms) {
+        var d = new Date(ms || 0);
+        return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+
     function loadComci(school, force) {
         var pin = ssGet('svl_tt_pin');
         if (!pin) { S.err['comci:' + school] = 'pin'; renderAll(); return Promise.resolve(); }
@@ -740,18 +786,42 @@ body.dark-mode .verybad{color:#ff9b8f}
             { method: 'GET', headers: { 'X-Pin': pin } }, 20000
         ).then(function (r) {
             if (r.status === 403 || r.status === 401) { S.err['comci:' + school] = 'pin'; return; }
-            if (!r.ok || !r.json || !r.json.weeks) { S.err['comci:' + school] = 'http'; return; }
+            /* 빈 응답(교사 목록·수업 없음)은 정상으로 보지 않는다 — 정상 시간표를 빈 표로 덮지 않는다 */
+            if (!r.ok || !comciHasLessons(r.json)) { comciFail(school, r.ok ? 'empty' : 'http'); return; }
             delete S.err['comci:' + school];
+            delete S.stale['comci:' + school];
             var p = new Prep(r.json);
             p.at = Date.now();
             S.comci[school] = p;
+            comciBackupSave(school, r.json);
             if (S.school === school) applyTeacher(school);
         }).catch(function (e) {
-            S.err['comci:' + school] = (e && e.name === 'AbortError') ? 'timeout' : 'net';
+            comciFail(school, (e && e.name === 'AbortError') ? 'timeout' : 'net');
         }).then(function () {
             S.loading['comci'] = false;
             renderAll();
         });
+    }
+
+    /* 실패·빈 응답: 들고 있는 시간표 → 백업 → 오류 표시 순서로 버린다 */
+    function comciFail(school, why) {
+        if (S.comci[school]) {
+            S.stale['comci:' + school] = S.comci[school].at || Date.now();
+            delete S.err['comci:' + school];
+            return;
+        }
+        var bk = comciBackupLoad(school);
+        if (bk) {
+            var pb = new Prep(bk.raw);
+            pb.at = bk.at;
+            pb.backup = true;
+            S.comci[school] = pb;
+            S.stale['comci:' + school] = bk.at;
+            delete S.err['comci:' + school];
+            if (S.school === school) applyTeacher(school);
+            return;
+        }
+        S.err['comci:' + school] = why;
     }
 
     var PROXY_KEY = 'svl_neis_proxy';
@@ -1410,6 +1480,10 @@ body.dark-mode .verybad{color:#ff9b8f}
         S.ttCtx = { ent: ent, days: days, focus: focus, todayCol: todayCol, dayKey: n.key, dl: dl, maxP: maxP, lunch: lunch };
         note.hidden = false;
         note.textContent = L('변경 교시는 연두색, 지금 수업은 초록 테두리로 표시됩니다.');
+        var staleAt = S.stale['comci:' + S.school];
+        if (staleAt) {
+            note.textContent = L('시간표 서버가 잠시 응답하지 않아 마지막으로 받은 시간표를 보여 주고 있어요. ({0} 기준)', fmtStamp(staleAt));
+        }
         paintStatuses();
     }
 

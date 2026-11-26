@@ -1142,15 +1142,41 @@ body.dark-mode .lock-card p{color:var(--ink2)}
     return t;
   }
 
+  /* 실제 수업(과목)이 하나라도 있는 시간표인가 — 빈 응답으로 화면을 덮어쓰지 않기 위한 검사.
+     컴시간 Worker 가 빈 칸을 200 으로 내려주던 사고(2026-11-27)를 화면 쪽에서도 막는다. */
+  function ttLessonsOf(j) {
+    var n = 0;
+    if (!j || !j.weeks) return 0;
+    for (var k in j.weeks) {
+      var days = (j.weeks[k] && j.weeks[k].days) || [];
+      for (var i = 0; i < days.length; i++) {
+        var cells = (days[i] && days[i].cells) || [];
+        for (var c = 0; c < cells.length; c++) if (cells[c] && cells[c].sub) n++;
+      }
+    }
+    return n;
+  }
+  function hasTimetableLessons(j) { return ttLessonsOf(j) > 0; }
+
   function loadTimetable(force) {
-    if (!force && S.tt && Date.now() - S.ttAt < 10 * 60000) return Promise.resolve();
+    var wait = (S.ttSource === 'live') ? 10 * 60000 : 2 * 60000;
+    if (!force && S.tt && Date.now() - S.ttAt < wait) return Promise.resolve();
+    function accept(j) { S.tt = j; S.ttSource = 'live'; }
     return api('/timetable', { timeout: 16000 }).then(function (r) {
-      if (r.ok && r.json && r.json.ok && r.json.weeks) {
-        S.tt = r.json;
-        S.ttSource = 'live';
-      } else { throw new Error('no data'); }
+      if (r.ok && r.json && r.json.ok && hasTimetableLessons(r.json)) { accept(r.json); return; }
+      /* 컴시간·나이스가 빈 응답이면 나이스 전용 경로를 한 번 더 직접 요청한다 */
+      return api('/timetable?source=neis', { timeout: 16000 }).then(function (r2) {
+        if (r2.ok && r2.json && r2.json.ok && hasTimetableLessons(r2.json)) { accept(r2.json); return; }
+        throw new Error('no data');
+      });
     }).catch(function () {
-      if (!S.tt) { S.tt = demoTT(); S.ttSource = 'demo'; }
+      if (S.tt && hasTimetableLessons(S.tt)) {
+        /* 직전에 받은 시간표가 있으면 빈 표로 덮어쓰지 않고 그대로 지킨다 */
+        if (S.ttSource !== 'demo') S.ttSource = 'stale';
+      } else {
+        S.tt = demoTT();
+        S.ttSource = 'demo';
+      }
     }).then(function () {
       S.ttAt = Date.now();
       renderTimetable();
@@ -1451,7 +1477,19 @@ body.dark-mode .lock-card p{color:var(--ink2)}
     }
     setText('#ttTitle', S.ttWeek ? T('다음 주 시간표') : T('이번 주 시간표'));
     show($('#ttSample'), S.ttSource === 'demo');
-    show($('#ttNote'), S.ttSource === 'demo');
+    /* 안내 문구: 샘플(예시) · 이전에 받은 시간표 유지 */
+    var noteEl = $('#ttNote');
+    if (noteEl) {
+      if (S.ttSource === 'demo') {
+        noteEl.textContent = T('지금은 예시 시간표예요. 선생님이 Worker를 연결하면 2학년 5반 실제 시간표가 나옵니다.');
+        show(noteEl, true);
+      } else if (S.ttSource === 'stale') {
+        noteEl.textContent = T('시간표 서버가 잠시 응답하지 않아 마지막으로 받은 시간표를 보여 주고 있어요.');
+        show(noteEl, true);
+      } else {
+        show(noteEl, false);
+      }
+    }
     table.innerHTML = '';
     var pick = pickWeek();
     if (!pick) {
