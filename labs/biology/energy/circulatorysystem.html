@@ -126,11 +126,34 @@
         .bottom-right-bar { position: fixed; bottom: 20px; right: 20px; z-index: 40; }
         #boardHelp { position: fixed; left: 20px; bottom: 20px; z-index: 5; padding: 7px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.62); color: #7a8390; font-size: 11px; font-weight: bold; pointer-events: none; backdrop-filter: blur(10px); }
 
+        /* 부위를 누르면 뜨는 설명 카드 (기존 글래스 양식) */
+        #infoCard {
+            position: fixed; left: 20px; bottom: 58px; z-index: 45; width: 280px; max-width: calc(100vw - 40px);
+            padding: 13px 15px 14px; display: none; flex-direction: column; gap: 6px;
+        }
+        #infoCard.show { display: flex; }
+        #infoCard .info-title { font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 7px; }
+        #infoCard .info-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+        #infoCard .info-text { font-size: 12px; line-height: 1.55; color: #3c4250; }
+        #infoCard .info-note { font-size: 11px; line-height: 1.45; color: #8a5a00; background: rgba(255, 186, 0, 0.12); border-radius: 9px; padding: 5px 8px; }
+        #infoCard .sub-close { position: absolute; right: 10px; top: 10px; }
+
+        #loadingVeil {
+            position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+            background: #eef2f8; transition: opacity 0.5s ease;
+        }
+        #loadingVeil.done { opacity: 0; pointer-events: none; }
+        #loadingVeil .load-card { padding: 16px 24px; font-size: 13px; font-weight: bold; color: #475569; display: flex; align-items: center; gap: 10px; }
+        #loadingVeil .beat { font-size: 20px; animation: beat 0.83s infinite; }
+        @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(0.98); } 45% { transform: scale(1.1); } }
+
         body.dark-mode { background-color: #0f1218; color: #f2f2f7; }
         body.dark-mode .glass-panel { background: rgba(30, 34, 42, 0.80); border-color: rgba(255, 255, 255, 0.10); color: #f2f2f7; }
         body.dark-mode .icon-btn { background: rgba(38, 42, 52, 0.85); color: #f2f2f7; }
         body.dark-mode .mode-chip, body.dark-mode .control-tab-btn { background: rgba(52, 58, 70, 0.85); color: #dbe2ee; border-color: rgba(255,255,255,0.1); }
         body.dark-mode .data-value { color: #f2f2f7; }
+        body.dark-mode #infoCard .info-text { color: #d5dbe6; }
+        body.dark-mode #loadingVeil { background: #0f1218; }
     </style>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="../../common/qr-modal.css">
@@ -140,6 +163,7 @@
 <body>
 
     <div id="canvas-container"></div>
+    <div id="loadingVeil"><div class="glass-panel load-card"><span class="beat">🫀</span><span>심장·폐·인체 3D 모형을 만드는 중…</span></div></div>
 
     <div class="top-left-bar">
         <a href="/index.html" class="glass-panel back-btn" onclick="var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin+'/')===0&&/(\/|index(_3d)?\.html)(\?|#|$)/.test(r)){history.back();return false;}"><span>⬅</span> 메인</a>
@@ -170,8 +194,15 @@
         </div>
     </div>
 
-    <div class="glass-panel center-tooltip" id="guide">💡 화면을 드래그하여 심장과 순환계를 회전시켜 보세요</div>
-    <div id="boardHelp">드래그: 회전 · 휠/지침: 확대/축소 · 우클릭: 이동</div>
+    <div class="glass-panel center-tooltip" id="guide">💡 드래그하여 회전 · 심장/폐/혈관을 누르면 설명이 나와요</div>
+    <div id="boardHelp">드래그: 회전 · 휠/지침: 확대/축소 · 우클릭: 이동 · 탭: 부위 설명</div>
+
+    <div class="glass-panel" id="infoCard">
+        <button class="sub-close" id="infoClose" type="button">✕</button>
+        <div class="info-title"><span class="info-dot" id="infoDot"></span><span id="infoTitle"></span></div>
+        <div class="info-text" id="infoText"></div>
+        <div class="info-note" id="infoNote"></div>
+    </div>
 
     <!-- visionOS 스타일 순환 조절 패널 (우측 카드 형태) -->
     <div class="glass-panel side-ctrl-panel" id="sidePanel">
@@ -191,7 +222,7 @@
                 <span>⚙️</span>
                 <span>심박 조절</span>
             </button>
-            <button class="control-tab-btn active" id="btn-cut">
+            <button class="control-tab-btn" id="btn-cut">
                 <span>🔪</span>
                 <span>심장 단면</span>
             </button>
@@ -222,475 +253,1424 @@
 
 <script>
 (function(){
-    const container = document.getElementById('canvas-container');
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.localClippingEnabled = true;
-    container.appendChild(renderer.domElement);
+'use strict';
+// =====================================================================
+//  0. 렌더러 · 장면 · 카메라
+// =====================================================================
+const LOW = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1.25 : 1.75));
+renderer.localClippingEnabled = true;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+container.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#eef2f8');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#eef2f8');
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 400);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 3;
+controls.maxDistance = 70;
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.target.set(0, -1, 0);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const LIN = hex => new THREE.Color(hex).convertSRGBToLinear();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const rr = (a, b) => a + (b - a) * rnd();
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9fb0, 0.85));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(8, 12, 16); scene.add(dl);
-    const dl2 = new THREE.DirectionalLight(0xbcd4ff, 0.35); dl2.position.set(-10, -4, -8); scene.add(dl2);
+// 조명: 소프트박스로 만든 환경맵(젖은 광택) + 직접광
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a8f96, 0.35));
+const key = new THREE.DirectionalLight(0xffffff, 1.25); key.position.set(6, 12, 14); scene.add(key);
+const rim = new THREE.DirectionalLight(0xbfd6ff, 0.55); rim.position.set(-12, 4, -10); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffe2d6, 0.3); fill.position.set(-6, -8, 10); scene.add(fill);
 
-    function resize() {
-        const w = window.innerWidth, h = window.innerHeight;
-        renderer.setSize(w, h);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        if (!resize.done) {
-            const d = 26 * Math.max(1, 0.8 / camera.aspect);
-            camera.position.set(d * 0.2, d * 0.08, d * 0.98);
-            resize.done = true;
+(function buildEnv() {
+    const es = new THREE.Scene();
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'varying vec3 vW; void main(){ float h = normalize(vW).y; vec3 top=vec3(0.92,0.94,1.0), mid=vec3(0.42,0.42,0.46), bot=vec3(0.12,0.11,0.12); vec3 c = h>0. ? mix(mid,top,pow(h,0.7)) : mix(mid,bot,pow(-h,0.6)); gl_FragColor=vec4(c,1.); }'
+    })));
+    const box = (w, h, p, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.copy(p); m.lookAt(0, 0, 0); es.add(m); };
+    box(34, 16, V(4, 30, 26), new THREE.Color(5, 5, 5));
+    box(10, 34, V(-36, 6, -14), new THREE.Color(2.4, 2.6, 3.2));
+    box(14, 14, V(32, -2, 12), new THREE.Color(1.8, 1.7, 1.7));
+    let env = null;
+    try { const pm = new THREE.PMREMGenerator(renderer); env = pm.fromScene(es, 0.025).texture; pm.dispose(); } catch (e) { env = null; }
+    // 일부 GPU(소프트웨어 렌더링 등)에서는 환경맵이 검게 나온다 → 작은 시험 렌더로 확인 후 끈다
+    if (env) {
+        const ts = new THREE.Scene(), tc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10); tc.position.z = 5;
+        ts.environment = env;
+        ts.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 1 })));
+        const rt = new THREE.WebGLRenderTarget(4, 4);
+        renderer.setRenderTarget(rt); renderer.render(ts, tc); renderer.setRenderTarget(null);
+        const px = new Uint8Array(4 * 4 * 4); renderer.readRenderTargetPixels(rt, 0, 0, 4, 4, px);
+        let sum = 0; for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
+        rt.dispose();
+        if (!(sum > 30)) { env.dispose(); env = null; }
+    }
+    scene.environment = env;
+    if (!env) { key.intensity = 1.35; renderer.toneMappingExposure = 1.0; const k2 = new THREE.DirectionalLight(0xfff0e8, 0.6); k2.position.set(-4, 9, 12); scene.add(k2); scene.children.forEach(o => { if (o.isHemisphereLight) { o.intensity = 0.45; o.groundColor.set(0x6a5a60); } }); }
+})();
+
+// =====================================================================
+//  1. 부호 거리 함수(SDF) — 심장·폐·인체를 "조각"하는 수학 도구
+// =====================================================================
+function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+    let x = px - cx, y = py - cy; const z = pz - cz;
+    if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+    const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+    const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+    return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+}
+function sdRC(px, py, pz, a, b, r1, r2) {      // 둥근 원뿔(굵기가 변하는 캡슐)
+    const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+    const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+    const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+    const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+    const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+    const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+    const k = Math.sign(rrd) * rrd * rrd * x2;
+    if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+    if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+    return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+}
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+const smax = (a, b, k) => -smin(-a, -b, k);
+function primJS(P, x, y, z, grow) {
+    const g = grow || 0;
+    return P.t === 'e'
+        ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0] + g, P.r[1] + g, P.r[2] + g, P.rz || 0)
+        : sdRC(x, y, z, P.a, P.b, P.r1 + g, P.r2 + g);
+}
+const f4 = n => (+n).toFixed(4);
+const v3 = a => 'vec3(' + a.map(f4).join(',') + ')';
+function primGL(P, grow) {
+    const g = grow || 0;
+    return P.t === 'e'
+        ? 'sdEll(p,' + v3(P.c) + ',' + v3([P.r[0] + g, P.r[1] + g, P.r[2] + g]) + ',' + f4(P.rz || 0) + ')'
+        : 'sdRC(p,' + v3(P.a) + ',' + v3(P.b) + ',' + f4(P.r1 + g) + ',' + f4(P.r2 + g) + ')';
+}
+const GL_SDF_LIB = `
+float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*0.25; }
+float sdEll(vec3 p, vec3 c, vec3 r, float rz){ p-=c; float cs=cos(rz), sn=sin(rz); p.xy=vec2(cs*p.x+sn*p.y, -sn*p.x+cs*p.y);
+  float k0=length(p/r); float k1=length(p/(r*r)); return k0*(k0-1.)/max(k1,1e-6); }
+float sdRC(vec3 p, vec3 a, vec3 b, float r1, float r2){
+  vec3 ba=b-a; float l2=dot(ba,ba); float rr=r1-r2; float a2=l2-rr*rr; float il2=1./l2;
+  vec3 pa=p-a; float y=dot(pa,ba); float z=y-l2; vec3 xv=pa*l2-ba*y; float x2=dot(xv,xv); float y2=y*y*l2; float z2=z*z*l2;
+  float k=sign(rr)*rr*rr*x2;
+  if(sign(z)*a2*z2>k) return sqrt(x2+z2)*il2-r2;
+  if(sign(y)*a2*y2<k) return sqrt(x2+y2)*il2-r1;
+  return (sqrt(x2*a2*il2)+y*rr)*il2-r1; }`;
+
+// 표면 그물(Surface Nets): SDF → 매끈한 삼각형 메쉬
+function surfaceNets(sdf, bmin, bmax, step) {
+    const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+    const F = new Float32Array(nx * ny * nz);
+    let q = 0;
+    for (let k = 0; k < nz; k++) { const z = bmin[2] + k * step; for (let j = 0; j < ny; j++) { const y = bmin[1] + j * step; for (let i = 0; i < nx; i++) F[q++] = sdf(bmin[0] + i * step, y, z); } }
+    const I = (i, j, k) => i + nx * (j + ny * k);
+    const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+    const cellV = new Int32Array(cx * cy * cz).fill(-1);
+    const C = (i, j, k) => i + cx * (j + cy * k);
+    const pos = [];
+    const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    const v = new Float32Array(8);
+    let nv = 0;
+    for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+        let mask = 0;
+        for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+        if (mask === 0 || mask === 255) continue;
+        let sx = 0, sy = 0, sz = 0, n = 0;
+        for (let e = 0; e < 12; e++) {
+            const a = EDGES[e][0], b = EDGES[e][1];
+            if ((v[a] < 0) === (v[b] < 0)) continue;
+            const t = v[a] / (v[a] - v[b]);
+            const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+            sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
         }
+        pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+        cellV[C(i, j, k)] = nv++;
     }
-    window.addEventListener('resize', resize); resize();
+    const idx = [];
+    const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+    for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+        const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)];
+        if ((v0 < 0) === (v1 < 0)) continue;
+        const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+        if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+    }
+    for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+        const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)];
+        if ((v0 < 0) === (v1 < 0)) continue;
+        const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+        if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+    }
+    for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+        const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)];
+        if ((v0 < 0) === (v1 < 0)) continue;
+        const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+        if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+    }
+    // 뉴턴 투영으로 정점을 실제 표면 위로 끌어당긴다 → 더 매끈한 곡면
+    const P = new Float32Array(pos), h = step * 0.25;
+    for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+        const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+        const gx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+        const g2 = gx * gx + gy * gy + gz * gz;
+        if (g2 < 1e-8) continue;
+        const m = clamp(d / g2, -step, step);
+        P[s] -= gx * m; P[s + 1] -= gy * m; P[s + 2] -= gz * m;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+}
 
-    // 색상 정의
-    const BLUE = new THREE.Color('#2f7fe0'), RED = new THREE.Color('#e5483f'), MIX = new THREE.Color('#9a6bb8');
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-
-    // 심장 및 주요 지점 좌표
-    const RA = V(-1.1, 0.5, 0.3), RV = V(-0.45, -1.3, 0.5), LA = V(1.2, 0.8, -0.5), LV = V(0.8, -1.3, -0.1);
-    const A_L = V(-3.4, 6.0, 0.1), A_R = V(3.4, 6.0, 0.1), B_A = V(4.0, -6.8, 0.2), B_V = V(-4.0, -6.8, 0.2);
-
-    const P = (pts, c0, c1, r, circ) => ({ pts, c0, c1, r, circ });
-    const S = {
-        ra_rv: P([RA, V(-0.9, -0.4, 0.4), RV], BLUE, BLUE, 0, 'pulm'),
-        trunk: P([RV, V(-0.2, -0.1, 0.8), V(-0.1, 1.4, 0.7)], BLUE, BLUE, 0.27, 'pulm'),
-        pa: P([V(-0.1, 1.4, 0.7), V(-1.8, 2.3, 0.5), V(-4.2, 2.7, 0.3), V(-4.7, 4.5, 0.2), A_L], BLUE, BLUE, 0.24, 'pulm'),
-        pv: P([A_R, V(4.6, 4.4, -0.9), V(3.0, 2.6, -1.2), V(1.6, 1.4, -0.9), LA], RED, RED, 0.22, 'pulm'),
-        la_lv: P([LA, V(1.1, -0.2, -0.3), LV], RED, RED, 0, 'sys'),
-        ao: P([LV, V(0.55, 0.4, 0), V(0.3, 1.8, 0), V(1.2, 3.1, 0.1), V(3.2, 2.8, 0.4), V(5.0, 0.6, 0.2), V(5.2, -3.0, 0.2), V(4.6, -5.8, 0.2), B_A], RED, RED, 0.3, 'sys'),
-        vc: P([B_V, V(-5.0, -4.5, 0.2), V(-5.1, -1.0, 0.0), V(-4.6, 0.9, -0.3), V(-3.0, 1.6, -0.4), V(-1.9, 0.9, -0.1), RA], BLUE, BLUE, 0.27, 'sys')
-    };
-
-    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const K = 5, lungCaps = [], bodyCaps = [];
-    for (let k = 0; k < K; k++) {
-        const lp = [A_L], bp = [B_A];
-        for (let j = 1; j < 6; j++) {
-            const f = j / 6;
-            lp.push(V(-3.4 + 6.8 * f + (rnd() - 0.5) * 0.6, 6.3 + 1.7 * Math.sin(Math.PI * f) * (0.3 + rnd()) + (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 1.2));
-            bp.push(V(4.0 - 8.0 * f + (rnd() - 0.5) * 0.6, -6.8 - 2.7 * Math.sin(Math.PI * f) * (0.3 + 0.7 * rnd()) + (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 1.2));
+// =====================================================================
+//  2. 공용 도구: 캔버스 질감 · 관(혈관) · 지오메트리 병합
+// =====================================================================
+function canvasTex(w, h, draw, repeat, srgb) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (repeat) t.repeat.set(repeat[0], repeat[1]);
+    if (srgb) t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
+}
+// 심근 결: 나선형으로 휘는 근섬유 줄무늬 (가로 이음매 없이 반복)
+function muscleDraw(base, line, light) {
+    return (g, w, h) => {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 160; i++) {
+            const x = rnd() * w, y = rnd() * h, r = rr(18, 60);
+            const gr = g.createRadialGradient(x, y, 0, x, y, r);
+            gr.addColorStop(0, light); gr.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
         }
-        lp.push(A_R); bp.push(B_V);
-        lungCaps.push(P(lp, BLUE, RED, 0.05, 'pulm'));
-        bodyCaps.push(P(bp, RED, BLUE, 0.05, 'sys'));
-    }
-    const allSegs = Object.values(S).concat(lungCaps, bodyCaps);
-    allSegs.forEach(s => { s.curve = new THREE.CatmullRomCurve3(s.pts); s.len = s.curve.getLength(); });
-
-    // 혈관 메쉬
-    const tubes = [];
-    allSegs.forEach(s => {
-        if (!s.r) return;
-        const col = (s.c0 === s.c1) ? s.c0 : MIX;
-        const m = new THREE.Mesh(new THREE.TubeGeometry(s.curve, 70, s.r, 14, false),
-            new THREE.MeshPhongMaterial({ color: col, transparent: true, opacity: s.r > 0.1 ? 0.5 : 0.38, depthWrite: false, side: THREE.DoubleSide, shininess: 70 }));
-        scene.add(m); tubes.push({ m, circ: s.circ, base: s.r > 0.1 ? 0.5 : 0.38 });
-    });
-
-    // 심장 껍질(앞/뒤 분리) 및 심실중격 — 단면 모드에서 실제로 잘라 볼 수 있도록 두 겹으로 만든다
-    const CUT_Z = 0.42;
-    const clipBackHalf = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT_Z);   // z <= CUT_Z (뒤쪽 절반 유지)
-    const clipFrontHalf = new THREE.Plane(new THREE.Vector3(0, 0, 1), -CUT_Z);  // z >= CUT_Z (앞쪽 절반 유지)
-    const shellGeo = new THREE.SphereGeometry(1, 40, 30);
-    function makeShellMat(opacity) {
-        return new THREE.MeshPhongMaterial({ color: 0xf0cdb4, transparent: true, opacity: opacity, depthWrite: false, shininess: 30, side: THREE.DoubleSide });
-    }
-    const shell = new THREE.Mesh(shellGeo, makeShellMat(0.85));
-    shell.position.set(0.1, -0.9, 0); shell.scale.set(2.7, 3.0, 1.6); shell.rotation.z = 0.2; scene.add(shell);
-    const shellFront = new THREE.Mesh(shellGeo, makeShellMat(0.12));
-    shellFront.position.copy(shell.position); shellFront.scale.copy(shell.scale); shellFront.rotation.copy(shell.rotation);
-    shellFront.visible = false; scene.add(shellFront);
-
-    // 단면에서 잘린 테두리 — 진짜로 잘라 봤다는 것이 한눈에 보이게
-    const cutEdge = (function () {
-        const rr = Math.sqrt(1 - CUT_Z * CUT_Z);
-        const pts = [];
-        for (let i = 0; i <= 96; i++) {
-            const a = i / 96 * Math.PI * 2;
-            pts.push(new THREE.Vector3(Math.cos(a) * rr, Math.sin(a) * rr, CUT_Z));
-        }
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xc08a6a, transparent: true, opacity: 0.9 }));
-        shell.add(line);
-        return line;
-    })();
-
-    const septum = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.0, 1.3), new THREE.MeshPhongMaterial({ color: 0xf3dccb, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
-    septum.position.set(0.1, -0.6, 0.1); septum.rotation.z = 0.18; scene.add(septum);
-
-    const chambers = [];
-    function chamber(c, sc, col, rz, kind) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28),
-            new THREE.MeshPhongMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, shininess: 80, side: THREE.DoubleSide }));
-        m.position.copy(c); m.scale.set(...sc); m.rotation.z = rz; scene.add(m);
-        chambers.push({ m, base: V(...sc), kind });
-    }
-    chamber(RA, [0.8, 0.85, 0.75], BLUE, 0, 'a');
-    chamber(LA, [0.75, 0.7, 0.7], RED, 0, 'a');
-    chamber(RV, [0.95, 1.4, 0.8], BLUE, 0.2, 'v');
-    chamber(LV, [1.0, 1.65, 0.95], RED, 0.25, 'v');
-
-    // =====================================================
-    //  판막(방실판막 · 반월판) — 심장 주기에 맞춰 실제로 여닫힌다
-    // =====================================================
-    const valveLeafTex = (function () {
-        const cv = document.createElement('canvas');
-        cv.width = 128; cv.height = 128;
-        const g = cv.getContext('2d');
-        g.beginPath();
-        g.moveTo(6, 4);
-        g.bezierCurveTo(18, 72, 42, 116, 64, 124);
-        g.bezierCurveTo(86, 116, 110, 72, 122, 4);
-        g.closePath();
-        const grd = g.createLinearGradient(0, 0, 0, 128);
-        grd.addColorStop(0, '#ffdfd0');
-        grd.addColorStop(0.55, '#f6c7b2');
-        grd.addColorStop(1, '#dd9a80');
-        g.fillStyle = grd; g.fill();
-        g.lineWidth = 5; g.strokeStyle = 'rgba(176,106,82,0.95)'; g.stroke();
-        return new THREE.CanvasTexture(cv);
-    })();
-    const valveLeafMat = new THREE.MeshPhongMaterial({ map: valveLeafTex, alphaTest: 0.45, side: THREE.DoubleSide, shininess: 70 });
-    const valveRingMat = new THREE.MeshPhongMaterial({ color: 0xd4694f, shininess: 45, side: THREE.DoubleSide });
-    const valves = [];
-
-    function buildValve(name, pos, dir, R, count, maxAngle) {
-        const g = new THREE.Group();
-        g.position.copy(pos);
-        g.quaternion.setFromUnitVectors(V(0, 1, 0), dir.clone().normalize());
-        scene.add(g);
-
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.045, 10, 40), valveRingMat);
-        ring.rotation.x = Math.PI / 2;
-        g.add(ring);
-
-        const flaps = [];
-        const W = 2 * R * Math.sin(Math.PI / count) * 1.32;
-        const L = R * 0.98;
-        for (let i = 0; i < count; i++) {
-            const th = i * 2 * Math.PI / count;
-            const pivot = new THREE.Group();
-            pivot.position.set(R * Math.cos(th), 0, R * Math.sin(th));
-            pivot.rotation.y = -th;
-            g.add(pivot);
-            const flap = new THREE.Group();
-            pivot.add(flap);
-            const geo = new THREE.PlaneGeometry(W, L, 4, 4);
-            geo.translate(0, L / 2, 0);
-            const m = new THREE.Mesh(geo, valveLeafMat);
-            m.rotation.y = Math.PI / 2;
-            flap.add(m);
-            flaps.push(flap);
-        }
-        const v = { name, g, flaps, R, maxAngle: maxAngle || Math.PI / 2 * 0.96, open: 0 };
-        valves.push(v);
-        return v;
-    }
-
-    // 방실판막: 심방 → 심실 (심실 수축 때 닫혀 역류를 막음)
-    const vTricuspid = buildValve('삼첨판', V(-0.78, -0.42, 0.42), V(0.65, -1.8, 0.2), 0.40, 3);
-    const vMitral = buildValve('이첨판', V(1.00, -0.30, -0.30), V(-0.40, -2.1, 0.40), 0.42, 2);
-    // 반월판: 심실 → 동맥 (심실 수축 때 열려 혈액을 내보냄)
-    const vPulm = buildValve('폐동맥판', V(-0.26, 0.02, 0.76), V(0.25, 1.2, 0.3), 0.24, 3);
-    const vAortic = buildValve('대동맥판', V(0.62, -0.32, -0.06), V(-0.25, 1.7, 0.1), 0.24, 3);
-
-    // =====================================================
-    //  3D 명칭 라벨 (스프라이트 + 지시선)
-    // =====================================================
-    const labelGroup = new THREE.Group();
-    scene.add(labelGroup);
-    const LABELS = [];
-    let labelsVisible = true;
-
-    function labelTexture(text, color, bg, fs) {
-        const lines = String(text).split('\n');
-        const cv = document.createElement('canvas');
-        let ctx = cv.getContext('2d');
-        const font = "bold " + fs + "px 'SeoulNamsan', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
-        ctx.font = font;
-        let tw = 0;
-        lines.forEach(l => { tw = Math.max(tw, ctx.measureText(l).width); });
-        cv.width = Math.ceil(tw + fs * 0.8);
-        cv.height = Math.round(fs * 1.42 * lines.length);
-        ctx = cv.getContext('2d');
-        ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        if (bg) {
-            const r = Math.round(fs * 0.3), w = cv.width, h = cv.height;
-            ctx.fillStyle = bg;
-            ctx.beginPath();
-            ctx.moveTo(r, 0); ctx.lineTo(w - r, 0); ctx.quadraticCurveTo(w, 0, w, r);
-            ctx.lineTo(w, h - r); ctx.quadraticCurveTo(w, h, w - r, h);
-            ctx.lineTo(r, h); ctx.quadraticCurveTo(0, h, 0, h - r);
-            ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
-            ctx.fill();
-        }
-        ctx.fillStyle = color;
-        lines.forEach((l, i) => ctx.fillText(l, cv.width / 2, cv.height * (i + 0.5) / lines.length + fs * 0.04));
-        return cv;
-    }
-
-    function addLabel(text, anchor, pos, opt) {
-        opt = opt || {};
-        const fs = opt.fs || 104;
-        const wpp = 0.0052 * (opt.scale || 0.72);
-        const cv = labelTexture(text, opt.color || '#122233', opt.bg || 'rgba(255,255,255,0.9)', fs);
-        const tex = new THREE.CanvasTexture(cv);
-        tex.minFilter = THREE.LinearFilter;
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
-        sp.scale.set(cv.width * wpp, cv.height * wpp, 1);
-        sp.position.copy(pos);
-        sp.renderOrder = 60;
-        labelGroup.add(sp);
-
-        let line = null;
-        if (anchor) {
-            const dir = pos.clone().sub(anchor);
-            if (dir.length() > 0.001) {
-                const shrink = (cv.height * wpp) * 0.5 + 0.04;
-                const end = pos.clone().sub(dir.clone().normalize().multiplyScalar(Math.min(shrink, dir.length() * 0.85)));
-                const g = new THREE.BufferGeometry().setFromPoints([anchor.clone(), end]);
-                line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x90a2b6, transparent: true, opacity: 0.75, depthTest: false }));
-                line.renderOrder = 55;
-                labelGroup.add(line);
+        g.lineCap = 'round';
+        for (let i = 0; i < 700; i++) {
+            const x0 = rnd() * w, y0 = rnd() * h, len = rr(30, 110), ang = -0.55 + rr(-0.25, 0.25);
+            g.strokeStyle = line; g.lineWidth = rr(0.6, 2.2);
+            for (const ox of [-w, 0, w]) {
+                g.beginPath(); g.moveTo(x0 + ox, y0);
+                g.quadraticCurveTo(x0 + ox + Math.cos(ang) * len * 0.5, y0 + Math.sin(ang) * len * 0.5 + rr(-6, 6), x0 + ox + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+                g.stroke();
             }
         }
-        LABELS.push({ sp, base: sp.scale.clone(), line: line, valveOnly: !!opt.valveOnly, args: { text: text, color: opt.color || '#122233', bg: opt.bg || 'rgba(255,255,255,0.9)', fs: fs, scale: opt.scale || 0.72 } });
-        return sp;
+    };
+}
+const muscleTex = canvasTex(512, 512, muscleDraw('#8a2a30', 'rgba(50,0,12,0.16)', 'rgba(190,80,80,0.10)'), [3, 2], true);
+const muscleBump = canvasTex(512, 512, muscleDraw('#808080', 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.10)'), [3, 2], false);
+const lungTex = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#d68c8e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3200; i++) {
+        const x = rnd() * w, y = rnd() * h, r = rr(2, 9);
+        g.fillStyle = rnd() < 0.55 ? 'rgba(130,45,70,0.22)' : 'rgba(255,215,215,0.26)';
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     }
+    g.strokeStyle = 'rgba(120,50,70,0.12)'; g.lineWidth = 1;
+    for (let i = 0; i < 90; i++) { g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); }
+}, [2, 2], true);
+const ringTex = canvasTex(64, 16, (g, w, h) => { g.fillStyle = '#f2e4d8'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(180,140,120,0.45)'; g.fillRect(0, 0, w * 0.22, h); }, [46, 1], true);
 
-    // 웹폰트가 늦게 로드되면 라벨 텍스처를 다시 그린다
-    function refreshLabelTextures() {
-        LABELS.forEach(r => {
-            const a = r.args;
-            const cv = labelTexture(a.text, a.color, a.bg, a.fs);
-            const tex = new THREE.CanvasTexture(cv);
-            tex.minFilter = THREE.LinearFilter;
-            r.sp.material.map = tex;
-            r.sp.material.needsUpdate = true;
-            const wpp = 0.0052 * a.scale;
-            r.base.set(cv.width * wpp, cv.height * wpp, 1);
-            r.sp.scale.copy(r.base);
-        });
+// 구면 UV (이음매는 뒤쪽 -z 로 숨긴다)
+function sphericalUV(geo, cx, cy, cz, ySpan) {
+    const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+        uv[2 * i] = Math.atan2(p.getX(i) - cx, p.getZ(i) - cz) / (2 * Math.PI) + 0.5;
+        uv[2 * i + 1] = (p.getY(i) - cy) / ySpan + 0.5;
     }
-    if (document.fonts && document.fonts.load) {
-        document.fonts.load("bold 104px 'SeoulNamsan'").then(refreshLabelTextures, function () {});
-        if (document.fonts.ready) document.fonts.ready.then(refreshLabelTextures, function () {});
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+// 굵기가 변하는 관 + 정점 색
+function tubeGeo(pts, r, opt) {
+    opt = opt || {};
+    const curve = (pts instanceof THREE.Curve) ? pts : new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const len = curve.getLength();
+    const T = opt.seg || Math.max(8, Math.ceil(len * (opt.density || 14)));
+    const R = opt.rad || 12;
+    const g = new THREE.TubeGeometry(curve, T, r, R, false);
+    const p = g.attributes.position;
+    const col = opt.c0 ? new Float32Array(p.count * 3) : null;
+    const tmpC = new THREE.Color();
+    for (let i = 0; i <= T; i++) {
+        const u = i / T, c = curve.getPointAt(u);
+        const f = opt.rFn ? opt.rFn(u) : 1;
+        if (opt.c0) tmpC.copy(opt.c0).lerp(opt.c1 || opt.c0, opt.cFn ? opt.cFn(u) : u);
+        for (let j = 0; j <= R; j++) {
+            const vi = i * (R + 1) + j;
+            if (f !== 1) p.setXYZ(vi, c.x + (p.getX(vi) - c.x) * f, c.y + (p.getY(vi) - c.y) * f, c.z + (p.getZ(vi) - c.z) * f);
+            if (col) { col[vi * 3] = tmpC.r; col[vi * 3 + 1] = tmpC.g; col[vi * 3 + 2] = tmpC.b; }
+        }
     }
-
-    // 심방·심실·대혈관 이름
-    addLabel('우심방', RA, V(-3.05, 1.45, 0.3));
-    addLabel('우심실', RV, V(-3.15, -2.15, 0.6));
-    addLabel('좌심방', LA, V(3.05, 1.7, -0.5));
-    addLabel('좌심실', LV, V(3.25, -2.2, -0.2));
-    addLabel('대동맥', V(3.2, 2.8, 0.4), V(4.4, 4.3, 0.5));
-    addLabel('폐동맥', V(-1.8, 2.3, 0.5), V(-2.7, 4.3, 0.6));
-    addLabel('대정맥', V(-4.6, 0.9, -0.3), V(-6.2, 2.1, -0.3));
-    addLabel('폐정맥', V(3.0, 2.6, -1.2), V(5.9, 2.4, -1.7));
-
-    // 판막 이름 (단면 모드에서만)
-    addLabel('삼첨판\n방실판막', V(-0.78, -0.42, 0.42), V(-1.9, -3.25, 1.2), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
-    addLabel('이첨판\n방실판막', V(1.0, -0.3, -0.3), V(1.95, -3.25, 1.2), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
-    addLabel('폐동맥판\n반월판', V(-0.26, 0.02, 0.76), V(-1.55, 2.5, 2.0), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
-    addLabel('대동맥판\n반월판', V(0.62, -0.32, -0.06), V(1.75, 2.35, 2.0), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
-
-
-    // 폐 및 전신 인체 모형
-    const mat = (c, o) => new THREE.MeshPhongMaterial({ color: c, transparent: o < 1, opacity: o, shininess: 40 });
-    [-1, 1].forEach(s => {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat(0xe8935a, 0.85));
-        m.position.set(s * 1.0, 6.9, 0); m.scale.set(0.95, 1.6, 0.8); m.rotation.z = -s * 0.12; scene.add(m);
+    if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (!opt.keepUV) g.deleteAttribute('uv');
+    return g;
+}
+function mergeGeos(list) {
+    let nv = 0, ni = 0;
+    const hasCol = list.some(g => g.attributes.color);
+    list.forEach(g => { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Cc = hasCol ? new Float32Array(nv * 3).fill(1) : null, I = new Uint32Array(ni);
+    let ov = 0, oi = 0;
+    list.forEach(g => {
+        const c = g.attributes.position.count;
+        P.set(g.attributes.position.array, ov * 3);
+        if (g.attributes.normal) N.set(g.attributes.normal.array, ov * 3);
+        if (Cc && g.attributes.color) Cc.set(g.attributes.color.array, ov * 3);
+        if (g.index) { const a = g.index.array; for (let k = 0; k < a.length; k++) I[oi + k] = a[k] + ov; oi += a.length; }
+        else { for (let k = 0; k < c; k++) I[oi + k] = ov + k; oi += c; }
+        ov += c;
+        g.dispose();
     });
+    const m = new THREE.BufferGeometry();
+    m.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    m.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    if (Cc) m.setAttribute('color', new THREE.BufferAttribute(Cc, 3));
+    m.setIndex(new THREE.BufferAttribute(I, 1));
+    return m;
+}
+// 모세혈관 그물: 점들을 가까운 이웃끼리 가는 관으로 잇는다
+function capNet(points, r, colorAt, links) {
+    const geos = [], seen = new Set();
+    points.forEach((a, i) => {
+        const near = points.map((b, j) => [j, a.distanceToSquared(b)]).filter(x => x[0] !== i).sort((x, y) => x[1] - y[1]).slice(0, links || 3);
+        near.forEach(([j]) => {
+            const key = i < j ? i + '_' + j : j + '_' + i;
+            if (seen.has(key)) return; seen.add(key);
+            const b = points[j];
+            const mid = a.clone().lerp(b, 0.5).add(V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(a.distanceTo(b) * 0.18));
+            const g = tubeGeo(new THREE.QuadraticBezierCurve3(a, mid, b), r, { seg: 5, rad: 5 });
+            const p = g.attributes.position, col = new Float32Array(p.count * 3), tc = new THREE.Color();
+            for (let k = 0; k < p.count; k++) { colorAt(V(p.getX(k), p.getY(k), p.getZ(k)), tc); col[3 * k] = tc.r; col[3 * k + 1] = tc.g; col[3 * k + 2] = tc.b; }
+            g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+            geos.push(g);
+        });
+    });
+    return mergeGeos(geos);
+}
 
-    const skin = mat(0xf6d7cb, 0.92);
-    function part(geo, x, y, z, rz, sc) { const m = new THREE.Mesh(geo, skin); m.position.set(x, y, z); m.rotation.z = rz || 0; if (sc) m.scale.set(...sc); scene.add(m); }
-    part(new THREE.SphereGeometry(0.38, 20, 16), 0, -6.5, 0);
-    part(new THREE.SphereGeometry(1, 20, 16), 0, -7.8, 0, 0, [0.62, 1.15, 0.32]);
+// =====================================================================
+//  3. 색 · 재질
+// =====================================================================
+const C_RED = LIN('#d9302c'), C_BLUE = LIN('#3a6fd8'), C_ART = LIN('#c8352f'), C_VEIN = LIN('#5560b8');
+const HU = { uA: { value: 0 }, uV: { value: 0 } };   // 심방·심실 수축 정도 (셰이더 공유)
 
-    // 혈액 입자 시스템
-    const mainA = [S.ra_rv, S.trunk, S.pa], mainB = [S.pv, S.la_lv, S.ao];
+// 심장 박동 변형: 심실은 안쪽으로 조이며 심첨이 위로 당겨지고 살짝 비틀린다, 심방은 각자의 중심으로 수축
+const GL_DISP = `
+vec3 heartDisp(vec3 p){
+  float wv = smoothstep(0.42, 0.12, p.y - 0.12*p.x);
+  float wa = 1.0 - wv;
+  vec3 q = p - vec3(0.1,-0.6,0.1);
+  vec3 d = -uV*wv*vec3(0.10*q.x, 0.05*q.y, 0.10*q.z);
+  d.y += uV*wv*0.06*smoothstep(0.2,-1.8,p.y);
+  float tw = uV*wv*0.05*(0.3-p.y);
+  d.x += -q.z*tw; d.z += q.x*tw;
+  vec3 ca = mix(vec3(-0.95,0.75,0.15), vec3(0.7,0.78,-0.28), smoothstep(-0.45,0.35,p.x));
+  d += -uA*wa*0.10*(p-ca);
+  return d;
+}`;
+function heartDispJS(p, out) {
+    const uA = HU.uA.value, uV = HU.uV.value;
+    const wv = sstep(0.42, 0.12, p.y - 0.12 * p.x), wa = 1 - wv;
+    const qx = p.x - 0.1, qy = p.y + 0.6, qz = p.z - 0.1;
+    let dx = -uV * wv * 0.10 * qx, dy = -uV * wv * 0.05 * qy, dz = -uV * wv * 0.10 * qz;
+    dy += uV * wv * 0.06 * sstep(0.2, -1.8, p.y);
+    const tw = uV * wv * 0.05 * (0.3 - p.y);
+    dx += -qz * tw; dz += qx * tw;
+    const m = sstep(-0.45, 0.35, p.x);
+    const cax = -0.95 + 1.65 * m, cay = 0.75 + 0.03 * m, caz = 0.15 - 0.43 * m;
+    dx += -uA * wa * 0.10 * (p.x - cax); dy += -uA * wa * 0.10 * (p.y - cay); dz += -uA * wa * 0.10 * (p.z - caz);
+    return out.set(p.x + dx, p.y + dy, p.z + dz);
+}
+function patchHeart(mat, name, withFat) {
+    mat.onBeforeCompile = (s) => {
+        s.uniforms.uA = HU.uA; s.uniforms.uV = HU.uV;
+        s.vertexShader = 'uniform float uA; uniform float uV;\n' + (withFat ? 'attribute float aFat; varying float vFat;\n' : '') + GL_DISP + '\n' +
+            s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + heartDisp(position);' + (withFat ? ' vFat = aFat;' : ''));
+        if (withFat) {
+            s.fragmentShader = 'varying float vFat;\n' + s.fragmentShader
+                .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86,0.66,0.24), vFat);')
+                .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, vFat);');
+        }
+    };
+    mat.customProgramCacheKey = () => 'heart-' + name;
+    return mat;
+}
+
+// 단면(관상면) 절단: 심장 상자 안쪽에서만 앞쪽을 잘라낸다 (폐·인체는 그대로)
+const CUT_N = V(0.25, 0.14, 1).normalize(), CUT_D = 0.05 / V(0.25, 0.14, 1).length();
+const cutPlanes = [
+    new THREE.Plane(CUT_N.clone().negate(), CUT_D),
+    new THREE.Plane(V(-1, 0, 0), -2.05), new THREE.Plane(V(1, 0, 0), -2.3),
+    new THREE.Plane(V(0, 1, 0), -1.75), new THREE.Plane(V(0, -1, 0), -2.6)
+];
+const clipMats = [];
+function clipped(m) { m.clipIntersection = true; clipMats.push(m); return m; }
+
+const heartMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, vertexColors: true, map: muscleTex, bumpMap: muscleBump, bumpScale: 0.022,
+    roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.22, envMapIntensity: 1.1, side: THREE.DoubleSide
+}), 'outer', true));
+const cavityMat = clipped(patchHeart(new THREE.MeshStandardMaterial({
+    color: LIN('#a23842'), map: muscleTex, bumpMap: muscleBump, bumpScale: 0.05, roughness: 0.45, side: THREE.BackSide
+}), 'cavity', false));
+const coroArtMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({ color: LIN('#a8231c'), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }), 'coroA', false));
+const coroVeinMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({ color: LIN('#4a3270'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }), 'coroV', false));
+
+function vesselMat(color, circ) {
+    const m = clipped(new THREE.MeshPhysicalMaterial({
+        color: color, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08,
+        transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2
+    }));
+    m.userData = { circ: circ, base: 0.56 };
+    return m;
+}
+
+// =====================================================================
+//  4. 심장 — 4개의 방(공간)과 벽 두께로 조각
+// =====================================================================
+// 화면 기준: 환자의 오른쪽 = 화면 왼쪽.  w = 벽 두께(좌심실이 가장 두껍다)
+const CAV = [
+    { t: 'e', key: 'RA', c: [-0.95, 0.75, 0.15], r: [0.55, 0.55, 0.45], rz: 0, w: 0.09 },
+    { t: 'e', key: 'RV', c: [-0.62, -0.45, 0.22], r: [0.40, 0.85, 0.40], rz: 0.45, w: 0.10 },
+    { t: 'c', key: 'RV', a: [-0.5, -0.1, 0.42], b: [0.15, 0.95, 0.55], r1: 0.2, r2: 0.17, w: 0.09 },
+    { t: 'e', key: 'LA', c: [0.70, 0.78, -0.28], r: [0.52, 0.40, 0.40], rz: 0, w: 0.09 },
+    { t: 'e', key: 'LV', c: [0.60, -0.50, -0.10], r: [0.45, 1.10, 0.47], rz: 0.2, w: 0.34 },
+    { t: 'c', key: 'LV', a: [0.35, -0.15, -0.02], b: [-0.05, 0.80, -0.08], r1: 0.21, r2: 0.18, w: 0.09 }
+];
+const AURICLES = [
+    { t: 'e', c: [-0.55, 1.12, 0.62], r: [0.26, 0.17, 0.15], rz: -0.6, k: 0.12 },
+    { t: 'e', c: [1.00, 0.98, 0.25], r: [0.22, 0.14, 0.14], rz: 0.5, k: 0.12 },
+    { t: 'c', a: [0.55, -0.6, -0.05], b: [0.92, -1.9, 0.05], r1: 0.7, r2: 0.12, k: 0.3 }   // 뾰족한 심첨
+];
+function grooveJS(x, y, z) {
+    const sAV = y - (0.32 + 0.12 * x);
+    const sIV = 0.98 * x + 0.2 * (y + 0.5), w = sstep(0.35, 0.1, y);
+    return { sAV, sIV, w, d: 0.075 * Math.exp(-(sAV * sAV) / 0.0081) + 0.06 * Math.exp(-(sIV * sIV) / 0.0049) * w + 0.01 * Math.sin(x * 11 + y * 7) * Math.sin(z * 9 - y * 5) };
+}
+function sdOuterJS(x, y, z) {
+    let d = primJS(CAV[0], x, y, z, CAV[0].w);
+    for (let i = 1; i < CAV.length; i++) d = smin(d, primJS(CAV[i], x, y, z, CAV[i].w), 0.3);
+    AURICLES.forEach(a => { d = smin(d, primJS(a, x, y, z), a.k); });
+    return d + grooveJS(x, y, z).d;
+}
+function sdCavJS(x, y, z) {
+    let d = primJS(CAV[0], x, y, z);
+    for (let i = 1; i < CAV.length; i++) d = smin(d, primJS(CAV[i], x, y, z), 0.05);
+    return d;
+}
+const GL_OUTER = 'float sdOuter(vec3 p){ float d=' + primGL(CAV[0], CAV[0].w) + ';\n' +
+    CAV.slice(1).map(P => ' d=smin(d,' + primGL(P, P.w) + ',0.3);').join('\n') + '\n' +
+    AURICLES.map(P => ' d=smin(d,' + primGL(P) + ',' + f4(P.k) + ');').join('\n') + `
+ float sAV = p.y-(0.32+0.12*p.x); float sIV = 0.98*p.x+0.2*(p.y+0.5); float w = smoothstep(0.35,0.1,p.y);
+ d += 0.075*exp(-(sAV*sAV)/0.0081) + 0.06*exp(-(sIV*sIV)/0.0049)*w + 0.01*sin(p.x*11.+p.y*7.)*sin(p.z*9.-p.y*5.);
+ return d; }`;
+const GL_CAV = 'float sdCav(vec3 p){ float d=' + primGL(CAV[0]) + ';\n' + CAV.slice(1).map(P => ' d=smin(d,' + primGL(P) + ',0.05);').join('\n') + '\n return d; }';
+function chamberAt(p) {
+    let best = null, bd = 1e9;
+    CAV.forEach(P => { const d = primJS(P, p.x, p.y, p.z); if (d < bd) { bd = d; best = P.key; } });
+    return best;
+}
+
+const heartGroup = new THREE.Group(); scene.add(heartGroup);
+const pickables = [];
+
+function buildHeart() {
+    const step = LOW ? 0.05 : 0.034;
+    const geo = surfaceNets(sdOuterJS, [-1.75, -2.05, -0.85], [1.55, 1.5, 1.05], step);
+    sphericalUV(geo, 0, -0.3, 0, 3.6);
+    const p = geo.attributes.position, n = p.count;
+    const fat = new Float32Array(n), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), g = grooveJS(x, y, z);
+        const blob = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(x * 23 + z * 9) * Math.sin(y * 19 - x * 5));
+        const f = Math.exp(-(g.sAV * g.sAV) / 0.006) * 0.85 + Math.exp(-(g.sIV * g.sIV) / 0.0035) * g.w * 0.75;
+        fat[i] = clamp(f * blob, 0, 0.8);
+        const atr = sstep(0.15, 0.5, g.sAV);          // 심방 쪽은 살짝 보랏빛·어둡게
+        col[3 * i] = 1 - 0.22 * atr; col[3 * i + 1] = 1 - 0.18 * atr; col[3 * i + 2] = 1 + 0.08 * atr;
+    }
+    geo.setAttribute('aFat', new THREE.BufferAttribute(fat, 1));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const outer = new THREE.Mesh(geo, heartMat);
+    outer.userData.pick = 'heart'; heartGroup.add(outer); pickables.push(outer);
+
+    const cg = surfaceNets(sdCavJS, [-1.6, -1.85, -0.75], [1.35, 1.25, 0.95], LOW ? 0.05 : 0.036);
+    sphericalUV(cg, 0, -0.3, 0, 3.0);
+    const cav = new THREE.Mesh(cg, cavityMat);
+    cav.visible = false; cav.userData.pick = 'heart';
+    heartGroup.add(cav); pickables.push(cav);
+    return { outer, cav };
+}
+
+// 단면(잘린 심장벽): 평면 위 각 점에서 "벽 = 바깥면 안 ∩ 방 바깥" 을 계산해 근육 단면을 그린다
+function buildCap() {
+    const g = new THREE.PlaneGeometry(3.8, 4.0);
+    const mat = new THREE.ShaderMaterial({
+        uniforms: { uA: HU.uA, uV: HU.uV },
+        vertexShader: 'varying vec3 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+        fragmentShader: 'uniform float uA; uniform float uV; varying vec3 vP;\n' + GL_SDF_LIB + GL_DISP + GL_OUTER + GL_CAV + `
+void main(){
+  vec3 p = vP - heartDisp(vP);
+  float dO = sdOuter(p), dC = sdCav(p);
+  float w = max(dO, -dC);
+  if (w > 0.0) discard;
+  float depth = -w;
+  float fib = sin(dot(p.xy, vec2(46.0, 26.0)) + 3.0*sin(p.y*9.0 + p.x*6.0));
+  float fib2 = sin(dot(p.xy, vec2(-21.0, 63.0)) + 2.0*sin(p.x*11.0));
+  vec3 c = mix(vec3(0.78,0.30,0.33), vec3(0.88,0.45,0.46), 0.5 + 0.3*fib + 0.15*fib2);
+  c = mix(c, vec3(0.62,0.17,0.21), smoothstep(0.03,0.28,depth)*0.35);
+  float sAV = p.y-(0.32+0.12*p.x), sIV = 0.98*p.x+0.2*(p.y+0.5);
+  float gm = clamp(exp(-sAV*sAV/0.01) + exp(-sIV*sIV/0.006)*smoothstep(0.35,0.1,p.y), 0., 1.);
+  c = mix(c, vec3(0.80,0.42,0.40), smoothstep(-0.02,0.0,dO)*0.5);
+  c = mix(c, vec3(0.95,0.80,0.50), smoothstep(-0.05,0.0,dO)*0.85*gm);
+  c = mix(c, vec3(0.97,0.72,0.72), smoothstep(-0.025,0.0,-dC)*0.55);
+  gl_FragColor = vec4(c, 1.0);
+}`
+    });
+    const cap = new THREE.Mesh(g, mat);
+    cap.position.copy(CUT_N.clone().multiplyScalar(CUT_D)).add(V(-0.05, -0.25, 0));
+    cap.quaternion.setFromUnitVectors(V(0, 0, 1), CUT_N);
+    cap.position.sub(CUT_N.clone().multiplyScalar(cap.position.dot(CUT_N) - CUT_D)); // 평면 위로 정확히
+    cap.visible = false; cap.userData.pick = 'cap';
+    heartGroup.add(cap); pickables.push(cap);
+    return cap;
+}
+
+// 바깥면 위로 점을 투영(관상혈관을 표면에 붙이기)
+function projectOuter(p, off) {
+    const h = 0.004;
+    for (let it = 0; it < 8; it++) {
+        const d = sdOuterJS(p.x, p.y, p.z);
+        const gx = (sdOuterJS(p.x + h, p.y, p.z) - sdOuterJS(p.x - h, p.y, p.z)) / (2 * h);
+        const gy = (sdOuterJS(p.x, p.y + h, p.z) - sdOuterJS(p.x, p.y - h, p.z)) / (2 * h);
+        const gz = (sdOuterJS(p.x, p.y, p.z + h) - sdOuterJS(p.x, p.y, p.z - h)) / (2 * h);
+        const gl = Math.hypot(gx, gy, gz) || 1;
+        p.x -= gx / gl * d; p.y -= gy / gl * d; p.z -= gz / gl * d;
+        if (it === 7) { p.x += gx / gl * off; p.y += gy / gl * off; p.z += gz / gl * off; p.n = V(gx / gl, gy / gl, gz / gl); }
+    }
+    return p;
+}
+function buildCoronary() {
+    const art = [], vein = [];
+    const APEX = V(0.95, -1.9, 0.1);
+    function surf(points, off) { return points.map(q => projectOuter(q.clone(), off)); }
+    function resample(ctrl, n, off) {
+        const c = new THREE.CatmullRomCurve3(surf(ctrl, off), false, 'centripetal');
+        return surf(c.getSpacedPoints(n), off);
+    }
+    function branchFrom(p0, n0, dir, steps, r, list, depth) {
+        const pts = [p0.clone()];
+        let p = p0.clone(), d = dir.clone();
+        for (let s = 0; s < steps; s++) {
+            const toApex = APEX.clone().sub(p).normalize();
+            d.lerp(toApex, 0.16).add(V(rr(-0.25, 0.25), rr(-0.25, 0.25), rr(-0.25, 0.25))).normalize();
+            p = projectOuter(p.clone().add(d.clone().multiplyScalar(0.13)), 0.016);
+            pts.push(p);
+            if (depth < 1 && s > 1 && rnd() < 0.3) {
+                const side = d.clone().cross(p.n || V(0, 0, 1)).multiplyScalar(rnd() < 0.5 ? 1 : -1);
+                branchFrom(p, p.n, side.add(d).normalize(), 3 + Math.floor(rnd() * 3), r * 0.65, list, depth + 1);
+            }
+        }
+        if (pts.length > 2) list.push(tubeGeo(pts, r, { rad: 6, rFn: u => 1 - 0.6 * u, density: 18 }));
+    }
+    function mainVessel(ctrl, r, list, nBranch, sideSign) {
+        const pts = resample(ctrl, 26, 0.02);
+        list.push(tubeGeo(pts, r, { rad: 8, rFn: u => 1 - 0.55 * u, density: 22 }));
+        for (let b = 0; b < nBranch; b++) {
+            const i = 3 + Math.floor((b + rnd() * 0.6) / nBranch * 20);
+            const p = pts[Math.min(i, pts.length - 2)], t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(p).normalize();
+            const side = t.clone().cross(p.n || V(0, 0, 1)).multiplyScalar((b % 2 ? 1 : -1) * (sideSign || 1));
+            branchFrom(p, p.n, side.add(t.multiplyScalar(0.6)).normalize(), 4 + Math.floor(rnd() * 4), r * 0.62, list, 0);
+        }
+        return pts;
+    }
+    // 좌관상동맥 → 전하행지(앞쪽 심실사이 고랑을 따라 심첨으로) · 회선지(왼쪽 방실고랑)
+    const lad = mainVessel([V(0.0, 0.62, 0.9), V(0.08, 0.3, 1.2), V(0.2, -0.3, 1.2), V(0.5, -1.0, 1.0), V(0.85, -1.75, 0.6)], 0.036, art, 7);
+    mainVessel([V(0.2, 0.55, 0.8), V(0.75, 0.45, 0.9), V(1.35, 0.25, 0.4), V(1.4, 0.15, -0.3), V(1.0, 0.1, -0.9)], 0.03, art, 4);
+    // 우관상동맥 (오른쪽 방실고랑) + 오른쪽 가장자리 가지
+    mainVessel([V(-0.25, 0.6, 0.9), V(-0.8, 0.4, 1.0), V(-1.45, 0.2, 0.5), V(-1.55, 0.05, -0.2), V(-0.9, -0.05, -0.9)], 0.034, art, 3, -1);
+    // 정맥: 큰심장정맥(전하행지 옆) · 뒤쪽 중간심장정맥
+    const gcv = lad.map((p, i) => V(p.x + 0.09 + 0.02 * Math.sin(i), p.y - 0.02, p.z + 0.2));
+    mainVessel(gcv.filter((_, i) => i % 3 === 0), 0.03, vein, 4);
+    mainVessel([V(0.4, 0.1, -1.0), V(0.55, -0.6, -1.0), V(0.8, -1.4, -0.8), V(0.9, -1.8, -0.3)], 0.028, vein, 3);
+    const ma = new THREE.Mesh(mergeGeos(art), coroArtMat), mv = new THREE.Mesh(mergeGeos(vein), coroVeinMat);
+    ma.userData.pick = 'coronary'; mv.userData.pick = 'coronary';
+    heartGroup.add(ma, mv); pickables.push(ma, mv);
+    return lad[12].clone();
+}
+
+// 판막: 방실판막(삼첨판 3장·이첨판 2장)과 반월판(3장) — 압력 차이에 맞춰 여닫힌다
+const valveLeafTex = (function () {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.beginPath(); g.moveTo(6, 4); g.bezierCurveTo(18, 72, 42, 116, 64, 124); g.bezierCurveTo(86, 116, 110, 72, 122, 4); g.closePath();
+    const grd = g.createLinearGradient(0, 0, 0, 128);
+    grd.addColorStop(0, '#fff2ea'); grd.addColorStop(0.6, '#f7d9cc'); grd.addColorStop(1, '#e2ad98');
+    g.fillStyle = grd; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(176,106,82,0.9)'; g.stroke();
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
+})();
+const valveLeafMat = new THREE.MeshPhysicalMaterial({ map: valveLeafTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.35, clearcoat: 0.6 });
+const valveRingMat = new THREE.MeshStandardMaterial({ color: LIN('#e8c8a8'), roughness: 0.5 });
+const valves = [];
+function buildValve(key, pos, dir, R, count) {
+    const g = new THREE.Group();
+    g.position.copy(pos);
+    g.quaternion.setFromUnitVectors(V(0, 1, 0), dir.clone().normalize());
+    heartGroup.add(g);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.03, 8, 40), valveRingMat);
+    ring.rotation.x = Math.PI / 2; g.add(ring);
+    const flaps = [], tips = [];
+    const W = 2 * R * Math.sin(Math.PI / count) * 1.32, L = R * 0.98;
+    for (let i = 0; i < count; i++) {
+        const th = i * 2 * Math.PI / count;
+        const pivot = new THREE.Group();
+        pivot.position.set(R * Math.cos(th), 0, R * Math.sin(th)); pivot.rotation.y = -th; g.add(pivot);
+        const flap = new THREE.Group(); pivot.add(flap);
+        const geo = new THREE.PlaneGeometry(W, L, 4, 4); geo.translate(0, L / 2, 0);
+        const m = new THREE.Mesh(geo, valveLeafMat); m.rotation.y = Math.PI / 2; m.userData.pick = key;
+        flap.add(m); flaps.push(flap); pickables.push(m);
+        const tip = new THREE.Object3D(); tip.position.set(0, L, 0); m.add(tip); tips.push(tip);
+    }
+    const v = { key, g, flaps, tips, open: 1, maxAngle: Math.PI / 2 * 0.96 };
+    valves.push(v);
+    return v;
+}
+function setValveOpen(v, o) {
+    const a = 0.3 + (v.maxAngle - 0.3) * (1 - o);
+    v.flaps.forEach(f => { f.rotation.z = a; });
+}
+
+// =====================================================================
+//  5. 폐 — 엽(lobe)·틈새(fissure)·심장패임이 있는 입체 폐, 기관지·폐포·모세혈관
+// =====================================================================
+function sdLung(x, y, z, side) {
+    const t = 0.58 + 0.42 * sstep(1.7, -0.5, y);
+    let d = sdEll(x / t, y, z / t, 0, 0, 0, 1.0, 1.75, 1.0, 0) * t;
+    const base = -1.45 + 0.5 * Math.exp(-(x * x + z * z) / 0.45);
+    d = smax(d, base - y, 0.15);
+    d = smax(d, -side * x - 0.5, 0.25);                 // 안쪽(심장 쪽) 면은 평평하게
+    const s1 = y - 0.15 + 0.6 * z;                      // 빗틈새
+    d += 0.09 * Math.exp(-(s1 * s1) / 0.002);
+    if (side < 0) {                                     // 오른쪽 폐: 수평틈새 → 3엽
+        const s2 = y - 0.5, w = sstep(0.0, 0.15, s1) * sstep(-0.2, 0.2, z);
+        d += 0.08 * Math.exp(-(s2 * s2) / 0.002) * w;
+    } else {                                            // 왼쪽 폐: 심장패임
+        d = smax(d, 0.55 - Math.hypot(x + 0.75, y + 0.75, z - 0.5), 0.12);
+    }
+    return d + 0.012 * Math.sin(x * 13 + y * 7) * Math.sin(z * 11 - y * 9);
+}
+const lungMat = new THREE.MeshPhysicalMaterial({
+    color: LIN('#f4a7ae'), map: lungTex, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35,
+    sheen: LIN('#ffb0b0'), transparent: true, opacity: 0.76, depthWrite: false
+});
+lungMat.userData = { circ: 'pulm', base: 0.76 };
+const bronchMat = new THREE.MeshStandardMaterial({ color: LIN('#efe0d2'), roughness: 0.55 });
+const alvMat = new THREE.MeshPhysicalMaterial({ color: LIN('#f3b3b6'), roughness: 0.4, clearcoat: 0.5, transparent: true, opacity: 0.9 });
+const netMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
+const lungs = {};
+const LUNG_Y = 4.9, LUNG_X = 1.35, LUNG_Z = -0.3;
+
+function buildLung(side) {
+    const group = new THREE.Group();
+    group.position.set(side * LUNG_X, LUNG_Y, LUNG_Z);       // 그룹 원점 = 폐문(혈관·기관지 출입구)
+    scene.add(group);
+    const off = V(side * 0.42, 0.1, 0);                      // SDF 좌표 → 그룹 좌표
+    const sdf = (x, y, z) => sdLung(x, y, z, side);
+    const inside = p => sdf(p.x - off.x, p.y - off.y, p.z - off.z);
+    const geo = surfaceNets(sdf, [-1.15, -1.85, -1.12], [1.15, 1.85, 1.12], LOW ? 0.07 : 0.048);
+    geo.translate(off.x, off.y, off.z);
+    sphericalUV(geo, off.x, off.y, off.z, 3.6);
+    const mesh = new THREE.Mesh(geo, lungMat);
+    mesh.renderOrder = 3; mesh.userData.pick = 'lung';
+    group.add(mesh); pickables.push(mesh);
+
+    // 기관지 나무 + 폐포
+    const bro = [], alv = [];
+    function grow(a, dir, len, r, gen) {
+        let b = a.clone().add(dir.clone().multiplyScalar(len));
+        let tries = 0;
+        while (inside(b) > -0.1 && tries++ < 6) { len *= 0.75; b = a.clone().add(dir.clone().multiplyScalar(len)); }
+        if (inside(b) > -0.05) return;
+        bro.push(tubeGeo([a, a.clone().lerp(b, 0.5).add(V(rr(-.03, .03), rr(-.03, .03), rr(-.03, .03))), b], r, { rad: 6, seg: 6, rFn: u => 1 - 0.25 * u }));
+        if (gen >= (LOW ? 3 : 4)) { for (let k = 0; k < 5; k++) alv.push(b.clone().add(V(rr(-.08, .08), rr(-.08, .08), rr(-.08, .08)))); return; }
+        for (let k = 0; k < 2; k++) {
+            const ax = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).cross(dir).normalize();
+            const nd = dir.clone().applyAxisAngle(ax, (k ? 1 : -1) * rr(0.4, 0.75)).normalize();
+            grow(b, nd, len * 0.74, r * 0.7, gen + 1);
+        }
+    }
+    const h0 = V(0, 0, -0.08);
+    [V(side * 0.6, 0.75, 0.1), V(side * 0.75, -0.1, 0.25), V(side * 0.55, -0.8, -0.2)].forEach(d => grow(h0, d.normalize(), 0.55, 0.075, 1));
+    const bm = new THREE.Mesh(mergeGeos(bro), bronchMat); bm.userData.pick = 'bronchi'; group.add(bm); pickables.push(bm);
+    const am = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 10, 8), alvMat, alv.length);
+    const dm = new THREE.Object3D();
+    alv.forEach((p, i) => { dm.position.copy(p); dm.scale.setScalar(rr(0.7, 1.2)); dm.updateMatrix(); am.setMatrixAt(i, dm.matrix); });
+    group.add(am);
+
+    // 엽별 폐동맥 가지 → 모세혈관 → 폐정맥 (혈액 입자 경로, 그룹 좌표)
+    const lobeT = side < 0
+        ? [V(-0.42, 0.95, 0.15), V(-0.5, 0.0, 0.5), V(-0.48, -0.95, -0.15)]
+        : [V(0.42, 0.75, 0.2), V(0.48, -0.85, -0.15)];
+    const lobes = lobeT.map((t, li) => {
+        const T = t.clone().add(off);
+        const Tv = T.clone().add(V(side * 0.12, -0.32, -0.14));
+        const hA = V(0, 0.15, 0.1), hV = (li === 0 || (side < 0 && li === 1)) ? V(0, -0.15, 0.05) : V(0, -0.32, -0.05);
+        const art = [hA, hA.clone().lerp(T, 0.5).add(V(0, 0.12, 0.04)), T];
+        const cap = [T, T.clone().add(V(side * 0.16, -0.08, 0.12)), T.clone().add(V(side * 0.05, -0.2, -0.04)), Tv];
+        const vein = [Tv, Tv.clone().lerp(hV, 0.5).add(V(0, -0.1, -0.05)), hV];
+        // 모세혈관 그물(장식) — 파랑(들어옴) → 보라 → 빨강(나감)
+        const pts = [];
+        const axis = Tv.clone().sub(T);
+        for (let k = 0; k < (LOW ? 16 : 30); k++) {
+            const q = T.clone().lerp(Tv, rnd()).add(V(rr(-.3, .3), rr(-.3, .3), rr(-.3, .3)));
+            if (inside(q) < -0.02) pts.push(q);
+        }
+        pts.push(T.clone(), Tv.clone());
+        const net = new THREE.Mesh(capNet(pts, 0.011, (p, out) => {
+            const f = clamp(p.clone().sub(T).dot(axis) / axis.lengthSq(), 0, 1);
+            out.copy(C_BLUE).lerp(LIN('#8d4fae'), clamp(f * 2, 0, 1)).lerp(C_RED, clamp(f * 2 - 1, 0, 1));
+        }, 3), netMat);
+        net.userData.pick = 'lungcap'; group.add(net); pickables.push(net);
+        // 엽 안쪽 굵은 혈관
+        group.add(new THREE.Mesh(tubeGeo(art, 0.05, { rad: 8, rFn: u => 1 - 0.5 * u }), vesselMat(C_VEIN, 'pulm')));
+        group.add(new THREE.Mesh(tubeGeo(vein, 0.045, { rad: 8, rFn: u => 0.5 + 0.5 * u }), vesselMat(C_ART, 'pulm')));
+        return { art, cap, vein, hV, T, Tv, alvNear: alv.reduce((b, a) => a.distanceTo(T) < b.distanceTo(T) ? a : b, alv[0] || T) };
+    });
+    lungs[side] = { group, mesh, lobes, inside };
+}
+
+// =====================================================================
+//  6. 인체 — 부드러운 SDF 조각 + 반투명 X-ray 피부, 몸속 동맥·정맥·모세혈관
+// =====================================================================
+const BS = 3.7, BO = V(-6.6, -10.4, 0);
+const B = (x, y, z) => V(BO.x + x * BS, BO.y + y * BS, BO.z + z * BS);
+const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+const BODY_C = [   // 가운데 부위
+    [E([0, 1.625, 0], [0.077, 0.1, 0.093]), 0.0], [E([0, 1.56, 0.025], [0.058, 0.06, 0.07]), 0.03],
+    [E([0, 1.6, 0.088], [0.013, 0.022, 0.018]), 0.012], [RCn([0, 1.45, -0.005], [0, 1.56, -0.01], 0.052, 0.047), 0.03],
+    [E([0, 1.3, 0], [0.155, 0.16, 0.1]), 0.05], [E([0, 1.12, 0.005], [0.118, 0.14, 0.088]), 0.06],
+    [E([0, 1.05, 0.03], [0.11, 0.09, 0.07]), 0.04], [E([0, 0.94, 0], [0.16, 0.095, 0.098]), 0.05]
+];
+const BODY_M = [   // 좌우 대칭 부위 (|x| 로 계산)
+    [E([0.09, 1.43, 0.04], [0.08, 0.012, 0.015]), 0.02],
+    [E([0.075, 1.61, 0], [0.012, 0.03, 0.02]), 0.01], [RCn([0.0, 1.44, -0.02], [0.17, 1.415, -0.01], 0.05, 0.045), 0.04],
+    [E([0.065, 1.3, 0.055], [0.075, 0.055, 0.04]), 0.03], [E([0.07, 0.9, -0.045], [0.075, 0.085, 0.065]), 0.04],
+    [E([0.185, 1.4, 0], [0.055, 0.06, 0.055]), 0.03], [RCn([0.19, 1.39, 0], [0.27, 1.13, -0.005], 0.043, 0.034), 0.025],
+    [RCn([0.27, 1.13, -0.005], [0.34, 0.88, 0.015], 0.036, 0.024), 0.02], [E([0.365, 0.8, 0.02], [0.022, 0.065, 0.042], 0.27), 0.015],
+    [RCn([0.35, 0.84, 0.04], [0.36, 0.79, 0.06], 0.012, 0.01), 0.01], [RCn([0.09, 0.9, 0], [0.1, 0.5, 0.005], 0.085, 0.05), 0.04],
+    [E([0.1, 0.5, 0.015], [0.05, 0.05, 0.05]), 0.02], [RCn([0.1, 0.49, 0], [0.105, 0.09, -0.01], 0.048, 0.028), 0.02],
+    [E([0.105, 0.37, -0.022], [0.043, 0.085, 0.045]), 0.02], [RCn([0.105, 0.04, -0.03], [0.115, 0.025, 0.12], 0.036, 0.022), 0.02],
+    [E([0.105, 0.035, -0.03], [0.03, 0.035, 0.035]), 0.015]
+];
+function sdBody(x, y, z) {
+    let d = 1e9;
+    for (const [P, k] of BODY_C) d = k ? smin(d, primJS(P, x, y, z), k) : Math.min(d, primJS(P, x, y, z));
+    const ax = Math.abs(x);
+    for (const [P, k] of BODY_M) d = smin(d, primJS(P, ax, y, z), k);
+    return d;
+}
+const skinMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uCol: { value: new THREE.Color(0.97, 0.80, 0.70) }, uOp: { value: 1 } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+    fragmentShader: `uniform vec3 uCol; uniform float uOp; varying vec3 vN; varying vec3 vV;
+void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); float f = pow(1. - ndv, 2.2);
+ vec3 L = normalize(vec3(0.45, 0.75, 0.6)); float dif = max(dot(n, L), 0.) * 0.55 + 0.5;
+ vec3 h = normalize(L + vV); float sp = pow(max(dot(n, h), 0.), 36.) * 0.28;
+ float back = max(dot(n, normalize(vec3(-0.5, 0.3, -0.8))), 0.) * 0.25;
+ vec3 c = uCol * (dif + back) + vec3(1.0, 0.55, 0.42) * f * 0.3 + sp;
+ gl_FragColor = vec4(c, ((0.28 + 0.6 * f) + sp * 0.6) * uOp); }`
+});
+const body = {};
+function buildBody() {
+    const geo = surfaceNets(sdBody, [-0.43, -0.012, -0.135], [0.43, 1.74, 0.165], LOW ? 0.017 : 0.0115);
+    geo.scale(BS, BS, BS); geo.translate(BO.x, BO.y, BO.z);
+    const m = new THREE.Mesh(geo, skinMat);
+    m.renderOrder = 4; m.userData.pick = 'body';
+    scene.add(m); pickables.push(m);
+    body.mesh = m;
+
+    const A_IN = [0.03, 1.30, -0.02], V_SUP = [-0.03, 1.36, 0.01], V_INF = [-0.03, 1.22, -0.01];
+    const beds = [
+        { key: 'head', at: [0.0, 1.63, 0.015], size: 0.05, up: true, way: [[0.03, 1.42, -0.01], [0.025, 1.52, 0.0]] },
+        { key: 'armR', at: [-0.365, 0.8, 0.02], size: 0.03, up: true, way: [[-0.07, 1.37, -0.01], [-0.19, 1.385, 0], [-0.27, 1.13, 0], [-0.335, 0.89, 0.012]] },
+        { key: 'armL', at: [0.365, 0.8, 0.02], size: 0.03, up: true, way: [[0.07, 1.37, -0.01], [0.19, 1.385, 0], [0.27, 1.13, 0], [0.335, 0.89, 0.012]] },
+        { key: 'abd', at: [0.0, 1.05, 0.025], size: 0.06, up: false, way: [[0.03, 1.2, -0.03], [0.02, 1.1, 0.0]] },
+        { key: 'legR', at: [-0.105, 0.045, 0.05], size: 0.03, up: false, way: [[0.03, 1.1, -0.035], [0.03, 0.97, -0.03], [-0.09, 0.88, 0], [-0.1, 0.5, 0], [-0.103, 0.12, -0.005]] },
+        { key: 'legL', at: [0.105, 0.045, 0.05], size: 0.03, up: false, way: [[0.03, 1.1, -0.035], [0.03, 0.97, -0.03], [0.09, 0.88, 0], [0.1, 0.5, 0], [0.103, 0.12, -0.005]] }
+    ];
+    const vmArt = vesselMat(C_ART, 'sys'), vmVein = vesselMat(C_VEIN, 'sys');
+    body.beds = beds.map(bd => {
+        const s = bd.size, at = bd.at;
+        const Ab = [at[0] + s * 0.35, at[1] + s * 0.45, at[2]], Vb = [at[0] - s * 0.35, at[1] - s * 0.3, at[2] + s * 0.2];
+        const art = [A_IN].concat(bd.way, [Ab]).map(q => B(...q));
+        const cap = [Ab, [at[0] + s * 0.3, at[1] - s * 0.2, at[2] + s * 0.3], [at[0] - s * 0.1, at[1] + s * 0.1, at[2] - s * 0.2], Vb].map(q => B(...q));
+        const vway = bd.way.slice().reverse().map(q => [q[0] - 0.022 * Math.sign(q[0] || 1) * 0 - 0.018, q[1], q[2] + 0.02]);
+        const vein = [Vb].concat(vway, [bd.up ? V_SUP : V_INF]).map(q => B(...q));
+        scene.add(new THREE.Mesh(tubeGeo(art, 0.055, { rad: 8, rFn: u => 1 - 0.45 * u }), vmArt));
+        scene.add(new THREE.Mesh(tubeGeo(vein, 0.06, { rad: 8, rFn: u => 0.55 + 0.45 * u }), vmVein));
+        const center = B(...at), A = B(...Ab), Vv = B(...Vb), axis = Vv.clone().sub(A);
+        const pts = [];
+        for (let k = 0; k < (LOW ? 14 : 24); k++) {
+            const q = V(at[0] + rr(-s, s), at[1] + rr(-s, s) * 1.3, at[2] + rr(-s, s) * 0.8);
+            if (sdBody(q.x, q.y, q.z) < -0.004) pts.push(B(q.x, q.y, q.z));
+        }
+        pts.push(A.clone(), Vv.clone());
+        const net = new THREE.Mesh(capNet(pts, 0.014, (p, out) => {
+            const f = clamp(p.clone().sub(A).dot(axis) / axis.lengthSq(), 0, 1);
+            out.copy(C_RED).lerp(LIN('#8d4fae'), clamp(f * 2, 0, 1)).lerp(C_BLUE, clamp(f * 2 - 1, 0, 1));
+        }, 3), netMat);
+        net.userData.pick = 'bodycap'; scene.add(net); pickables.push(net);
+        return { key: bd.key, up: bd.up, art, cap, vein, center, A, Vv, size: s * BS };
+    });
+    body.A_IN = B(...A_IN); body.V_SUP = B(...V_SUP); body.V_INF = B(...V_INF);
+}
+
+// =====================================================================
+//  7. 큰 혈관(심장 밖) — 대동맥·폐동맥·폐정맥·상/하대정맥
+// =====================================================================
+const VES = {};
+function buildGreatVessels() {
+    const L = lungs[1].group.position, R = lungs[-1].group.position;
+    const hA = s => (s > 0 ? L : R).clone().add(V(0, 0.15, 0.1));
+    const hV = (s, lower) => (s > 0 ? L : R).clone().add(lower ? V(0, -0.32, -0.05) : V(0, -0.15, 0.05));
+    VES.aorta = [V(-0.05, 0.8, -0.08), V(-0.12, 1.3, -0.05), V(-0.08, 1.85, -0.12), V(0.3, 2.35, -0.3), V(0.85, 2.45, -0.42), V(1.35, 2.15, -0.4),
+        V(1.65, 1.3, -0.25), V(1.85, -0.2, -0.2), V(1.9, -2.8, -0.2), V(1.4, -5.0, -0.15), V(-0.2, -6.2, -0.1), V(-2.6, -6.1, -0.1),
+        V(-4.4, -5.7, 0.35), V(-5.6, -5.55, 0.45), V(-6.2, -5.58, 0.2), body.A_IN.clone()];
+    VES.pt = [V(0.15, 0.95, 0.55), V(0.3, 1.45, 0.55), V(0.45, 1.78, 0.42)];
+    VES.pa1 = [V(0.45, 1.78, 0.42), V(0.95, 2.1, 0.2), V(1.3, 3.2, -0.05), V(1.35, 4.4, -0.12), hA(1)];
+    VES.paM1 = [V(0.45, 1.78, 0.42), V(-0.1, 2.05, 0.3), V(-0.85, 2.45, 0.05), V(-1.3, 3.4, -0.12), V(-1.35, 4.4, -0.15), hA(-1)];
+    VES.pv = {
+        '-1u': [hV(-1, false), V(-1.25, 3.3, -0.75), V(-0.4, 1.7, -0.95), V(0.42, 0.98, -0.62)],
+        '-1l': [hV(-1, true), V(-1.3, 3.0, -1.0), V(-0.45, 1.25, -1.05), V(0.45, 0.62, -0.64)],
+        '1u': [hV(1, false), V(1.6, 3.3, -0.85), V(1.45, 1.7, -1.05), V(1.0, 0.98, -0.6)],
+        '1l': [hV(1, true), V(1.75, 3.0, -1.05), V(1.55, 1.4, -1.15), V(1.05, 0.62, -0.6)]
+    };
+    VES.svc = [body.V_SUP.clone(), V(-6.3, -5.2, -0.35), V(-5.6, -5.15, -0.5), V(-4.8, -3.5, -0.2), V(-4.4, 0.2, 0.2), V(-3.2, 2.3, 0.3), V(-1.95, 2.65, 0.35), V(-1.2, 2.0, 0.25), V(-1.0, 1.25, 0.1)];
+    VES.ivc = [body.V_INF.clone(), V(-6.2, -6.0, -0.45), V(-5.4, -6.1, -0.55), V(-3.6, -5.4, -0.45), V(-1.7, -2.9, -0.5), V(-1.3, -0.6, -0.45), V(-1.05, 0.35, -0.25)];
+
+    const mk = (pts, r, col, circ, pick, rFn) => { const m = new THREE.Mesh(tubeGeo(pts, r, { rad: 16, rFn }), vesselMat(col, circ)); m.userData.pick = pick; m.renderOrder = 2; scene.add(m); pickables.push(m); return m; };
+    mk(VES.aorta, 0.22, C_ART, 'sys', 'aorta', u => u < 0.25 ? 1 : 1 - 0.35 * (u - 0.25) / 0.75);
+    // 심장에 붙은 큰 혈관 밑동은 실제처럼 불투명한 혈관벽으로 (그 너머는 투명 → 혈액 흐름이 보임)
+    const fleshMat = {};
+    const fm = hex => fleshMat[hex] || (fleshMat[hex] = clipped(new THREE.MeshPhysicalMaterial({ color: LIN(hex), map: muscleTex, bumpMap: muscleBump, bumpScale: 0.012, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.2 })));
+    const stub = (pts, r, hex, from, to, pick, rFn) => {
+        const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), L = c.getLength();
+        const u0 = from < 0 ? Math.max(0, 1 + from / L) : 0, u1 = to > 0 ? Math.min(1, to / L) : 1;
+        const sp = []; for (let i = 0; i <= 24; i++) sp.push(c.getPointAt(u0 + (u1 - u0) * i / 24));
+        const m = new THREE.Mesh(tubeGeo(sp, r * 1.04, { rad: 18, keepUV: true, rFn: rFn ? (u => rFn(u0 + (u1 - u0) * u)) : null }), fm(hex));
+        m.userData.pick = pick; scene.add(m); pickables.push(m); return m;
+    };
+    const aoR = u => u < 0.25 ? 1 : 1 - 0.35 * (u - 0.25) / 0.75;
+    stub(VES.aorta, 0.22, '#d6463c', 0, 3.4, 'aorta', aoR);
+    stub(VES.pt, 0.21, '#8474c8', 0, -1, 'pa');
+    stub(VES.svc, 0.17, '#7466bd', -1.25, -1, 'vc', u => 0.65 + 0.35 * u);
+    stub(VES.ivc, 0.19, '#7466bd', -1.0, -1, 'vc', u => 0.65 + 0.35 * u);
+    Object.values(VES.pv).forEach(p => stub(p, 0.11, '#d0503f', -0.7, -1, 'pv'));
+    // 대동맥궁의 세 가지 (팔머리동맥·왼온목동맥·왼빗장밑동맥)
+    [[V(0.15, 2.3, -0.27), V(0.05, 3.0, -0.2), V(-0.1, 3.5, -0.15)], [V(0.5, 2.45, -0.36), V(0.5, 3.1, -0.3), V(0.45, 3.55, -0.25)], [V(0.85, 2.45, -0.42), V(1.0, 3.0, -0.4), V(1.1, 3.4, -0.38)]]
+        .forEach(p => stub(p, 0.075, '#d6463c', 0, -1, 'aorta', u => 1 - 0.5 * u));
+    mk(VES.pt, 0.21, C_VEIN, 'pulm', 'pa');
+    mk(VES.pa1, 0.16, C_VEIN, 'pulm', 'pa', u => 1 - 0.3 * u);
+    mk(VES.paM1, 0.16, C_VEIN, 'pulm', 'pa', u => 1 - 0.3 * u);
+    Object.values(VES.pv).forEach(p => mk(p, 0.11, C_ART, 'pulm', 'pv'));
+    mk(VES.svc, 0.17, C_VEIN, 'sys', 'vc', u => 0.65 + 0.35 * u);
+    mk(VES.ivc, 0.19, C_VEIN, 'sys', 'vc', u => 0.65 + 0.35 * u);
+
+    // 기관 + 주기관지
+    const trach = [V(0, 8.0, -0.35), V(0, 6.3, -0.35)];
+    const tg = tubeGeo(trach, 0.2, { rad: 18, seg: 30 });
+    const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.7, 22, 30, true), new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.5 }));
+    tg.dispose();
+    ringTex.repeat.set(1, 18); ringTex.rotation = Math.PI / 2;
+    tm.position.set(0, 7.15, -0.35); tm.userData.pick = 'bronchi'; scene.add(tm); pickables.push(tm);
+    [1, -1].forEach(s => {
+        const m = new THREE.Mesh(tubeGeo([V(0, 6.35, -0.35), V(s * 0.6, 5.8, -0.36), V(s * LUNG_X, LUNG_Y, LUNG_Z - 0.08)], 0.12, { rad: 12, rFn: u => 1 - 0.3 * u }), bronchMat);
+        m.userData.pick = 'bronchi'; scene.add(m); pickables.push(m);
+    });
+}
+
+// =====================================================================
+//  8. 혈액(적혈구) 경로 — 심장 안 방·판막을 실제로 지나간다
+// =====================================================================
+// gate: av(방실판막 통과) · vent(심실 안) · sl(반월판 통과) · art · vein · cap · atr(심방)
+function seg(pts, o) {
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const len = curve.getLength(), n = Math.max(8, Math.ceil(len * 30));
+    const P = curve.getSpacedPoints(n);
+    return Object.assign({ P, n, len, r: 0.1, c0: C_RED, c1: null, circ: 'sys', gate: 'art', space: null }, o);
+}
+const S = {};
+function buildRoutes() {
+    // 심장 안
+    S.raS = seg([V(-1.0, 1.25, 0.1), V(-0.98, 0.8, 0.15), V(-0.92, 0.35, 0.18)], { c0: C_BLUE, gate: 'atr', circ: 'heart', space: 'heart', r: 0.12 });
+    S.raI = seg([V(-1.05, 0.35, -0.25), V(-0.98, 0.42, 0.02), V(-0.92, 0.35, 0.18)], { c0: C_BLUE, gate: 'atr', circ: 'heart', space: 'heart', r: 0.12 });
+    S.tri = seg([V(-0.92, 0.35, 0.18), V(-0.82, 0.0, 0.2), V(-0.68, -0.6, 0.22)], { c0: C_BLUE, gate: 'av', circ: 'heart', space: 'heart', r: 0.12 });
+    S.rv = seg([V(-0.68, -0.6, 0.22), V(-0.55, -0.95, 0.26), V(-0.42, -0.55, 0.32), V(-0.5, -0.1, 0.4)], { c0: C_BLUE, gate: 'vent', circ: 'heart', space: 'heart', r: 0.14 });
+    S.rvot = seg([V(-0.5, -0.1, 0.4), V(-0.15, 0.45, 0.48), V(0.15, 0.95, 0.55)], { c0: C_BLUE, gate: 'sl', circ: 'heart', space: 'heart', r: 0.09 });
+    S.pt = seg(VES.pt, { c0: C_BLUE, gate: 'art', circ: 'pulm', r: 0.13 });
+    S.pa = { 1: seg(VES.pa1, { c0: C_BLUE, gate: 'art', circ: 'pulm', r: 0.1 }), '-1': seg(VES.paM1, { c0: C_BLUE, gate: 'art', circ: 'pulm', r: 0.1 }) };
+    S.pv = {}; Object.keys(VES.pv).forEach(k => { S.pv[k] = seg(VES.pv[k], { c0: C_RED, gate: 'vein', circ: 'pulm', r: 0.06 }); });
+    S.la = {};
+    Object.keys(VES.pv).forEach(k => { const e = VES.pv[k][VES.pv[k].length - 1]; S.la[k] = seg([e, V(0.62, 0.78, -0.35), V(0.45, 0.52, -0.15)], { c0: C_RED, gate: 'atr', circ: 'heart', space: 'heart', r: 0.1 }); });
+    S.mit = seg([V(0.45, 0.52, -0.15), V(0.52, 0.1, -0.1), V(0.65, -0.5, -0.1)], { c0: C_RED, gate: 'av', circ: 'heart', space: 'heart', r: 0.12 });
+    S.lv = seg([V(0.65, -0.5, -0.1), V(0.78, -1.15, -0.1), V(0.55, -0.95, -0.05), V(0.4, -0.4, -0.04)], { c0: C_RED, gate: 'vent', circ: 'heart', space: 'heart', r: 0.14 });
+    S.lvot = seg([V(0.4, -0.4, -0.04), V(0.2, 0.2, -0.06), V(-0.05, 0.8, -0.08)], { c0: C_RED, gate: 'sl', circ: 'heart', space: 'heart', r: 0.1 });
+    S.aorta = seg(VES.aorta, { c0: C_RED, gate: 'art', circ: 'sys', r: 0.13 });
+    S.svc = seg(VES.svc, { c0: C_BLUE, gate: 'vein', circ: 'sys', r: 0.1 });
+    S.ivc = seg(VES.ivc, { c0: C_BLUE, gate: 'vein', circ: 'sys', r: 0.11 });
+
+    const lungRoutes = [];
+    [-1, 1].forEach(side => {
+        const lg = lungs[side];
+        lg.lobes.forEach((lb, li) => {
+            const pvKey = side + (lb.hV.y < -0.2 ? 'l' : 'u');
+            lungRoutes.push([
+                S.pa[side],
+                seg([S.pa[side].P[S.pa[side].n].clone().sub(lg.group.position)].concat(lb.art.slice(1)), { c0: C_BLUE, gate: 'art', circ: 'pulm', space: side, r: 0.03 }),
+                seg(lb.cap, { c0: C_BLUE, c1: C_RED, gate: 'cap', circ: 'pulm', space: side, r: 0.012 }),
+                seg(lb.vein.slice(0, -1).concat([S.pv[pvKey].P[0].clone().sub(lg.group.position)]), { c0: C_RED, gate: 'vein', circ: 'pulm', space: side, r: 0.03 }),
+                S.pv[pvKey], S.la[pvKey]
+            ]);
+        });
+    });
+    const bodyRoutes = body.beds.map(bd => [
+        seg(bd.art, { c0: C_RED, gate: 'art', circ: 'sys', r: 0.03 }),
+        seg(bd.cap, { c0: C_RED, c1: C_BLUE, gate: 'cap', circ: 'sys', r: 0.012 }),
+        seg(bd.vein, { c0: C_BLUE, gate: 'vein', circ: 'sys', r: 0.035 }),
+        bd.up ? S.svc : S.ivc,
+        bd.up ? S.raS : S.raI
+    ]);
     const routes = [];
-    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
-        const segs = [...mainA, lungCaps[i], ...mainB, bodyCaps[j], S.vc];
+    lungRoutes.forEach(lr => bodyRoutes.forEach(br => {
+        const segs = [S.tri, S.rv, S.rvot, S.pt].concat(lr, [S.mit, S.lv, S.lvot, S.aorta], br);
         routes.push({ segs, total: segs.reduce((a, s) => a + s.len, 0) });
-    }
-    const N = 260;
-    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 12, 12), new THREE.MeshPhongMaterial({ shininess: 90 }), N);
-    inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
-    scene.add(inst);
-    
-    const parts = [];
-    for (let i = 0; i < N; i++) {
-        const r = routes[Math.floor(Math.random() * routes.length)];
-        parts.push({ r, u: Math.random() * r.total, v: 0.85 + Math.random() * 0.3, off: V((Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.16) });
-    }
-    const dummy = new THREE.Object3D(), tmp = new THREE.Color();
+    }));
+    return routes;
+}
 
-    // 상태 관리
-    let mode = 'all', playing = true, speed = 1.0, cross = true;
-
-    // UI 이벤트 연결
-    document.querySelectorAll('[data-mode]').forEach(b => {
-        b.onclick = () => {
-            document.querySelectorAll('[data-mode]').forEach(x => x.classList.remove('active'));
-            b.classList.add('active');
-            mode = b.dataset.mode;
-            tubes.forEach(t => {
-                const on = (mode === 'all' || t.circ === mode || mode === 'heart');
-                t.m.material.opacity = on ? t.base : 0.07;
-            });
-        };
+// =====================================================================
+//  9. 3D 라벨 (기존 양식 유지)
+// =====================================================================
+const labelGroup = new THREE.Group(); scene.add(labelGroup);
+const LABELS = [];
+let labelsVisible = true;
+function labelTexture(text, color, bg, fs) {
+    const lines = String(text).split('\n');
+    const cv = document.createElement('canvas');
+    let ctx = cv.getContext('2d');
+    const font = "bold " + fs + "px 'SeoulNamsan', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+    ctx.font = font;
+    let tw = 0; lines.forEach(l => { tw = Math.max(tw, ctx.measureText(l).width); });
+    cv.width = Math.ceil(tw + fs * 0.8); cv.height = Math.round(fs * 1.42 * lines.length);
+    ctx = cv.getContext('2d'); ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (bg) {
+        const r = Math.round(fs * 0.3), w = cv.width, h = cv.height;
+        ctx.fillStyle = bg; ctx.beginPath();
+        ctx.moveTo(r, 0); ctx.lineTo(w - r, 0); ctx.quadraticCurveTo(w, 0, w, r); ctx.lineTo(w, h - r); ctx.quadraticCurveTo(w, h, w - r, h);
+        ctx.lineTo(r, h); ctx.quadraticCurveTo(0, h, 0, h - r); ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.fill();
+    }
+    ctx.fillStyle = color;
+    lines.forEach((l, i) => ctx.fillText(l, cv.width / 2, cv.height * (i + 0.5) / lines.length + fs * 0.04));
+    return cv;
+}
+function addLabel(text, anchor, pos, opt) {
+    opt = opt || {};
+    const fs = opt.fs || 104, wpp = 0.0052 * (opt.scale || 0.72);
+    const cv = labelTexture(text, opt.color || '#122233', opt.bg || 'rgba(255,255,255,0.9)', fs);
+    const tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter; tex.encoding = THREE.sRGBEncoding;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    sp.scale.set(cv.width * wpp, cv.height * wpp, 1); sp.position.copy(pos); sp.renderOrder = 60;
+    labelGroup.add(sp);
+    let line = null;
+    if (anchor) {
+        const dir = pos.clone().sub(anchor);
+        if (dir.length() > 0.001) {
+            const shrink = (cv.height * wpp) * 0.5 + 0.04;
+            const end = pos.clone().sub(dir.clone().normalize().multiplyScalar(Math.min(shrink, dir.length() * 0.85)));
+            line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([anchor.clone(), end]), new THREE.LineBasicMaterial({ color: 0x90a2b6, transparent: true, opacity: 0.8, depthTest: false }));
+            line.renderOrder = 55; labelGroup.add(line);
+        }
+    }
+    LABELS.push({ sp, base: sp.scale.clone(), line, valveOnly: !!opt.valveOnly, extOnly: !!opt.extOnly, zoomOnly: !!opt.zoomOnly, group: opt.group || 'heart',
+        args: { text, color: opt.color || '#122233', bg: opt.bg || 'rgba(255,255,255,0.9)', fs, scale: opt.scale || 0.72 } });
+    return sp;
+}
+function refreshLabelTextures() {
+    LABELS.forEach(r => {
+        const a = r.args, cv = labelTexture(a.text, a.color, a.bg, a.fs);
+        const tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter; tex.encoding = THREE.sRGBEncoding;
+        r.sp.material.map = tex; r.sp.material.needsUpdate = true;
+        const wpp = 0.0052 * a.scale; r.base.set(cv.width * wpp, cv.height * wpp, 1); r.sp.scale.copy(r.base);
     });
+}
+// 교환 화살표 (그림 3처럼 산소·이산화 탄소가 오가는 방향)
+function arrowSprite(text, color, pos, flip, group) {
+    const cv = document.createElement('canvas'); cv.width = 680; cv.height = 150;
+    const g = cv.getContext('2d');
+    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 16; g.lineCap = 'round';
+    g.beginPath(); g.arc(340, 150, 120, Math.PI * 1.18, Math.PI * 1.82); g.stroke();
+    const ex = flip ? 340 + 120 * Math.cos(Math.PI * 1.18) : 340 + 120 * Math.cos(Math.PI * 1.82), ey = 150 + 120 * Math.sin(Math.PI * 1.82);
+    const dir = flip ? -1 : 1;
+    g.beginPath(); g.moveTo(ex + dir * 26, ey + 10); g.lineTo(ex - dir * 6, ey - 22); g.lineTo(ex - dir * 14, ey + 24); g.closePath(); g.fill();
+    g.font = "bold 62px 'SeoulNamsan','Apple SD Gothic Neo','Noto Sans KR',sans-serif"; g.textAlign = 'center';
+    g.lineWidth = 12; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.font = "bold 54px 'SeoulNamsan','Apple SD Gothic Neo','Noto Sans KR',sans-serif"; g.strokeText(text, 340, 112); g.fillText(text, 340, 112);
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false }));
+    sp.scale.set(4.4, 0.97, 1); sp.position.copy(pos); sp.renderOrder = 58; labelGroup.add(sp);
+    LABELS.push({ sp, base: sp.scale.clone(), line: null, group, isArrow: true });
+}
 
-    const btnPlay = document.getElementById('btn-play');
-    btnPlay.onclick = () => {
-        playing = !playing;
-        document.getElementById('play-icon').textContent = playing ? '⏸' : '▶';
-        document.getElementById('play-text').textContent = playing ? '일시정지' : '재생';
-        btnPlay.classList.toggle('active', playing);
-    };
-
-    const btnBpm = document.getElementById('btn-bpm');
-    const subPanel = document.getElementById('subPanel');
-    btnBpm.onclick = () => {
-        const isShow = subPanel.classList.toggle('show');
-        btnBpm.classList.toggle('active', isShow);
-    };
-    document.getElementById('subClose').onclick = () => {
-        subPanel.classList.remove('show');
-        btnBpm.classList.remove('active');
-    };
-
-    document.getElementById('speedSlider').oninput = (e) => {
-        speed = parseFloat(e.target.value);
-        document.getElementById('bpmVal').textContent = speed.toFixed(1) + '×';
-        document.getElementById('val-bpm').textContent = Math.round(72 * speed) + ' BPM';
-    };
-
-    const btnCut = document.getElementById('btn-cut');
-    btnCut.onclick = () => {
-        cross = !cross;
-        applyCross();
-    };
-
-    const btnLabel = document.getElementById('btn-label');
-    btnLabel.onclick = () => {
-        labelsVisible = !labelsVisible;
-        btnLabel.classList.toggle('active', labelsVisible);
-        updateLabelVisibility();
-    };
-
-    document.getElementById('theme-toggle').onclick = () => {
-        document.body.classList.toggle('dark-mode');
-        const isDark = document.body.classList.contains('dark-mode');
-        scene.background = new THREE.Color(isDark ? '#0f1218' : '#eef2f8');
-    };
-
-    // 애니메이션 루프
-    const bump = (x, a, b) => (x >= a && x < b) ? Math.sin(Math.PI * (x - a) / (b - a)) : 0;
-    let t = 0, last = performance.now();
-
-    // 판막 진행 각도 적용 (0 = 활짝 열림, 1 = 완전히 닫힘)
-    function setValveOpen(v, o) {
-        // 다 열린 상태에서도 판막이 완전히 옆으로 누운 채 사라지지 않도록 최소 각도(0.3rad)를 둔다
-        const a = 0.30 + (v.maxAngle - 0.30) * (1 - o);
-        v.flaps.forEach(f => { f.rotation.z = a; });
-    }
-
-    // 심장 주기에 따른 판막 개폐: 심실 수축(0.22~0.6)에 방실판막은 닫히고 반월판은 열린다.
-    function updateValves(ph, dt, instant) {
-        const ven = bump(ph, 0.22, 0.6);
-        const avTarget = 0.08 + 0.92 * (1 - ven);   // 이완기·심방 수축기에 열림
-        const slTarget = 0.06 + 0.94 * ven;         // 심실 수축기에 열림
-        const k = instant ? 1 : Math.min(1, dt * 12);
-        [vTricuspid, vMitral].forEach(v => { v.open += (avTarget - v.open) * k; setValveOpen(v, v.open); });
-        [vPulm, vAortic].forEach(v => { v.open += (slTarget - v.open) * k; setValveOpen(v, v.open); });
-    }
-
-    function updateLabelVisibility() {
-        LABELS.forEach(r => {
-            const on = labelsVisible && (!r.valveOnly || cross);
-            r.sp.visible = on;
-            if (r.line) r.line.visible = on;
+// =====================================================================
+//  10. 기체 교환 입자 (폐포 ↔ 모세혈관, 모세혈관 ↔ 조직 세포)
+// =====================================================================
+const gas = [];
+function buildGas() {
+    const O2 = LIN('#ff4f9a'), CO2 = LIN('#3aa0ff');
+    [-1, 1].forEach(side => {
+        const lg = lungs[side];
+        lg.lobes.forEach(lb => {
+            for (let k = 0; k < 5; k++) {
+                const a = lb.alvNear.clone().add(V(rr(-.1, .1), rr(-.1, .1), rr(-.1, .1))), c = lb.T.clone().lerp(lb.Tv, rr(0.2, 0.9));
+                gas.push({ from: a, to: c, col: O2, space: side, ph: rnd(), circ: 'pulm' });           // 산소: 폐포 → 혈액
+                gas.push({ from: c.clone().add(V(rr(-.05, .05), 0, 0)), to: a.clone().add(V(0, rr(-.1, .1), 0)), col: CO2, space: side, ph: rnd(), circ: 'pulm' }); // 이산화 탄소: 혈액 → 폐포
+            }
         });
+    });
+    body.beds.forEach(bd => {
+        for (let k = 0; k < 6; k++) {
+            const c = bd.A.clone().lerp(bd.Vv, rnd()), out = c.clone().add(V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(bd.size * 0.9 + 0.12));
+            gas.push({ from: c, to: out, col: O2, space: null, ph: rnd(), circ: 'sys' });            // 산소·영양소: 혈액 → 조직
+            gas.push({ from: out.clone().add(V(rr(-.06, .06), rr(-.06, .06), 0)), to: bd.A.clone().lerp(bd.Vv, rr(0.5, 1)), col: CO2, space: null, ph: rnd(), circ: 'sys' }); // 이산화 탄소·노폐물: 조직 → 혈액
+        }
+    });
+    const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), gas.length);
+    gas.forEach((g, i) => m.setColorAt(i, g.col));
+    m.renderOrder = 6;
+    scene.add(m);
+    return m;
+}
+
+// =====================================================================
+//  11. 정보 카드 내용
+// =====================================================================
+const INFO = {
+    RA: ['우심방', '#3a6fd8', '온몸을 돌고 온 산소가 적은 혈액이 상·하대정맥을 통해 들어오는 방. 삼첨판을 지나 우심실로 보낸다.'],
+    RV: ['우심실', '#3a6fd8', '수축하여 혈액을 폐동맥으로 내보낸다(폐순환의 시작). 폐까지만 보내면 되므로 좌심실보다 벽이 얇다.'],
+    LA: ['좌심방', '#d9302c', '폐에서 산소를 받은 혈액이 폐정맥 4개를 통해 들어오는 방. 이첨판을 지나 좌심실로 보낸다.'],
+    LV: ['좌심실', '#d9302c', '수축하여 혈액을 대동맥으로 내보낸다(온몸순환의 시작). 온몸까지 보내야 하므로 심장벽이 가장 두껍다.'],
+    cap: ['심장 단면(심장근)', '#c0525a', '심장벽은 두꺼운 근육(심장근)이다. 좌심실 벽이 우심실 벽보다 약 3배 두껍고, 가운데 심실 사이 벽(심실중격)이 좌우 혈액이 섞이지 않게 막는다.', '좌·우 심실은 동시에 수축하며 내보내는 혈액량도 같다(압력만 좌심실이 높다).'],
+    coronary: ['관상동맥 · 심장정맥', '#c42a22', '심장 표면을 감싸 심장 근육 자체에 산소와 영양소를 공급한다. 노란 부분은 혈관을 따라 붙은 지방이다.', '심장 속을 지나는 혈액은 심장 근육을 직접 먹여 살리지 못한다.'],
+    aorta: ['대동맥', '#d9302c', '좌심실에서 나온 산소가 많은 혈액을 온몸으로 보내는 가장 굵은 동맥. 위로 솟아 활처럼 휘며(대동맥궁) 머리·팔로 가는 가지를 낸다.', '동맥 = 심장에서 나가는 혈관. 산소가 많고 적음과는 상관없다.'],
+    pa: ['폐동맥', '#3a6fd8', '우심실의 혈액을 좌·우 폐로 보낸다.', '동맥이지만 산소가 적은 혈액이 흐른다!'],
+    pv: ['폐정맥', '#d9302c', '폐에서 산소를 받은 혈액을 좌심방으로 보낸다(좌우 2개씩, 모두 4개).', '정맥이지만 산소가 많은 혈액이 흐른다!'],
+    vc: ['대정맥 (상대정맥 · 하대정맥)', '#3a6fd8', '머리·팔에서 오는 상대정맥과 몸통·다리에서 오는 하대정맥이 산소가 적은 혈액을 우심방으로 보낸다.', '실제 정맥혈은 파랗지 않고 검붉은색이다. 파란색은 구분하기 위한 약속.'],
+    lung: ['폐', '#e2a2a2', '오른쪽 폐는 3엽, 왼쪽 폐는 심장 자리 때문에 2엽이다. 폐는 근육이 없어 스스로 펌프질하지 않고, 갈비뼈·가로막의 움직임으로 숨을 쉰다.'],
+    bronchi: ['기관 · 기관지 · 폐포', '#c8a890', '기관이 둘로 갈라져 기관지가 되고, 계속 가지를 쳐 끝에 작은 공기주머니인 폐포가 달린다. 폐포가 많아 기체 교환 면적이 매우 넓다.'],
+    lungcap: ['폐의 모세혈관', '#8d4fae', '폐포를 둘러싼 모세혈관에서 혈액은 이산화 탄소를 내보내고 산소를 받는다. 파란 혈액이 이곳을 지나며 붉게 바뀐다.'],
+    bodycap: ['온몸의 모세혈관', '#8d4fae', '조직 세포에 산소와 영양소를 주고, 이산화 탄소와 노폐물을 받는다. 동맥과 정맥 사이를 모세혈관이 잇는다(빈틈 없이 연결).'],
+    body: ['온몸 (조직 세포)', '#f0b79e', '대동맥에서 갈라진 동맥이 머리·팔·몸통·다리 곳곳의 모세혈관으로 가고, 정맥으로 모여 상·하대정맥이 된다.', '순환 경로를 잘 보이게 하려고 심장·폐·몸의 크기 비율은 실제와 다르게 그렸다.'],
+    tri: ['삼첨판 (방실판막)', '#e2ad98', '우심방과 우심실 사이의 판막(3장). 심실이 수축할 때 닫혀 혈액이 심방으로 거꾸로 흐르지 않게 한다. 닫힐 때 "쿵"(제1심음).', '판막은 근육이 아니라 압력 차이로만 열리고 닫힌다.'],
+    mit: ['이첨판 (방실판막)', '#e2ad98', '좌심방과 좌심실 사이의 판막(2장). 힘줄끈(건삭)이 유두근에 연결되어 판막이 뒤집히지 않는다. 닫힐 때 "쿵"(제1심음).'],
+    pulm: ['폐동맥판 (반월판)', '#e2ad98', '우심실과 폐동맥 사이의 반달 모양 판막(3장). 심실이 수축할 때 열리고, 이완할 때 닫혀 역류를 막는다. 닫힐 때 "짝"(제2심음).'],
+    aov: ['대동맥판 (반월판)', '#e2ad98', '좌심실과 대동맥 사이의 반달 모양 판막(3장). 심실 수축기에 열려 혈액을 내보내고, 닫힐 때 "짝"(제2심음).']
+};
+
+// =====================================================================
+//  12. 조립
+// =====================================================================
+let heart, cap, routes, gasMesh, inst, parts = [], chordae;
+function build() {
+    heart = buildHeart();
+    cap = buildCap();
+    const ladMid = buildCoronary();
+    buildLung(-1); buildLung(1);
+    buildBody();
+    buildGreatVessels();
+
+    buildValve('tri', V(-0.92, 0.32, 0.18), V(0.3, -1.2, 0.07), 0.29, 3);
+    buildValve('mit', V(0.43, 0.47, -0.12), V(-0.05, -1.28, 0.18), 0.3, 2);
+    buildValve('pulm', V(0.15, 0.95, 0.55), V(0.6, 1.0, 0.2), 0.17, 3);
+    buildValve('aov', V(-0.05, 0.8, -0.08), V(-0.4, 0.95, -0.06), 0.17, 3);
+
+    // 단면 앞쪽에 있는 우심실 유출로·폐동맥판이 보이도록 반투명 윤곽
+    const ghost = new THREE.Mesh(tubeGeo([V(-0.5, -0.1, 0.42), V(-0.15, 0.45, 0.5), V(0.15, 0.95, 0.55), V(0.3, 1.45, 0.55)], 0.22, { rad: 18 }),
+        new THREE.MeshPhysicalMaterial({ color: LIN('#c9606a'), transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.3, clearcoat: 1, side: THREE.DoubleSide }));
+    ghost.userData.cutOnly = true; ghost.visible = false; heartGroup.add(ghost);
+    // 유두근 + 건삭(힘줄끈)
+    const papMat = clipped(patchHeart(new THREE.MeshStandardMaterial({ color: LIN('#b04650'), map: muscleTex, roughness: 0.45 }), 'pap', false));
+    const paps = [[V(-0.72, -0.85, 0.08), 'tri'], [V(-0.5, -1.0, 0.1), 'tri'], [V(0.5, -1.0, -0.25), 'mit'], [V(0.85, -0.95, -0.2), 'mit']];
+    paps.forEach(([p]) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 12), papMat); m.position.copy(p).add(V(0, -0.06, 0)); m.visible = false; m.userData.isPap = true; heartGroup.add(m); });
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * 3 * 2 * 5 * 3), 3));
+    chordae = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xf4e6dc }));
+    chordae.userData.paps = paps; chordae.visible = false; heartGroup.add(chordae);
+
+    routes = buildRoutes();
+    gasMesh = buildGas();
+
+    // 적혈구: 가운데가 오목한 원반(양면 오목)
+    const prof = [];
+    for (let i = 0; i <= 12; i++) { const r = i / 12; prof.push(new THREE.Vector2(r, 0.5 * Math.sqrt(Math.max(0, 1 - r * r)) * (0.24 + 0.9 * r * r))); }
+    for (let i = 12; i >= 0; i--) { const r = i / 12; prof.push(new THREE.Vector2(r, -0.5 * Math.sqrt(Math.max(0, 1 - r * r)) * (0.24 + 0.9 * r * r) - 0.0001)); }
+    const rbcGeo = new THREE.LatheGeometry(prof, 14); rbcGeo.computeVertexNormals();
+    const NP = LOW ? 300 : 760;
+    inst = new THREE.InstancedMesh(rbcGeo, clipped(new THREE.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2 })), NP);
+    inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3);
+    inst.frustumCulled = false;
+    scene.add(inst);
+    for (let i = 0; i < NP; i++) {
+        const r = routes[Math.floor(rnd() * routes.length)];
+        parts.push({ r, u: rnd() * r.total, v: 0.85 + rnd() * 0.3, ox: rr(-1, 1), oy: rr(-1, 1), oz: rr(-1, 1),
+            ax: V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(), spin: rr(0.5, 2.5), q: rnd() * 6 });
     }
 
-    // 단면(심장을 실제로 잘라 내부 구조를 보여주는 모드)
-    function applyCross() {
-        btnCut.classList.toggle('active', cross);
-        septum.visible = cross;
-        shell.material.clippingPlanes = cross ? [clipBackHalf] : null;
-        shell.material.opacity = cross ? 0.42 : 0.85;
-        shell.material.needsUpdate = true;
-        shellFront.visible = cross;
-        shellFront.material.clippingPlanes = cross ? [clipFrontHalf] : null;
-        shellFront.material.needsUpdate = true;
-        cutEdge.visible = cross;
-        chambers.forEach(c => { c.m.material.opacity = cross ? 0.62 : 0.5; });
-        valves.forEach(v => { v.g.visible = cross; });
-        if (cross) updateValves(t % 1, 0, true);
-        updateLabelVisibility();
+    // 라벨
+    addLabel('우심방', V(-1.42, 0.85, 0.35), V(-2.75, 1.4, 0.5), { zoomOnly: true });
+    addLabel('우심실', V(-0.75, -0.75, 0.75), V(-2.5, -1.3, 0.9), { zoomOnly: true });
+    addLabel('좌심방', V(1.2, 0.82, -0.25), V(2.75, 0.6, 0.1), { zoomOnly: true });
+    addLabel('좌심실', V(1.05, -1.1, 0.35), V(2.6, -1.4, 0.5), { zoomOnly: true });
+    addLabel('관상동맥', ladMid, V(1.9, -2.6, 1.2), { extOnly: true, zoomOnly: true });
+    addLabel('대동맥', V(0.85, 2.45, -0.42), V(2.75, 2.55, 0.1), { group: 'sys' });
+    addLabel('폐동맥', V(-0.85, 2.45, 0.05), V(-2.35, 3.55, 0.3), { group: 'pulm' });
+    addLabel('폐정맥', V(1.6, 3.3, -0.85), V(3.35, 3.2, -0.4), { group: 'pulm' });
+    addLabel('상대정맥\n(머리·팔)', V(-4.4, 0.2, 0.2), V(-5.7, 1.1, 0.3), { group: 'sys' });
+    addLabel('하대정맥\n(몸통·다리)', V(-1.7, -2.9, -0.5), V(-3.2, -2.6, 0.0), { group: 'sys' });
+    addLabel('폐 (폐포)', V(-2.6, 5.9, 0.3), V(-4.3, 7.4, 0.4), { group: 'pulm' });
+    addLabel('기관', V(0, 7.6, -0.2), V(1.4, 8.3, 0), { group: 'pulm' });
+    const lc = lungs[1].lobes[0];
+    addLabel('폐의 모세혈관', lc.T.clone().add(lungs[1].group.position), V(4.3, 6.3, 0.3), { group: 'pulm' });
+    const hb = body.beds[2];
+    addLabel('온몸의 모세혈관', hb.center, V(hb.center.x + 1.6, hb.center.y - 1.1, 0.3), { group: 'sys' });
+    addLabel('온몸 (조직 세포)', B(-0.2, 1.62, 0), B(-0.62, 1.78, 0.05), { group: 'sys' });
+    addLabel('폐순환', null, V(0, 9.0, 0), { group: 'pulm', color: '#ffffff', bg: 'rgba(124,92,204,0.92)', fs: 92 });
+    addLabel('온몸순환', null, V(-6.6, -2.6, 0), { group: 'sys', color: '#ffffff', bg: 'rgba(240,130,40,0.92)', fs: 92 });
+    // 판막 · 중격 (단면에서만)
+    addLabel('삼첨판\n방실판막', V(-0.86, 0.3, 0.18), V(-2.05, -0.55, 1.0), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
+    addLabel('이첨판\n방실판막', V(0.43, 0.47, -0.12), V(2.1, 0.2, 0.9), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
+    addLabel('폐동맥판\n반월판 (앞쪽)', V(0.15, 0.95, 0.55), V(1.45, 1.85, 1.3), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
+    addLabel('대동맥판\n반월판', V(-0.05, 0.8, -0.08), V(-1.6, 1.55, 1.0), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
+    addLabel('심실중격', V(0.0, -0.75, 0.05), V(-1.05, -2.0, 1.0), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
+    addLabel('좌심실 벽\n(가장 두꺼움)', V(1.05, -0.8, -0.12), V(2.55, -2.55, 0.8), { fs: 84, scale: 0.58, valveOnly: true, color: '#7a2b1e' });
+    addLabel('건삭·유두근', V(0.6, -0.8, -0.2), V(1.5, -3.15, 0.8), { fs: 76, scale: 0.55, valveOnly: true, color: '#7a2b1e' });
+    // 기체 교환 화살표
+    const lx = lungs[-1].group.position.clone().add(lungs[-1].lobes[0].T);
+    arrowSprite('산소 → 혈액', '#ff4f9a', lx.clone().add(V(-1.9, 0.5, 0.9)), false, 'pulm');
+    arrowSprite('혈액 → 이산화 탄소', '#2f8ff0', lx.clone().add(V(-1.9, -0.4, 0.9)), true, 'pulm');
+    const hx = body.beds[2].center;
+    arrowSprite('산소·영양소 → 세포', '#ff4f9a', hx.clone().add(V(1.7, 0.75, 0.3)), false, 'sys');
+    arrowSprite('세포 → 이산화 탄소·노폐물', '#2f8ff0', hx.clone().add(V(1.9, -0.1, 0.3)), true, 'sys');
+}
+
+// =====================================================================
+//  13. 상태 · UI
+// =====================================================================
+let mode = 'all', playing = true, speed = 1.0, cross = false, camDistNow = 30, lastZoomBand = null;
+const FRAMES = {
+    all: { t: V(-1.6, -0.7, 0), d: 27 },
+    sys: { t: V(-2.9, -3.0, 0), d: 21.5 },
+    pulm: { t: V(0, 3.6, 0), d: 14 },
+    heart: { t: V(-0.2, -0.1, 0), d: 7.6 }
+};
+const VIEW_DIR = V(0.24, 0.1, 1).normalize();
+let tween = null;
+function frameMode(m, instant) {
+    const F = FRAMES[m], a = camera.aspect;
+    const d = F.d * Math.max(1, 1.15 / a) * (a < 1 ? 1.12 : 1);
+    const pos = F.t.clone().add(VIEW_DIR.clone().multiplyScalar(d));
+    if (instant) { camera.position.copy(pos); controls.target.copy(F.t); controls.update(); return; }
+    tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: F.t.clone(), k: 0 };
+}
+controls.addEventListener('start', () => { tween = null; });
+
+function circOn(c) { return mode === 'all' || c === mode || c === 'heart' || (mode === 'heart' && c === 'heart'); }
+let flowKey = '';
+function updateFlowText(st) {
+    const FT = { all: ['정상 순환', '#34c759'], sys: ['온몸순환', '#ff9500'], pulm: ['폐순환', '#7c5ccc'], heart: ['심장 내부', '#e63946'] };
+    let txt = FT[mode][0], col = FT[mode][1];
+    if (playing && st.slOpen) { txt = mode === 'sys' ? '좌심실→대동맥' : (mode === 'pulm' ? '우심실→폐동맥' : '심실→동맥 (좌·우 동시)'); col = '#e63946'; }
+    else if (playing && st.atr > 0) { txt = '심방→심실'; col = '#ff9500'; }
+    const k = txt + col;
+    if (k !== flowKey) { flowKey = k; const el = document.getElementById('val-flow'); el.textContent = txt; el.style.color = col; }
+}
+function applyMode() {
+    scene.traverse(o => {
+        if (!o.material || !o.material.userData || !o.material.userData.circ) return;
+        const md = o.material.userData;
+        const on = mode === 'all' || md.circ === mode;
+        o.material.opacity = mode === 'heart' ? md.base * 0.35 : (on ? md.base : 0.08);
+    });
+    skinMat.uniforms.uOp.value = (mode === 'all' || mode === 'sys') ? 1 : 0.25;
+    flowKey = '';
+    updateLabelVisibility();
+}
+function updateLabelVisibility() {
+    LABELS.forEach(r => {
+        let on = labelsVisible;
+        if (r.valveOnly) on = on && cross;
+        if (r.extOnly) on = on && !cross;
+        if (mode === 'heart') on = on && r.group === 'heart';
+        else if (mode !== 'all' && r.group !== 'heart') on = on && r.group === mode;
+        if (r.isArrow) on = on && mode !== 'heart';
+        if (r.zoomOnly && mode === 'all') on = on && camDistNow < 15;
+        r.sp.visible = on; if (r.line) r.line.visible = on;
+    });
+}
+function applyCross() {
+    document.getElementById('btn-cut').classList.toggle('active', cross);
+    clipMats.forEach(m => { m.clippingPlanes = cross ? cutPlanes : null; m.needsUpdate = true; });
+    heart.cav.visible = cross; cap.visible = cross;
+    heartGroup.children.forEach(o => { if (o.userData.isPap || o.userData.cutOnly) o.visible = cross; });
+    chordae.visible = cross;
+    valves.forEach(v => { v.g.visible = cross; });
+    updateLabelVisibility();
+}
+
+document.querySelectorAll('[data-mode]').forEach(b => {
+    b.onclick = () => {
+        document.querySelectorAll('[data-mode]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active'); mode = b.dataset.mode; applyMode(); frameMode(mode);
+    };
+});
+const btnPlay = document.getElementById('btn-play');
+btnPlay.onclick = () => {
+    playing = !playing;
+    document.getElementById('play-icon').textContent = playing ? '⏸' : '▶';
+    document.getElementById('play-text').textContent = playing ? '일시정지' : '재생';
+    btnPlay.classList.toggle('active', playing);
+};
+const btnBpm = document.getElementById('btn-bpm'), subPanel = document.getElementById('subPanel');
+btnBpm.onclick = () => { const s = subPanel.classList.toggle('show'); btnBpm.classList.toggle('active', s); };
+document.getElementById('subClose').onclick = () => { subPanel.classList.remove('show'); btnBpm.classList.remove('active'); };
+document.getElementById('speedSlider').oninput = (e) => {
+    speed = parseFloat(e.target.value);
+    document.getElementById('bpmVal').textContent = speed.toFixed(1) + '×';
+    document.getElementById('val-bpm').textContent = Math.round(72 * speed) + ' BPM';
+};
+document.getElementById('btn-cut').onclick = () => { cross = !cross; applyCross(); };
+const btnLabel = document.getElementById('btn-label');
+btnLabel.onclick = () => { labelsVisible = !labelsVisible; btnLabel.classList.toggle('active', labelsVisible); updateLabelVisibility(); };
+document.getElementById('theme-toggle').onclick = () => {
+    document.body.classList.toggle('dark-mode');
+    scene.background = new THREE.Color(document.body.classList.contains('dark-mode') ? '#0f1218' : '#eef2f8');
+};
+(function fullscreen() {
+    const btn = document.getElementById('fullscreenBtn');
+    const sync = () => { const on = !!document.fullscreenElement; document.getElementById('fullscreenText').textContent = on ? '창 모드' : '전체화면'; };
+    btn.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
+    document.addEventListener('fullscreenchange', sync);
+})();
+
+// 부위를 누르면 설명 카드
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let downXY = null;
+renderer.domElement.addEventListener('pointerdown', e => { downXY = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+    if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 6) return;
+    ndc.set(e.clientX / window.innerWidth * 2 - 1, -e.clientY / window.innerHeight * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(pickables.filter(o => o.visible && (!o.parent || o.parent.visible)), false)
+        .filter(h => !(cross && h.object.material.clippingPlanes && isClipped(h.point)));
+    if (!hits.length) return;
+    const h = hits[0];
+    let k = h.object.userData.pick;
+    if (k === 'heart' || k === 'cap') { const c = chamberAt(h.point); k = (k === 'cap' && h.point.distanceTo(V(0.6, -0.5, -0.1)) > 0.62 && h.point.distanceTo(V(-0.62, -0.45, 0.22)) > 0.5) ? 'cap' : c; }
+    showInfo(k);
+});
+function isClipped(p) { return cutPlanes.every(pl => pl.distanceToPoint(p) < 0); }
+function showInfo(k) {
+    const d = INFO[k]; if (!d) return;
+    document.getElementById('infoTitle').textContent = d[0];
+    document.getElementById('infoDot').style.background = d[1];
+    document.getElementById('infoText').textContent = d[2];
+    const n = document.getElementById('infoNote'); n.textContent = d[3] ? '⚠ ' + d[3] : ''; n.style.display = d[3] ? 'block' : 'none';
+    document.getElementById('infoCard').classList.add('show');
+}
+document.getElementById('infoClose').onclick = () => document.getElementById('infoCard').classList.remove('show');
+
+// =====================================================================
+//  14. 심장 주기 (72 BPM: 심방 수축 0.1 s → 심실 수축 0.3 s → 이완기)
+// =====================================================================
+function cycleState(tc, T) {
+    const tA = 0.1, tV = 0.3 * Math.pow(T / 0.833, 0.35);
+    const atr = tc < tA ? Math.sin(Math.PI * tc / tA) : 0;
+    const vent = sstep(tA, tA + 0.12, tc) * (1 - sstep(tA + tV - 0.06, tA + tV + 0.08, tc));
+    const avOpen = !(tc >= tA && tc < tA + tV + 0.06);
+    const slOpen = tc >= tA + 0.05 && tc < tA + tV;
+    const phase = tc < tA ? 0 : (tc < tA + tV ? 1 : 2);
+    return { atr, vent, avOpen, slOpen, phase, tA, tV };
+}
+
+// =====================================================================
+//  15. 애니메이션 루프
+// =====================================================================
+let t = 0, tc = 0, breath = 0, last = performance.now(), soundFlash = 0, soundText = '', lastTc = 0;
+const dummy = new THREE.Object3D(), tmpC = new THREE.Color(), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), qSpin = new THREE.Quaternion();
+const phaseEl = document.getElementById('val-phase');
+const PH = [['심방 수축', '#ff9500'], ['심실 수축', '#e63946'], ['이완기', '#8e8e93']];
+let lastPhase = -1;
+
+function gateSpeed(g, st, f) {
+    switch (g) {
+        case 'av': return st.avOpen ? (st.atr > 0 ? 1.8 : 0.9) : 0.02;
+        case 'vent': return st.slOpen ? 1.6 : (f < 0.55 ? 0.3 : 0);
+        case 'sl': return st.slOpen ? 2.3 : 0.02;
+        case 'art': return 0.45 + 1.5 * st.vent;
+        case 'vein': return 0.85;
+        case 'cap': return 0.25;
+        default: return 0.8;
     }
+}
+function segPoint(s, f, out) {
+    const x = f * s.n, i = Math.min(Math.floor(x), s.n - 1), fr = x - i;
+    out.copy(s.P[i]).lerp(s.P[i + 1], fr);
+    if (s.space === 'heart') heartDispJS(out, out);
+    else if (s.space === 1 || s.space === -1) out.applyMatrix4(lungs[s.space].group.matrixWorld);
+    return out;
+}
 
-    function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
-        last = now;
-
-        if (playing) t += dt * speed;
-        const ph = t % 1, atr = bump(ph, 0, 0.22), ven = bump(ph, 0.22, 0.6);
-
-        chambers.forEach(c => {
-            const k = 1 - 0.14 * (c.kind === 'a' ? atr : ven);
-            c.m.scale.set(c.base.x * k, c.base.y * k, c.base.z * k);
-        });
-
-        const hs = 1 - 0.025 * ven;
-        shell.scale.set(2.7 * hs, 3.0 * hs, 1.6 * hs);
-        shellFront.scale.copy(shell.scale);
-
-        if (cross) updateValves(ph, dt, false);
-
-        // 라벨: 줌을 해도 같은 크기로 읽히도록 카메라 거리에 보정 (좁은 화면은 조금 작게)
-        const camDist = camera.position.distanceTo(controls.target);
-        const narrow = window.innerWidth < 600 ? 0.8 : 1;
-        const lf = Math.min(1.9, Math.max(0.8, camDist / 26)) * narrow;
-        LABELS.forEach(r => { if (r.sp.visible) r.sp.scale.copy(r.base).multiplyScalar(lf); });
-
-        const phaseEl = document.getElementById('val-phase');
-        if (ph < 0.22) { phaseEl.textContent = '심방 수축'; phaseEl.style.color = '#ff9500'; }
-        else if (ph < 0.6) { phaseEl.textContent = '심실 수축'; phaseEl.style.color = '#e63946'; }
-        else { phaseEl.textContent = '이완기'; phaseEl.style.color = '#8e8e93'; }
-
-        const flow = playing ? (0.6 + 1.0 * ven + 0.4 * atr) : 0;
-        parts.forEach((p, i) => {
-            p.u = (p.u + dt * speed * 3.6 * p.v * flow) % p.r.total;
-            let u = p.u, s = p.r.segs[0];
-            for (const sg of p.r.segs) { if (u <= sg.len) { s = sg; break; } u -= sg.len; }
-            const f = Math.min(u / s.len, 1);
-            dummy.position.copy(s.curve.getPointAt(f)).add(p.off);
-            dummy.scale.setScalar((mode === 'all' || s.circ === mode || mode === 'heart') ? 1 : 0.2);
-            dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
-            tmp.copy(s.c0).lerp(s.c1, s.c0 === s.c1 ? 0 : f); inst.setColorAt(i, tmp);
-        });
-
-        inst.instanceMatrix.needsUpdate = true;
-        inst.instanceColor.needsUpdate = true;
-        controls.update();
-        renderer.render(scene, camera);
-    }
-    applyCross();
+function animate(now) {
     requestAnimationFrame(animate);
+    const dt = Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now;
+    const T = 60 / (72 * speed);
+    if (playing) { t += dt; tc = (tc + dt) % T; breath += dt; }
+    const st = cycleState(tc, T);
+    HU.uA.value = st.atr; HU.uV.value = st.vent;
+
+    // 쿵(방실판막 닫힘) · 짝(반월판 닫힘)
+    if (playing) {
+        if (lastTc < st.tA && tc >= st.tA) { soundFlash = 0.28; soundText = ' · 쿵'; }
+        if (lastTc < st.tA + st.tV && tc >= st.tA + st.tV) { soundFlash = 0.28; soundText = ' · 짝'; }
+    }
+    lastTc = tc;
+    updateFlowText(st);
+    soundFlash = Math.max(0, soundFlash - dt);
+    if (st.phase !== lastPhase || soundFlash > 0 || phaseEl.dataset.s) {
+        const s = soundFlash > 0 ? soundText : '';
+        if (phaseEl.dataset.s !== s || st.phase !== lastPhase) {
+            phaseEl.textContent = PH[st.phase][0] + s; phaseEl.style.color = PH[st.phase][1];
+            phaseEl.dataset.s = s; lastPhase = st.phase;
+        }
+    }
+
+    // 판막 (압력 차이: 심실 수축기엔 방실판막 닫힘 · 반월판 열림)
+    if (cross) {
+        const k = Math.min(1, dt * 16);
+        valves.forEach(v => {
+            const target = (v.key === 'tri' || v.key === 'mit') ? (st.avOpen ? 1 : 0.04) : (st.slOpen ? 1 : 0.04);
+            v.open += (target - v.open) * k; setValveOpen(v, v.open);
+            v.g.scale.setScalar(1 - 0.06 * st.vent);
+        });
+        // 건삭: 방실판막 끝 ↔ 유두근
+        const arr = chordae.geometry.attributes.position.array; let q = 0;
+        const paps = chordae.userData.paps;
+        valves.filter(v => v.key === 'tri' || v.key === 'mit').forEach(v => {
+            const pp = paps.filter(p => p[1] === v.key);
+            v.tips.forEach((tip, i) => {
+                tip.getWorldPosition(tmpV);
+                const P = heartDispJS(pp[i % pp.length][0].clone().add(V(0, 0.18, 0)), tmpW);
+                for (let r = 0; r < 2; r++) {
+                    if (q + 6 > arr.length) break;
+                    arr[q++] = tmpV.x + r * 0.03; arr[q++] = tmpV.y; arr[q++] = tmpV.z; arr[q++] = P.x; arr[q++] = P.y; arr[q++] = P.z;
+                }
+            });
+        });
+        chordae.geometry.attributes.position.needsUpdate = true;
+        chordae.geometry.setDrawRange(0, q / 3);
+    }
+
+    // 숨쉬기 (분당 16회) — 폐문을 중심으로 부풀었다 줄어든다
+    const b = 0.5 - 0.5 * Math.cos(2 * Math.PI * breath / 3.75);
+    [-1, 1].forEach(s => { lungs[s].group.scale.set(1 + 0.04 * b, 1 + 0.06 * b, 1 + 0.04 * b); lungs[s].group.updateMatrixWorld(); });
+
+    // 적혈구 이동
+    const base = 3.4 * speed;
+    for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        let u = p.u, s = p.r.segs[0], si = 0;
+        for (; si < p.r.segs.length; si++) { s = p.r.segs[si]; if (u <= s.len) break; u -= s.len; }
+        const f = Math.min(u / s.len, 1);
+        if (playing) p.u = (p.u + dt * base * p.v * gateSpeed(s.gate, st, f)) % p.r.total;
+        segPoint(s, f, dummy.position);
+        const off = s.r * 0.55;
+        dummy.position.x += p.ox * off; dummy.position.y += p.oy * off; dummy.position.z += p.oz * off;
+        if (playing) p.q += dt * p.spin;
+        dummy.quaternion.setFromAxisAngle(p.ax, p.q);
+        const sc = (circOn(s.circ) ? 1 : 0.3) * (s.gate === 'cap' ? 0.07 : (s.space === 'heart' ? 0.075 : 0.085));
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+        tmpC.copy(s.c0); if (s.c1) tmpC.lerp(s.c1, f);
+        inst.setColorAt(i, tmpC);
+    }
+    inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
+
+    // 기체 교환 입자
+    for (let i = 0; i < gas.length; i++) {
+        const g = gas[i];
+        if (playing) g.ph = (g.ph + dt * 0.45) % 1;
+        dummy.position.copy(g.from).lerp(g.to, g.ph);
+        if (g.space) dummy.position.applyMatrix4(lungs[g.space].group.matrixWorld);
+        dummy.quaternion.identity();
+        const vis = mode === 'all' || mode === g.circ;
+        dummy.scale.setScalar(vis ? Math.sin(Math.PI * g.ph) * 1.1 : 0);
+        dummy.updateMatrix(); gasMesh.setMatrixAt(i, dummy.matrix);
+    }
+    gasMesh.instanceMatrix.needsUpdate = true;
+
+    // 카메라 이동(모드 전환)
+    if (tween) {
+        tween.k = Math.min(1, tween.k + dt * 1.4);
+        const e = tween.k < 0.5 ? 2 * tween.k * tween.k : 1 - Math.pow(-2 * tween.k + 2, 2) / 2;
+        camera.position.copy(tween.p0).lerp(tween.p1, e); controls.target.copy(tween.t0).lerp(tween.t1, e);
+        if (tween.k >= 1) tween = null;
+    }
+
+    const camDist = camera.position.distanceTo(controls.target);
+    camDistNow = camDist;
+    const zb = camDist < 15; if (zb !== lastZoomBand) { lastZoomBand = zb; updateLabelVisibility(); }
+    const narrow = window.innerWidth < 600 ? 0.8 : 1;
+    const lf = Math.min(2.1, Math.max(0.42, camDist / 27)) * narrow;
+    LABELS.forEach(r => { if (r.sp.visible) r.sp.scale.copy(r.base).multiplyScalar(r.isArrow || !r.line ? Math.max(0.6, lf) : lf); });
+
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+if (document.fonts && document.fonts.load) {
+    document.fonts.load("bold 104px 'SeoulNamsan'").then(() => { if (LABELS.length) refreshLabelTextures(); }, function () {});
+}
+
+// 무거운 모형 생성은 로딩 화면을 먼저 그린 뒤에
+requestAnimationFrame(() => setTimeout(() => {
+    const t0 = performance.now();
+    build();
+    window.__buildMs = Math.round(performance.now() - t0);
+    applyMode(); applyCross(); frameMode('all', true);
+    document.getElementById('loadingVeil').classList.add('done');
+    setTimeout(() => document.getElementById('guide').classList.add('hidden'), 5000);
+    window.__lab = { scene, renderer, setMode: m => document.querySelector('[data-mode="' + m + '"]').click(), cut: on => { cross = on; applyCross(); }, camera, controls, valves, routes };
+    requestAnimationFrame(animate);
+}, 30));
 })();
 </script>
 <script src="../../common/feedback.js" defer></script>
