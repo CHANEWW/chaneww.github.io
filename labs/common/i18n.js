@@ -4026,9 +4026,7 @@ Object.assign(window.SVL_I18N_DICT, {
   "AI 개발 지시 프롬프트": ["AI build prompt", "AI開発の指示プロンプト", "AI 开发指令提示词", "Prompt para que la IA lo construya"],
   "복사하기": ["Copy", "コピー", "复制", "Copiar"],
   "AI로 보완하기": ["Refine with AI", "AIで補う", "用 AI 补充", "Completar con IA"],
-  "예시": ["Example", "例", "示例", "Ejemplo"],
   "인쇄": ["Print", "印刷", "打印", "Imprimir"],
-  "초기화": ["Reset", "初期化", "清空", "Restablecer"],
   "제품 이름부터 적으면 오른쪽에 PRD가 바로 만들어집니다.": ["Start with the product name and the PRD appears right here.", "製品名から書くと、ここにPRDができます。", "先写产品名称，PRD 就会在这里生成。", "Empieza por el nombre y el PRD aparece aquí."],
 
   "미정": ["TBD", "未定", "待定", "Por confirmar"],
@@ -4048,7 +4046,7 @@ Object.assign(window.SVL_I18N_DICT, {
   "구현 후 아래 체크리스트를 하나씩 확인하고, 결과와 함께 무엇을 확인했는지 알려 줘.": ["After building, check each item below and report what you verified along with the result.", "実装後、下のチェックリストを1つずつ確かめ、結果とともに何を確認したか教えてください。", "实现完成后逐项核对下面的清单，并连同结果说明你确认了什么。", "Tras construir, revisa cada punto y cuéntame qué comprobaste junto con el resultado."],
   "제품 요구 사항 문서": ["Product requirements document", "製品要求仕様書", "产品需求文档", "Documento de requisitos del producto"],
   "항목": ["Item", "項目", "项目", "Apartado"],
-  "내용": ["Details", "内容", "内容", "Contenido"],
+  "세부 사항": ["Details", "詳細", "详细内容", "Detalle"],
   "제품 이름": ["Product name", "製品名", "产品名称", "Nombre del producto"],
   "작성일": ["Date", "作成日", "日期", "Fecha"],
   "문서 성격": ["Document type", "文書の種類", "文档性质", "Tipo de documento"],
