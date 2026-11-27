@@ -60,17 +60,13 @@ body.dark-mode{
 .wt-acts .tr-util > .svl-lang-wrap,.wt-acts .tr-util > .lang-wrap{order:2}
 .wt-acts .tr-util > #theme-toggle{order:3}
 /* ---------- 반 선택 탭 (2학년 5반 · 2학년 7반) ---------- */
-.cls-tabs{order:0;display:inline-flex;gap:3px;padding:3px;border-radius:11px;background:var(--card2);border:1px solid var(--line)}
+.cls-tabs{order:0;display:none;gap:3px;padding:3px;border-radius:11px;background:var(--card2);border:1px solid var(--line)}
+/* 교사 PIN(1028)으로 들어온 화면에서만 반 전환 탭이 나타난다 */
+body.teacher .cls-tabs{display:inline-flex}
 .cls-tabs button{padding:5px 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink2);
   font:inherit;font-size:12px;font-weight:900;letter-spacing:-.2px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cls-tabs button:hover{color:var(--blue)}
 .cls-tabs button.on{background:var(--card);border-color:var(--line);color:var(--blue);box-shadow:0 2px 6px rgba(18,40,52,.08)}
-.lock-cls{display:flex;gap:8px;margin:0 0 14px}
-.lock-cls button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid #dbe4e9;background:#fff;color:#4a5b66;
-  font:inherit;font-size:13px;font-weight:900;cursor:pointer;word-break:keep-all}
-.lock-cls button.on{border-color:#2f7cf6;background:#eaf2ff;color:#1d5fd0;box-shadow:0 3px 10px rgba(47,124,246,.18)}
-body.dark-mode .lock-cls button{background:#1b242c;border-color:#2a3843;color:#a9bac6}
-body.dark-mode .lock-cls button.on{border-color:#5b9bff;background:#16263c;color:#cfe1ff}
 
 .oc-main{max-width:1320px;margin:0 auto;padding:18px 24px 56px}
 
@@ -642,11 +638,7 @@ body.dark-mode .lock-card p{color:var(--ink2)}
   <div class="lock-card">
     <div class="lock-badge" aria-hidden="true">🔒</div>
     <h1>지금 우리 반은</h1>
-    <div class="lock-cls" id="lockCls" role="group" aria-label="반 선택">
-      <button type="button" class="cls-tab" data-cls="5" aria-pressed="true">2학년 5반</button>
-      <button type="button" class="cls-tab" data-cls="7" aria-pressed="false">2학년 7반</button>
-    </div>
-    <p id="lockLead">선생님이 알려 준 4자리 PIN을 넣으면 우리 반 화면이 열립니다.</p>
+    <p>선생님이 알려 준 4자리 PIN을 넣으면 우리 반 화면이 열립니다.</p>
     <div class="dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
     <div class="pad" id="pinPad">
       <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
@@ -927,18 +919,27 @@ body.dark-mode .lock-card p{color:var(--ink2)}
     if (c !== 7) return path;
     return path + (path.indexOf('?') >= 0 ? '&' : '?') + 'class=7';
   }
-  function tabButtons(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel + ' .cls-tab')); }
-  function updateClassTabs() {
+  /* 반 전환 탭 — 교사(body.teacher) 화면에서만 보인다. 학생은 PIN 으로 자기 반만 본다. */
+  function updateClassBtns() {
     var c = classNow();
-    tabButtons('#clsTabs').concat(tabButtons('#lockCls')).forEach(function (b) {
+    var box = $('#clsTabs');
+    if (!box) return;
+    Array.prototype.slice.call(box.querySelectorAll('.cls-tab')).forEach(function (b) {
       var on = (+b.getAttribute('data-cls') === c);
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    setLockLead();
   }
-  function setLockLead() {
-    setText('#lockLead', T('{0} · 선생님이 알려 준 4자리 PIN을 넣으면 열립니다.', T(CLASSES[classNow()])));
+  function bindClassBtns() {
+    var box = $('#clsTabs');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-cls]');
+      if (!b || S.role !== 'teacher') return;          /* 교사만 반을 바꾼다 */
+      var c = +b.getAttribute('data-cls') === 7 ? 7 : 5;
+      if (c === classNow()) return;
+      switchClass(c);
+    });
   }
 
   /* ---------- 반마다 따로 두는 세션 열쇠 ----------
@@ -978,57 +979,63 @@ body.dark-mode .lock-card p{color:var(--ink2)}
     d.classList.add('shake');
   }
   /* 입력한 4자리 PIN 을 Worker GET /state 에 그대로 보내고,
-     돌아온 role(student/teacher)로만 입장 여부와 권한을 정한다. */
-  function tryUnlock(pin, cls) {
+     돌아온 role(student/teacher)로만 입장 여부와 권한을 정한다.
+     PIN 하나만 넣으면 반이 저절로 정해진다.
+     · 5반(0205)은 ?class 없이(기본 5반) 통과하고, 7반(0207)은 5반에서 403 이 나므로 7반으로 한 번 더 묻는다.
+     · ?class=7 로 열었거나 이 기기가 마지막에 7반이었으면 7반을 먼저 물어본다.
+     · 교사 PIN(1028)은 5반으로 열리고, 교사 탭에서 7반으로 바로 바꿀 수 있다. */
+  function unlockOrder() {
+    return (classNow() === 7) ? [7, 5] : [5, 7];
+  }
+  function enterClass(c, pin, j) {
+    var switched = (classNow() !== c);
+    S.classNo = c;
+    saveClass(c);
+    S.pin = pin;
+    rememberPin(c, pin, j.role);
+    /* 교사 PIN 은 두 반 공통 — 반을 바꿔도 다시 묻지 않는다 */
+    if (j.role === 'teacher') rememberPin(c === 7 ? 5 : 7, pin, 'teacher');
+    if (switched) resetClassView();
+    applyRole(j.role);
+    applyState(j);
+    updateClassBtns();
+    setText('#pinErr', '');
+    openClass();
+  }
+  function tryUnlock(pin) {
     if (checking) return;
-    var c = cls === 7 ? 7 : classNow();
     checking = true;
     entered = '';
     paintDots();
     setText('#pinErr', T('PIN을 확인하는 중…'));
-    api('/state', { pin: pin, timeout: 12000, cls: c }).then(function (r) {
-      checking = false;
-      if (r.ok && r.json && r.json.ok) {
-        var switched = (classNow() !== c);
-        S.classNo = c;
-        saveClass(c);
-        S.pin = pin;
-        rememberPin(c, pin, r.json.role);
-        /* 교사 PIN 은 두 반 공통 — 한 번 풀면 반 탭을 바꿔도 다시 묻지 않는다 */
-        if (r.json.role === 'teacher') rememberPin(c === 7 ? 5 : 7, pin, 'teacher');
-        updateClassTabs();
-        if (switched) resetClassView();
-        applyRole(r.json.role);
-        applyState(r.json);
-        setText('#pinErr', '');
-        openClass();
-      } else if (r.status === 403) {
+    var order = unlockOrder();
+    function step(i) {
+      if (i >= order.length) {
+        checking = false;
         pinErr(T('PIN이 맞지 않아요. 다시 넣어 주세요.'));
-      } else {
-        pinErr(T('PIN을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'));
+        return;
       }
-    }).catch(function () {
-      checking = false;
-      pinErr(T('지금은 연결할 수 없어요. 인터넷을 확인하고 다시 넣어 주세요.'));
-    });
+      var c = order[i];
+      api('/state', { pin: pin, timeout: 12000, cls: c }).then(function (r) {
+        if (r.ok && r.json && r.json.ok) { checking = false; enterClass(c, pin, r.json); return; }
+        if (r.status === 403) { step(i + 1); return; }
+        checking = false;
+        pinErr(T('PIN을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'));
+      }).catch(function () {
+        checking = false;
+        pinErr(T('지금은 연결할 수 없어요. 인터넷을 확인하고 다시 넣어 주세요.'));
+      });
+    }
+    step(0);
   }
   function pushDigit(d) {
     if (checking || entered.length >= 4) return;
     entered += d;
     paintDots();
     setText('#pinErr', '');
-    if (entered.length === 4) tryUnlock(entered, classNow());
+    if (entered.length === 4) tryUnlock(entered);
   }
   function bindLock() {
-    /* 반 선택 탭 — 잠금 화면에서도, 열린 화면에서도 쓸 수 있다 */
-    ['#clsTabs', '#lockCls'].forEach(function (sel) {
-      var box = $(sel);
-      if (!box) return;
-      box.addEventListener('click', function (e) {
-        var b = e.target.closest('button[data-cls]');
-        if (b) onClassTab(+b.getAttribute('data-cls'));
-      });
-    });
     var pad = $('#pinPad');
     pad.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-k]');
@@ -1075,30 +1082,6 @@ body.dark-mode .lock-card p{color:var(--ink2)}
     if (started) loadEverything(true);
   }
 
-  /* ---------- 반 바꾸기 ----------
-     그 반의 세션 열쇠가 있으면 바로 열고, 없으면 그 반 PIN 을 받는 잠금 화면으로 간다.
-     (5반 학생 PIN 으로 7반에 들어갈 수 없다 — 검증은 Worker 가 한다) */
-  function onClassTab(cls) {
-    var c = cls === 7 ? 7 : 5;
-    var appOpen = !$('#app').hasAttribute('hidden');
-    if (c === classNow()) { if (!appOpen) setLockLead(); return; }
-    if (appOpen) { switchClass(c); return; }
-
-    S.classNo = c;
-    saveClass(c);
-    updateClassTabs();
-    resetClassView();          /* 그 반의 기본 화면부터 그린다(이전 반 자료가 잠깐 비치지 않게) */
-    entered = '';
-    paintDots();
-    setText('#pinErr', '');
-    var p = pinFor(c);
-    if (p) {
-      S.pin = p;
-      S.role = ssGet(roleKey(c)) || 'student';
-      openClass();
-    }
-  }
-
   /* 다른 반으로 옮길 때 그 반의 시간표·급식 투표·게시글을 새로 시작한다 */
   function resetClassView() {
     S.tt = demoTT();
@@ -1122,14 +1105,15 @@ body.dark-mode .lock-card p{color:var(--ink2)}
 
   function switchClass(cls) {
     var c = cls === 7 ? 7 : 5;
+    if (S.role !== 'teacher') return;          /* 학생은 PIN 으로만 자기 반에 들어간다 */
     if (c === classNow()) return;
     S.classNo = c;
     saveClass(c);
-    updateClassTabs();
+    updateClassBtns();
     resetClassView();
     var p = pinFor(c);
     if (!p) {
-      /* 이 기기 세션에 그 반 열쇠가 없다 — 그 반 PIN 을 받는다 */
+      /* 이 기기 세션에 그 반 열쇠가 없다 — 잠금 화면으로(PIN 을 넣으면 그 반이 열린다) */
       S.pin = '';
       S.role = '';
       document.body.classList.remove('teacher');
@@ -2941,7 +2925,8 @@ body.dark-mode .lock-card p{color:var(--ink2)}
     if (boot._started) return;
     boot._started = true;
     initTheme();
-    updateClassTabs();
+    bindClassBtns();
+    updateClassBtns();
 
     $('#lockBtn').addEventListener('click', lockNow);
     $('#tvBtn').addEventListener('click', toggleTv);
@@ -3015,7 +3000,6 @@ body.dark-mode .lock-card p{color:var(--ink2)}
      그 반 세션 열쇠가 남아 있으면 바로, 아니면 잠금 화면(반 탭 포함). */
   S.classNo = initClass();
   bindLock();
-  updateClassTabs();
   var startPin = pinFor(classNow());
   var startUnlocked = ssGet(unlockKey(classNow())) === '1' || ssGet(UNLOCK_KEY) === '1';
   if (startPin && startUnlocked) {
@@ -3025,7 +3009,6 @@ body.dark-mode .lock-card p{color:var(--ink2)}
   } else {
     show($('#lockScreen'), true);
     show($('#app'), false);
-    setLockLead();
   }
 })();
 </script>
