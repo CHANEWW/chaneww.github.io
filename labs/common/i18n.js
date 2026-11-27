@@ -3941,3 +3941,13 @@ Object.assign(window.SVL_I18N_DICT, {
 Object.assign(window.SVL_I18N_DICT, {
   "시간표 서버가 잠시 응답하지 않아 마지막으로 받은 시간표를 보여 주고 있어요.": ["The timetable server is not answering, so the last timetable we received is shown.", "時間割サーバーが応答しないため、最後に受け取った時間割を表示しています。", "课表服务器暂无响应，正在显示最后收到的课表。", "El servidor del horario no responde; se muestra el último horario recibido."]
 });
+
+/* 2026-11-27 「지금 우리 반은」 — 2학년 7반 탭(반 선택·빈 상태 안내) */
+Object.assign(window.SVL_I18N_DICT, {
+  "2학년 7반": ["Grade 8 · Class 7", "中学2年7組", "初二7班", "2.º curso · clase 7"],
+  "{0} · 선생님이 알려 준 4자리 PIN을 넣으면 열립니다.": ["{0} · Enter the 4-digit PIN from your teacher to open it.", "{0}・先生から聞いた4桁のPINを入れると開きます。", "{0} · 输入老师给的 4 位 PIN 即可打开。", "{0} · Introduce el PIN de 4 dígitos del docente para abrirlo."],
+  "등록된 청소 명단이 없어요. 선생님이 명단을 넣으면 청소 순서가 자동으로 돌아가요.": ["No cleaning roster yet. Once the teacher adds the roster, the cleaning order rotates automatically.", "清掃の名簿がまだありません。先生が名簿を入れると清掃の順番が自動で回ります。", "还没有值日名单。老师添加名单后，值日顺序会自动轮换。", "Aún no hay lista de limpieza. Cuando el docente la añada, el turno rotará solo."],
+  "등록된 생일이 없어요": ["No birthdays registered yet", "登録された誕生日はありません", "还没有登记生日", "Todavía no hay cumpleaños registrados"],
+  "지금은 예시 시간표예요. 선생님이 Worker를 연결하면 {0} 실제 시간표가 나옵니다.": ["This is a sample timetable. Once the teacher connects the Worker, the real timetable for {0} appears.", "いまはサンプルの時間割です。先生がWorkerをつなぐと、{0}の実際の時間割が表示されます。", "这是示例课表。老师连接 Worker 后会显示{0}的真实课表。", "Es un horario de ejemplo. Cuando el docente conecte el Worker aparecerá el horario real de {0}."],
+  "{0} 화면입니다": ["Showing {0}", "{0}を表示中", "正在显示{0}", "Mostrando {0}"]
+});
