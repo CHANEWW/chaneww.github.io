@@ -15,6 +15,7 @@
 <script src="../../common/lib/three.min.js"></script>
 <script>if(!window.THREE){document.write('<scr'+'ipt src="../../common/lib/three.min.js"><\/scr'+'ipt>');}</script>
 <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
 <script>if(!(window.THREE&&THREE.OrbitControls)){document.write('<scr'+'ipt src="../../common/lib/OrbitControls.js"><\/scr'+'ipt>');}</script>
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <style>
@@ -296,6 +297,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
 container.appendChild(renderer.domElement);
+SVLReal.init(renderer);
 
 var controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -330,19 +332,22 @@ fill.position.set(-8, 6, -7);
 scene.add(fill);
 
 /* ---------------- 바닥 · 광학대 ---------------- */
-var floorMat = new THREE.MeshStandardMaterial({ color: 0xeef3f9, roughness: 0.96, metalness: 0 });
+var floorMat = SVLReal.bench('dark', [12, 9]);
 var floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = FLOOR_Y;
 floor.receiveShadow = true;
 scene.add(floor);
 
-var railMat = new THREE.MeshStandardMaterial({ color: 0x3b4a60, metalness: 0.5, roughness: 0.42 });
+var railMat = SVLReal.metal('alu', { roughness: 0.35 });
 var rail = new THREE.Mesh(new THREE.BoxGeometry(26, 0.18, 0.8), railMat);
 rail.position.set(0, FLOOR_Y + 0.09, 0);
 rail.castShadow = true;
 rail.receiveShadow = true;
 scene.add(rail);
+var railScale = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.14), new THREE.MeshStandardMaterial({ map: SVLReal.scaleStripTexture(26), roughness: 0.6 }));
+railScale.position.set(0, FLOOR_Y + 0.09, 0.4011);
+scene.add(railScale);
 
 /* 광축 (점선) */
 var axisGeo = new THREE.BufferGeometry().setFromPoints([
@@ -520,12 +525,12 @@ function buildArrow(group, x, height, color, opacity) {
 function buildStand(x, topY, color) {
     var g = new THREE.Group();
     var poleH = Math.max(topY - (FLOOR_Y + 0.16), 0.2);
-    var mat = new THREE.MeshStandardMaterial({ color: color || 0x8593a8, metalness: 0.75, roughness: 0.3 });
+    var mat = SVLReal.metal('chrome');
     var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, poleH, 12), mat);
     pole.position.set(x, FLOOR_Y + 0.16 + poleH / 2, 0);
     pole.castShadow = true;
     var foot = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.10, 20),
-        new THREE.MeshStandardMaterial({ color: 0x3b4a60, roughness: 0.55, metalness: 0.2 }));
+        SVLReal.metal('black'));
     foot.position.set(x, FLOOR_Y + 0.21, 0);
     foot.castShadow = true;
     g.add(pole, foot);
@@ -570,29 +575,23 @@ function buildElement() {
     var fw = state.f * S;
 
     if (!M.mirror) {
-        var lensMat = new THREE.MeshPhysicalMaterial({
-            color: 0x9ed2ff, transparent: true, opacity: 0.46, roughness: 0.05,
-            metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05,
-            side: THREE.DoubleSide, depthWrite: false
-        });
+        var lensMat = SVLReal.glass({ color: 0xe6f4ff, opacity: 0.2, edge: 0.75 });
         var mesh = new THREE.Mesh(lensGeometry(ELEM_R, 0.98, 0.26), lensMat);
         mesh.rotation.z = -Math.PI / 2;
         elemGroup.add(mesh);
 
-        var rimMat = new THREE.MeshStandardMaterial({ color: 0xcdd9e6, metalness: 0.6, roughness: 0.3 });
+        var rimMat = SVLReal.metal('black');
         var rim = new THREE.Mesh(new THREE.TorusGeometry(ELEM_R, 0.05, 12, 64), rimMat);
         rim.rotation.y = Math.PI / 2;
         elemGroup.add(rim);
     } else if (M.fSign === 0) {
-        var plateMat = new THREE.MeshStandardMaterial({
-            color: 0xf2f7fd, metalness: 0.45, roughness: 0.06, side: THREE.DoubleSide
-        });
+        var plateMat = SVLReal.metal('chrome', { roughness: 0.03, brushed: false }); plateMat.side = THREE.DoubleSide;
         var plate = new THREE.Mesh(new THREE.CylinderGeometry(ELEM_R, ELEM_R, 0.13, 72), plateMat);
         plate.rotation.z = Math.PI / 2;
         plate.castShadow = true;
         elemGroup.add(plate);
         var plateRim = new THREE.Mesh(new THREE.TorusGeometry(ELEM_R, 0.055, 12, 72),
-            new THREE.MeshStandardMaterial({ color: 0xa9b8ca, metalness: 0.7, roughness: 0.28 }));
+            SVLReal.metal('black'));
         plateRim.rotation.y = Math.PI / 2;
         elemGroup.add(plateRim);
     } else {
@@ -605,22 +604,20 @@ function buildElement() {
         }
         sag = sagSign * sag;
 
-        var mirrorMat = new THREE.MeshStandardMaterial({
-            color: 0xf0f6fd, metalness: 0.38, roughness: 0.07, side: THREE.DoubleSide
-        });
+        var mirrorMat = SVLReal.metal('chrome', { roughness: 0.03, brushed: false }); mirrorMat.side = THREE.DoubleSide;
         var surf = new THREE.Mesh(mirrorGeometry(ELEM_R, sag), mirrorMat);
         surf.rotation.y = Math.PI / 2;
         surf.castShadow = true;
         elemGroup.add(surf);
 
-        var backMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.3, roughness: 0.6, side: THREE.DoubleSide });
+        var backMat = new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.2, roughness: 0.7, side: THREE.DoubleSide });
         var back = new THREE.Mesh(mirrorGeometry(ELEM_R, sag), backMat);
         back.rotation.y = Math.PI / 2;
         back.position.x = -0.085;
         elemGroup.add(back);
 
         var rim2 = new THREE.Mesh(new THREE.TorusGeometry(ELEM_R, 0.055, 12, 64),
-            new THREE.MeshStandardMaterial({ color: 0xb8c6d6, metalness: 0.7, roughness: 0.28 }));
+            SVLReal.metal('black'));
         rim2.rotation.y = Math.PI / 2;
         elemGroup.add(rim2);
     }
@@ -978,12 +975,12 @@ $('#theme-toggle').addEventListener('click', function (e) {
     isDark = !isDark;
     document.body.classList.toggle('dark-mode', isDark);
     e.currentTarget.textContent = isDark ? '☀️' : '🌙';
-    floorMat.color.setHex(isDark ? 0x101a2b : 0xeef3f9);
+    floorMat.color.setHex(isDark ? 0x3a3e44 : 0x666a71);
     hemi.intensity = isDark ? 0.45 : 0.95;
     hemi.groundColor.setHex(isDark ? 0x0b1220 : 0xd6e0ee);
     key.intensity = isDark ? 0.55 : 0.82;
     fill.intensity = isDark ? 0.18 : 0.30;
-    railMat.color.setHex(isDark ? 0x1e2a3d : 0x3b4a60);
+    railMat.color.setHex(isDark ? 0x8a9096 : 0xd6dade);
 });
 
 /* ---------------- 리사이즈 · 루프 ---------------- */

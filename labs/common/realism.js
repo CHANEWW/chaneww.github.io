@@ -448,6 +448,22 @@
     return new THREE.MeshBasicMaterial({ map: R.gradTexture(o), transparent: true, depthWrite: false, side: THREE.FrontSide });
   };
 
+  /* 가로 눈금 띠 (광학대 · 레일 위) — 길이 len(단위), 1단위마다 숫자 */
+  R.scaleStripTexture = function (len, o) {
+    o = o || {};
+    var ppu = 64, W = Math.min(4096, Math.round(len * ppu)), H = 64, c = canvas(W, H), g = c.getContext('2d'), u = W / len;
+    g.fillStyle = o.bg || '#e9ecef'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#1f2328'; g.fillStyle = '#1f2328'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center';
+    var start = o.start != null ? o.start : -len / 2;
+    for (var i = 0; i <= len * 10; i++) {
+      var x = i * u / 10, major = i % 10 === 0;
+      g.lineWidth = major ? 2.5 : 1.2;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, major ? 30 : i % 5 === 0 ? 20 : 12); g.stroke();
+      if (major) g.fillText(String(Math.round(start + i / 10)), Math.min(W - 12, Math.max(12, x)), 54);
+    }
+    return tex(c);
+  };
+
   /* 반원 각도기 (투명 아크릴에 인쇄된 눈금) — 지름 방향이 위쪽(0°가 아래) */
   R.protractorTexture = function () {
     var W = 1024, H = 512, c = canvas(W, H), g = c.getContext('2d'), cx = W / 2, cy = 0, R0 = 500;
