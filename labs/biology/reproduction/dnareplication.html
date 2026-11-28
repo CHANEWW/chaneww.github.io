@@ -661,8 +661,11 @@
     const _p2 = new THREE.Vector3();
     const _d = new THREE.Vector3();
 
-    const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
-    const SPH = new THREE.SphereGeometry(1, 12, 10);
+    const CYL = new THREE.CylinderGeometry(1, 1, 1, 16, 1, false);
+    const SPH = new THREE.SphereGeometry(1, 24, 16);
+    // 염기: 납작한 판 모양(실제 염기쌍은 평평한 고리 분자) — 모서리가 둥근 타원 기둥
+    const BASE = (function () { const g = new THREE.CylinderGeometry(1, 1, 1, 24, 1, false); g.scale(1.25, 1, 0.42); g.computeVertexNormals(); return g; })();
+    const HBOND = new THREE.CylinderGeometry(1, 1, 1, 8, 1, false);
 
     const clamp01 = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
     const lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -681,8 +684,9 @@
         const W = tw + padX * 2;
         const H = fs + padY * 2;
         const cv = document.createElement('canvas');
-        cv.width = W; cv.height = H;
+        cv.width = W * 2; cv.height = H * 2;
         const g = cv.getContext('2d');
+        g.scale(2, 2);
         const r = H / 2;
         g.beginPath();
         g.moveTo(r, 2);
@@ -720,8 +724,9 @@
         if (baseTextures[letter]) return baseTextures[letter];
         const S = 128;
         const cv = document.createElement('canvas');
-        cv.width = S; cv.height = S;
+        cv.width = S * 2; cv.height = S * 2;
         const g = cv.getContext('2d');
+        g.scale(2, 2);
         g.beginPath();
         g.arc(S / 2, S / 2, S * 0.44, 0, Math.PI * 2);
         g.fillStyle = 'rgba(255, 255, 255, 0.95)';
@@ -751,8 +756,8 @@
     }
 
     function matStd(color, opts) {
-        return new THREE.MeshStandardMaterial(Object.assign({
-            color: color, roughness: 0.42, metalness: 0.06
+        return new THREE.MeshPhysicalMaterial(Object.assign({
+            color: color, roughness: 0.32, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.18
         }, opts || {}));
     }
 
@@ -811,12 +816,12 @@
             pr.nodeNA = new THREE.Mesh(SPH, matBackN);
             pr.nodeNB = new THREE.Mesh(SPH, matBackN);
 
-            pr.baseA = new THREE.Mesh(CYL, matStd(COL[a], { emissive: COL[a], emissiveIntensity: 0.18, roughness: 0.36 }));
-            pr.baseB = new THREE.Mesh(CYL, matStd(COL[b], { emissive: COL[b], emissiveIntensity: 0.18, roughness: 0.36 }));
-            pr.baseNA = new THREE.Mesh(CYL, matStd(COL[b], {
+            pr.baseA = new THREE.Mesh(BASE, matStd(COL[a], { emissive: COL[a], emissiveIntensity: 0.18, roughness: 0.36 }));
+            pr.baseB = new THREE.Mesh(BASE, matStd(COL[b], { emissive: COL[b], emissiveIntensity: 0.18, roughness: 0.36 }));
+            pr.baseNA = new THREE.Mesh(BASE, matStd(COL[b], {
                 emissive: COL_NEW, emissiveIntensity: 0.32, roughness: 0.36, transparent: true, opacity: 0
             }));
-            pr.baseNB = new THREE.Mesh(CYL, matStd(COL[a], {
+            pr.baseNB = new THREE.Mesh(BASE, matStd(COL[a], {
                 emissive: COL_NEW, emissiveIntensity: 0.32, roughness: 0.36, transparent: true, opacity: 0
             }));
 
@@ -840,9 +845,9 @@
             pr.hbRight = [];
             const bondCount = HB[a];
             for (let k = 0; k < bondCount * 2; k++) {
-                pr.hbParent.push(new THREE.Mesh(CYL, matP));
-                pr.hbLeft.push(new THREE.Mesh(CYL, matL));
-                pr.hbRight.push(new THREE.Mesh(CYL, matR));
+                pr.hbParent.push(new THREE.Mesh(HBOND, matP));
+                pr.hbLeft.push(new THREE.Mesh(HBOND, matL));
+                pr.hbRight.push(new THREE.Mesh(HBOND, matR));
             }
 
             pr.nodeA.visible = pr.nodeB.visible = true;
@@ -894,6 +899,145 @@
     /* ============================================================
        6. 효소 · 뉴클레오타이드
        ============================================================ */
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+    const sstep = (a, b, x) => { const q = clampN((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    let rseed = 11;
+    const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+    const rr = (a, b) => a + (b - a) * rnd();
+    const LOW_TIER = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+    function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+        let x = px - cx, y = py - cy; const z = pz - cz;
+        if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+        const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+        const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+    }
+    function sdRC(px, py, pz, a, b, r1, r2) {
+        const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+        const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+        const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+        const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+        const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+        const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+        const k = Math.sign(rrd) * rrd * rrd * x2;
+        if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+        if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+        return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+    }
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const smax = (a, b, k) => -smin(-a, -b, k);
+    const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+    const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+    const prim = (P, x, y, z) => P.t === 'e' ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0], P.r[1], P.r[2], P.rz) : sdRC(x, y, z, P.a, P.b, P.r1, P.r2);
+    function unionSDF(list, mirror) {
+        return (x, y, z) => {
+            let d = 1e9;
+            for (const [P, k] of list) { const v = prim(P, x, y, z); d = k ? smin(d, v, k) : Math.min(d, v); }
+            if (mirror) { const ax = Math.abs(x); for (const [P, k] of mirror) d = smin(d, prim(P, ax, y, z), k); }
+            return d;
+        };
+    }
+    function surfaceNets(sdf, bmin, bmax, step) {
+        const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+        const F = new Float32Array(nx * ny * nz);
+        const BK = 4, bs = step * BK, gx = Math.ceil((nx - 1) / BK) + 1, gy = Math.ceil((ny - 1) / BK) + 1, gz = Math.ceil((nz - 1) / BK) + 1;
+        const G = new Float32Array(gx * gy * gz);
+        let q = 0;
+        for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) G[q++] = sdf(bmin[0] + i * bs, bmin[1] + j * bs, bmin[2] + k * bs);
+        const thr = bs * 2.2;
+        q = 0;
+        for (let k = 0; k < nz; k++) {
+            const z = bmin[2] + k * step, ck = Math.min(gz - 1, Math.round(k / BK));
+            for (let j = 0; j < ny; j++) {
+                const y = bmin[1] + j * step, cj = Math.min(gy - 1, Math.round(j / BK));
+                for (let i = 0; i < nx; i++) {
+                    const g = G[Math.min(gx - 1, Math.round(i / BK)) + gx * (cj + gy * ck)];
+                    F[q++] = (g > thr || g < -thr) ? g : sdf(bmin[0] + i * step, y, z);
+                }
+            }
+        }
+        const I = (i, j, k) => i + nx * (j + ny * k);
+        const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+        const cellV = new Int32Array(cx * cy * cz).fill(-1);
+        const C = (i, j, k) => i + cx * (j + cy * k);
+        const pos = [], v = new Float32Array(8);
+        const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        let nv = 0;
+        for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+            let mask = 0;
+            for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+            if (mask === 0 || mask === 255) continue;
+            let sx = 0, sy = 0, sz = 0, n = 0;
+            for (let e = 0; e < 12; e++) {
+                const a = EDGES[e][0], b = EDGES[e][1];
+                if ((v[a] < 0) === (v[b] < 0)) continue;
+                const t = v[a] / (v[a] - v[b]);
+                const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
+            }
+            pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+            cellV[C(i, j, k)] = nv++;
+        }
+        const idx = [];
+        const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+        for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        const P = new Float32Array(pos), h = step * 0.25;
+        for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+            const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+            const gxx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gyy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gzz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+            const g2 = gxx * gxx + gyy * gyy + gzz * gzz; if (g2 < 1e-8) continue;
+            const m = clampN(d / g2, -step, step);
+            P[s] -= gxx * m; P[s + 1] -= gyy * m; P[s + 2] -= gzz * m;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+    function canvasTex(w, h, draw, repeat) {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        draw(cv.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (repeat) t.repeat.set(repeat[0], repeat[1]);
+        t.anisotropy = 4;
+        return t;
+    }
+    function sphericalUV(geo, c, ySpan) {
+        const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+            uv[2 * i] = Math.atan2(p.getX(i) - c.x, p.getZ(i) - c.z) / (2 * Math.PI) + 0.5;
+            uv[2 * i + 1] = (p.getY(i) - c.y) / ySpan + 0.5;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return geo;
+    }
+
+    // 단백질 표면: 여러 덩어리가 부드럽게 붙고 표면이 울퉁불퉁한 모양
+    function proteinMesh(blobs, bmin, bmax, step, mat) {
+        const sdf = function (x, y, z) {
+            let d = 1e9;
+            for (let i = 0; i < blobs.length; i++) { const b = blobs[i]; d = smin(d, Math.hypot(x - b[0], y - b[1], z - b[2]) - b[3], 0.18); }
+            return d + 0.035 * Math.sin(x * 9.1 + y * 3.7) * Math.sin(y * 8.3 - z * 5.9) * Math.sin(z * 7.7 + x * 2.3);
+        };
+        return new THREE.Mesh(surfaceNets(sdf, bmin, bmax, step), mat);
+    }
     function buildEnzymes() {
         enzymeGroup = new THREE.Group();
         scene.add(enzymeGroup);
@@ -901,17 +1045,14 @@
         /* 헬리케이스: 이중나선을 감싸고 풀어내는 고리 단백질 */
         helicase = new THREE.Group();
         const helMat = matStd(COL_HEL, { emissive: COL_HEL, emissiveIntensity: 0.4, roughness: 0.35, metalness: 0.25 });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.14, 10, 56), helMat);
-        ring.rotation.x = Math.PI / 2;
-        helicase.add(ring);
-
-        for (let k = 0; k < 4; k++) {
-            const ang = k / 4 * Math.PI * 2 + Math.PI / 4;
-            const bead = new THREE.Mesh(SPH, helMat);
-            bead.scale.setScalar(0.26);
-            bead.position.set(Math.cos(ang) * 3.3, 0, Math.sin(ang) * 3.3);
-            helicase.add(bead);
+        // 헬리케이스: 6개의 단백질 소단위가 고리를 이룬 모양 (DNA 가닥을 감싼다)
+        const helBlobs = [];
+        for (let k = 0; k < 24; k++) {            // 촘촘히 겹친 덩어리로 끊김 없는 고리
+            const ang = k / 24 * Math.PI * 2, sub = k % 4;
+            helBlobs.push([Math.cos(ang) * 3.3, (sub === 0 ? 0.12 : 0), Math.sin(ang) * 3.3, sub === 0 ? 0.48 : 0.38]);
         }
+        const ring = proteinMesh(helBlobs, [-4.0, -0.75, -4.0], [4.0, 0.75, 4.0], 0.08, helMat);
+        helicase.add(ring);
         for (let k = 0; k < 2; k++) {
             const wedge = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.0, 12), helMat);
             wedge.position.set(k === 0 ? -1.25 : 1.25, -0.7, 0);
@@ -928,12 +1069,23 @@
         polymeraseR = makePolymerase(COL_POLR, '중합효소 · 지연 가닥', '#67e8f9');
         enzymeGroup.add(polymeraseL, polymeraseR);
 
-        /* 세포질 속 상보적 뉴클레오타이드 */
+        /* 세포질 속 상보적 뉴클레오타이드: 인산(공) + 당 + 납작한 염기 */
+        const NUC_GEO = (function () {
+            const parts = [new THREE.SphereGeometry(0.55, 16, 12), new THREE.CylinderGeometry(0.42, 0.42, 0.3, 5), new THREE.CylinderGeometry(0.7, 0.7, 0.22, 6)];
+            parts[0].translate(-0.85, 0.2, 0);
+            parts[1].rotateX(Math.PI / 2); parts[1].translate(-0.15, 0, 0);
+            parts[2].rotateX(Math.PI / 2); parts[2].translate(0.85, -0.05, 0);
+            let nv = 0, ni = 0; parts.forEach(p => { nv += p.attributes.position.count; ni += p.index.count; });
+            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni); let ov = 0, oi = 0;
+            parts.forEach(p => { P.set(p.attributes.position.array, ov * 3); N.set(p.attributes.normal.array, ov * 3); const a = p.index.array; for (let k = 0; k < a.length; k++) I[oi + k] = a[k] + ov; oi += a.length; ov += p.attributes.position.count; });
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+            return g;
+        })();
         nucleotideGroup = new THREE.Group();
         const keys = ['A', 'T', 'G', 'C'];
         for (let i = 0; i < 20; i++) {
             const letter = keys[i % 4];
-            const m = new THREE.Mesh(SPH, matStd(COL[letter], {
+            const m = new THREE.Mesh(NUC_GEO, matStd(COL[letter], {
                 emissive: COL[letter], emissiveIntensity: 0.45, roughness: 0.4, transparent: true, opacity: 0.82
             }));
             m.scale.setScalar(0.11 + (i % 3) * 0.025);
@@ -951,15 +1103,13 @@
     function makePolymerase(color, label, accent) {
         const g = new THREE.Group();
         const mat = matStd(color, { emissive: color, emissiveIntensity: 0.42, roughness: 0.38, metalness: 0.15 });
-        const body = new THREE.Mesh(SPH, mat);
-        body.scale.set(0.74, 0.62, 0.74);
+        // DNA 중합효소: 손바닥·손가락·엄지 모양으로 가닥을 감싸 쥐는 단백질
+        const body = proteinMesh([
+            [0, 0, 0, 0.55], [0.35, 0.2, 0.15, 0.38], [-0.3, 0.12, -0.2, 0.36], [0.1, -0.3, 0.25, 0.32],
+            [0.55, 0.05, -0.35, 0.28], [-0.5, -0.1, 0.35, 0.26], [0.0, 0.42, -0.1, 0.3]
+        ], [-1.1, -0.9, -1.0], [1.1, 0.95, 1.0], 0.06, mat);
         g.add(body);
-        const lobe = new THREE.Mesh(SPH, mat);
-        lobe.scale.set(0.4, 0.36, 0.4);
-        lobe.position.set(0.48, 0.26, 0);
-        g.add(lobe);
-        const grip = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.1, 8, 24, Math.PI * 1.45), mat);
-        grip.rotation.x = Math.PI / 2;
+        const grip = proteinMesh((function () { const a = []; for (let k = 0; k < 9; k++) { const t = k / 8 * Math.PI * 1.45; a.push([Math.cos(t) * 0.55, 0, Math.sin(t) * 0.55, 0.15]); } return a; })(), [-0.85, -0.3, -0.85], [0.85, 0.3, 0.85], 0.04, mat);
         g.add(grip);
         const lb = makePill(label, accent);
         lb.position.set(0, 0.86, 0);
