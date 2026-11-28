@@ -459,8 +459,9 @@ window.SVL = (function () {
     /* ---- 라벨 스프라이트 ---- */
     function makeLabel(text, color, w) {
         var cv = document.createElement('canvas');
-        cv.width = 512; cv.height = 128;
+        cv.width = 1024; cv.height = 256;
         var g = cv.getContext('2d');
+        g.scale(2, 2);
         g.clearRect(0, 0, 512, 128);
         g.font = "bold 54px 'SeoulNamsan', -apple-system, sans-serif";
         g.textAlign = 'center';
@@ -483,7 +484,9 @@ window.SVL = (function () {
         g.fillText(text, 256, 66);
         var tex = new THREE.CanvasTexture(cv);
         tex.minFilter = THREE.LinearFilter;
+        tex.anisotropy = 4;
         var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+        spr.renderOrder = 20;
         var ww = w || 1.9;
         spr.scale.set(ww, ww * 0.25, 1);
         return spr;
@@ -574,15 +577,154 @@ window.SVL = (function () {
 
     var state = { angle: 60, highlight: false, auto: false, autoT: 0 };
 
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+    const sstep = (a, b, x) => { const q = clampN((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    let rseed = 11;
+    const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+    const rr = (a, b) => a + (b - a) * rnd();
+    const LOW_TIER = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+    function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+        let x = px - cx, y = py - cy; const z = pz - cz;
+        if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+        const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+        const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+    }
+    function sdRC(px, py, pz, a, b, r1, r2) {
+        const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+        const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+        const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+        const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+        const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+        const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+        const k = Math.sign(rrd) * rrd * rrd * x2;
+        if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+        if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+        return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+    }
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const smax = (a, b, k) => -smin(-a, -b, k);
+    const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+    const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+    const prim = (P, x, y, z) => P.t === 'e' ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0], P.r[1], P.r[2], P.rz) : sdRC(x, y, z, P.a, P.b, P.r1, P.r2);
+    function unionSDF(list, mirror) {
+        return (x, y, z) => {
+            let d = 1e9;
+            for (const [P, k] of list) { const v = prim(P, x, y, z); d = k ? smin(d, v, k) : Math.min(d, v); }
+            if (mirror) { const ax = Math.abs(x); for (const [P, k] of mirror) d = smin(d, prim(P, ax, y, z), k); }
+            return d;
+        };
+    }
+    function surfaceNets(sdf, bmin, bmax, step) {
+        const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+        const F = new Float32Array(nx * ny * nz);
+        const BK = 4, bs = step * BK, gx = Math.ceil((nx - 1) / BK) + 1, gy = Math.ceil((ny - 1) / BK) + 1, gz = Math.ceil((nz - 1) / BK) + 1;
+        const G = new Float32Array(gx * gy * gz);
+        let q = 0;
+        for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) G[q++] = sdf(bmin[0] + i * bs, bmin[1] + j * bs, bmin[2] + k * bs);
+        const thr = bs * 2.2;
+        q = 0;
+        for (let k = 0; k < nz; k++) {
+            const z = bmin[2] + k * step, ck = Math.min(gz - 1, Math.round(k / BK));
+            for (let j = 0; j < ny; j++) {
+                const y = bmin[1] + j * step, cj = Math.min(gy - 1, Math.round(j / BK));
+                for (let i = 0; i < nx; i++) {
+                    const g = G[Math.min(gx - 1, Math.round(i / BK)) + gx * (cj + gy * ck)];
+                    F[q++] = (g > thr || g < -thr) ? g : sdf(bmin[0] + i * step, y, z);
+                }
+            }
+        }
+        const I = (i, j, k) => i + nx * (j + ny * k);
+        const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+        const cellV = new Int32Array(cx * cy * cz).fill(-1);
+        const C = (i, j, k) => i + cx * (j + cy * k);
+        const pos = [], v = new Float32Array(8);
+        const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        let nv = 0;
+        for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+            let mask = 0;
+            for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+            if (mask === 0 || mask === 255) continue;
+            let sx = 0, sy = 0, sz = 0, n = 0;
+            for (let e = 0; e < 12; e++) {
+                const a = EDGES[e][0], b = EDGES[e][1];
+                if ((v[a] < 0) === (v[b] < 0)) continue;
+                const t = v[a] / (v[a] - v[b]);
+                const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
+            }
+            pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+            cellV[C(i, j, k)] = nv++;
+        }
+        const idx = [];
+        const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+        for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        const P = new Float32Array(pos), h = step * 0.25;
+        for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+            const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+            const gxx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gyy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gzz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+            const g2 = gxx * gxx + gyy * gyy + gzz * gzz; if (g2 < 1e-8) continue;
+            const m = clampN(d / g2, -step, step);
+            P[s] -= gxx * m; P[s + 1] -= gyy * m; P[s + 2] -= gzz * m;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+    function canvasTex(w, h, draw, repeat) {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        draw(cv.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (repeat) t.repeat.set(repeat[0], repeat[1]);
+        t.anisotropy = 4;
+        return t;
+    }
+    function sphericalUV(geo, c, ySpan) {
+        const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+            uv[2 * i] = Math.atan2(p.getX(i) - c.x, p.getZ(i) - c.z) / (2 * Math.PI) + 0.5;
+            uv[2 * i + 1] = (p.getY(i) - c.y) / ySpan + 0.5;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return geo;
+    }
+
     /* ============================================================
-       1. 재질
+       1. 재질 (사실적인 뼈·근육·힘줄·피부)
        ============================================================ */
-    var boneMat = new THREE.MeshStandardMaterial({ color: 0xf6f0e2, roughness: 0.6, metalness: 0.03 });
-    var boneEndMat = new THREE.MeshStandardMaterial({ color: 0xeae1ce, roughness: 0.68, metalness: 0.02 });
-    var muscleMatA = new THREE.MeshStandardMaterial({ color: 0xd0453a, roughness: 0.52, metalness: 0.02 });
-    var muscleMatB = new THREE.MeshStandardMaterial({ color: 0xb03a30, roughness: 0.56, metalness: 0.02 });
-    var tendonMat = new THREE.MeshStandardMaterial({ color: 0xf8f5eb, roughness: 0.5, metalness: 0.02 });
-    var jointMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.0, roughness: 0.2, metalness: 0.05 });
+    var boneTex = canvasTex(256, 256, function (g, w, h) {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        for (var i = 0; i < 900; i++) { g.fillStyle = 'rgba(150,120,80,' + rr(0.04, 0.12).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(0.8, 2.5), 0, 7); g.fill(); }
+    }, [3, 3]);
+    var fiberTex = canvasTex(256, 512, function (g, w, h) {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        for (var x = 0; x < w; x += 3) { g.strokeStyle = 'rgba(70,10,15,' + rr(0.08, 0.28).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.8); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rr(-4, 4), h * 0.33, x + rr(-4, 4), h * 0.66, x + rr(-2, 2), h); g.stroke(); }
+        for (var i = 0; i < 60; i++) { g.fillStyle = 'rgba(255,220,220,0.08)'; g.fillRect(rnd() * w, rnd() * h, rr(4, 14), rr(20, 80)); }
+    }, [3, 1]);
+    var boneMat = new THREE.MeshPhysicalMaterial({ color: 0xf3ead6, map: boneTex, roughness: 0.48, clearcoat: 0.35, clearcoatRoughness: 0.5 });
+    var boneEndMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe9ef, roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2 });   // 관절 연골
+    var muscleMatA = new THREE.MeshPhysicalMaterial({ color: 0xc23a33, map: fiberTex, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.28, side: THREE.DoubleSide });
+    var muscleMatB = new THREE.MeshPhysicalMaterial({ color: 0xa8322c, map: fiberTex, roughness: 0.44, clearcoat: 0.7, clearcoatRoughness: 0.28, side: THREE.DoubleSide });
+    var tendonMat = new THREE.MeshStandardMaterial({ color: 0xf8f5eb, roughness: 0.28, metalness: 0.08 });
+    var jointMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.0, roughness: 0.2, metalness: 0.05, depthWrite: false });
 
     var arm = new THREE.Group();
     arm.rotation.y = -0.3;
@@ -590,89 +732,133 @@ window.SVL = (function () {
 
     var SHOULDER = new THREE.Vector3(0, 4.95, 0);
     var ELBOW = new THREE.Vector3(0, 2.5, 0);
-
-    function capMesh(rad, len, mat) {
-        var grp = new THREE.Group();
-        var body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len, 18, 1), mat);
-        body.castShadow = true;
-        grp.add(body);
-        var s1 = new THREE.Mesh(new THREE.SphereGeometry(rad, 16, 12), mat);
-        s1.position.y = len / 2; s1.castShadow = true; grp.add(s1);
-        var s2 = new THREE.Mesh(new THREE.SphereGeometry(rad, 16, 12), mat);
-        s2.position.y = -len / 2; s2.castShadow = true; grp.add(s2);
-        return grp;
+    var STEP = LOW_TIER ? 0.03 : 0.02;
+    function boneMesh(sdf, bmin, bmax, step, mat) {
+        var g = surfaceNets(sdf, bmin, bmax, step || STEP);
+        sphericalUV(g, V3((bmin[0] + bmax[0]) / 2, (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2), bmax[1] - bmin[1]);
+        var m = new THREE.Mesh(g, mat || boneMat);
+        m.castShadow = true;
+        return m;
     }
 
-    /* 위팔뼈 */
-    var humerus = capMesh(0.155, 2.15, boneMat);
-    humerus.position.set(0, (SHOULDER.y + ELBOW.y) / 2, 0);
+    /* 위팔뼈: 머리·큰결절 → 몸통 → 아래쪽 도르래·작은머리·위관절융기 */
+    var humerus = boneMesh(unionSDF([
+        [E([0.05, 4.98, -0.03], [0.29, 0.29, 0.29]), 0],
+        [E([0.24, 4.86, 0.06], [0.14, 0.17, 0.14]), 0.08],
+        [RCn([0.04, 4.78, 0], [0.0, 3.6, 0.0], 0.17, 0.13), 0.1],
+        [RCn([0.0, 3.6, 0.0], [0.0, 2.85, 0.0], 0.13, 0.15), 0.08],
+        [E([0, 2.66, 0], [0.33, 0.14, 0.16]), 0.12],
+        [E([-0.34, 2.64, -0.03], [0.1, 0.08, 0.08]), 0.05],
+        [E([0.31, 2.66, 0], [0.07, 0.07, 0.07]), 0.05]
+    ]), [-0.5, 2.3, -0.4], [0.5, 5.32, 0.35]);
     arm.add(humerus);
-    var humHead = new THREE.Mesh(new THREE.SphereGeometry(0.33, 24, 18), boneEndMat);
-    humHead.position.copy(SHOULDER);
-    humHead.castShadow = true;
-    arm.add(humHead);
-    var humCondyle = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 18), boneEndMat);
-    humCondyle.position.copy(ELBOW);
-    humCondyle.scale.set(1, 0.85, 0.9);
-    humCondyle.castShadow = true;
+    var humHead = boneMesh(unionSDF([[E([0.05, 4.98, -0.03], [0.3, 0.3, 0.3]), 0]]), [-0.3, 4.65, -0.36], [0.4, 5.32, 0.1], 0.02, boneEndMat);
+    humHead.scale.set(1, 1, 1);
+    var humCondyle = boneMesh(unionSDF([[RCn([-0.22, 2.5, 0], [0.06, 2.5, 0], 0.14, 0.13), 0], [E([0.17, 2.5, 0.04], [0.12, 0.12, 0.12]), 0.04]]), [-0.4, 2.3, -0.2], [0.34, 2.7, 0.2], 0.015, boneEndMat);
     arm.add(humCondyle);
 
-    /* 팔꿈치 관절 (강조용) */
+    /* 어깨뼈 + 빗장뼈 (근육이 시작되는 곳) */
+    arm.add(boneMesh(unionSDF([
+        [E([-0.42, 4.55, -0.42], [0.5, 0.72, 0.05], 0.25), 0],
+        [RCn([-0.85, 4.95, -0.4], [0.05, 5.18, -0.22], 0.06, 0.07), 0.06],
+        [E([0.05, 5.2, -0.12], [0.16, 0.05, 0.14]), 0.05],
+        [E([-0.12, 4.88, -0.18], [0.1, 0.13, 0.1]), 0.06]
+    ]), [-1.15, 3.7, -0.6], [0.3, 5.35, 0.1], 0.025));
+    arm.add(boneMesh(unionSDF([[RCn([0.05, 5.24, -0.02], [-0.45, 5.22, 0.3], 0.06, 0.055), 0], [RCn([-0.45, 5.22, 0.3], [-0.95, 5.1, 0.42], 0.055, 0.065), 0.04]]), [-1.1, 5.0, -0.15], [0.2, 5.4, 0.6], 0.02));
+
+    /* 팔꿈치 관절 (강조용: 관절주머니) */
     var joint = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 18), jointMat);
     joint.position.copy(ELBOW);
+    joint.scale.set(1.15, 0.85, 0.95);
     arm.add(joint);
 
-    /* 아래팔 */
+    /* 아래팔: 자뼈(팔꿈치머리 갈고리) · 노뼈(원반 모양 머리) */
     var forearm = new THREE.Group();
     forearm.position.copy(ELBOW);
     arm.add(forearm);
-
-    var radiusBone = capMesh(0.082, 1.95, boneMat);
-    radiusBone.position.set(0.11, -1.05, 0.06);
-    forearm.add(radiusBone);
-    var ulna = capMesh(0.092, 2.0, boneMat);
-    ulna.position.set(-0.11, -1.08, -0.05);
+    var ulna = boneMesh(unionSDF([
+        [RCn([-0.11, 0.2, -0.15], [-0.1, -0.06, -0.08], 0.12, 0.1), 0],
+        [E([-0.06, 0.0, 0.02], [0.1, 0.14, 0.12]), 0.06],
+        [RCn([-0.1, -0.1, -0.05], [-0.12, -1.95, -0.05], 0.095, 0.05), 0.07],
+        [E([-0.13, -2.0, -0.05], [0.07, 0.07, 0.07]), 0.04]
+    ]), [-0.32, -2.15, -0.35], [0.12, 0.38, 0.2]);
     forearm.add(ulna);
-    var olecranon = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 14), boneEndMat);
-    olecranon.position.set(-0.11, 0.09, -0.12);
-    olecranon.castShadow = true;
-    forearm.add(olecranon);
+    var radiusBone = boneMesh(unionSDF([
+        [RCn([0.15, -0.05, 0.04], [0.15, -0.2, 0.04], 0.11, 0.1), 0],
+        [RCn([0.15, -0.2, 0.04], [0.13, -0.45, 0.05], 0.06, 0.06), 0.04],
+        [RCn([0.13, -0.45, 0.05], [0.08, -1.95, 0.06], 0.06, 0.1), 0.06],
+        [E([0.06, -2.03, 0.06], [0.16, 0.07, 0.1]), 0.06]
+    ]), [-0.15, -2.15, -0.12], [0.32, 0.1, 0.22]);
+    forearm.add(radiusBone);
+    var olecranon = ulna;
+    // 아래팔 굽힘근·폄근 무리 (팔과 함께 움직이는 정적인 근육)
+    var foreMuscle = boneMesh(unionSDF([
+        [RCn([0.13, -0.3, 0.03], [0.09, -0.85, 0.05], 0.15, 0.12), 0],
+        [RCn([0.09, -0.85, 0.05], [0.06, -1.75, 0.06], 0.12, 0.035), 0.1],
+        [RCn([-0.15, -0.32, -0.04], [-0.12, -0.9, -0.04], 0.13, 0.1), 0.12],
+        [RCn([-0.12, -0.9, -0.04], [-0.11, -1.72, -0.05], 0.1, 0.03), 0.1]
+    ]), [-0.34, -1.85, -0.25], [0.34, -0.1, 0.27], 0.025, muscleMatB);
+    foreMuscle.material = muscleMatB.clone();
+    foreMuscle.material.transparent = true; foreMuscle.material.opacity = 0.88;
+    forearm.add(foreMuscle);
 
-    /* 손 */
+    /* 손: 손목뼈 · 손허리뼈 · 손가락뼈 (손바닥은 이두박근 쪽(+x)을 향하고, 손가락이 살짝 굽는다) */
     var hand = new THREE.Group();
     hand.position.set(0, -2.28, 0);
     forearm.add(hand);
-    var palm = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), boneEndMat);
-    palm.scale.set(0.17, 0.23, 0.1);
-    palm.position.set(0, -0.18, 0);
-    palm.castShadow = true;
+    var handBones = [[E([0.02, -0.05, 0], [0.08, 0.08, 0.17]), 0]];
+    var fingerZ = [-0.11, -0.036, 0.036, 0.11], fingerL = [0.92, 1.0, 0.97, 0.8];
+    fingerZ.forEach(function (z, i) {
+        var L = fingerL[i];
+        handBones.push([RCn([0.02, -0.1, z * 0.7], [0.03, -0.44 * L, z], 0.03, 0.025), 0.02]);
+        var a = [0.03, -0.46 * L, z], b = [0.07, -0.64 * L, z * 1.05], c = [0.13, -0.75 * L, z * 1.08], d = [0.2, -0.81 * L, z * 1.1];
+        handBones.push([RCn(a, b, 0.024, 0.021), 0.015], [RCn(b, c, 0.02, 0.018), 0.012], [RCn(c, d, 0.017, 0.013), 0.01]);
+    });
+    handBones.push([RCn([0.06, -0.08, 0.12], [0.12, -0.26, 0.2], 0.03, 0.026), 0.02], [RCn([0.12, -0.28, 0.21], [0.19, -0.4, 0.25], 0.024, 0.02), 0.012], [RCn([0.19, -0.41, 0.25], [0.25, -0.48, 0.27], 0.02, 0.015), 0.01]);
+    var palm = boneMesh(unionSDF(handBones.map(function (b) { return [b[0], b[1] ? 0.012 : 0]; })), [-0.12, -0.92, -0.25], [0.32, 0.08, 0.35], 0.012);
     hand.add(palm);
-    var fingerMat = new THREE.MeshStandardMaterial({ color: 0xeedfca, roughness: 0.7 });
-    for (var f = 0; f < 4; f++) {
-        var fing = capMesh(0.031, 0.2, fingerMat);
-        fing.position.set(-0.1 + f * 0.066, -0.44, 0);
-        fing.rotation.z = (f - 1.5) * 0.12;
-        hand.add(fing);
+
+    // 반투명 피부: 위팔(이두박근이 수축하면 앞쪽이 불룩해짐) · 아래팔과 손
+    var skinU = { uAct: { value: 0 } };
+    function skinMaterial(bulge) {
+        return new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false,
+            uniforms: { uCol: { value: new THREE.Color(0.97, 0.8, 0.7) }, uAct: skinU.uAct },
+            vertexShader: 'uniform float uAct; varying vec3 vN; varying vec3 vV; void main(){ vec3 p = position;' +
+                (bulge ? ' float w = exp(-pow((p.y - 3.55) / 0.55, 2.0)) * smoothstep(-0.1, 0.35, p.x); p.x += uAct * 0.17 * w;' : '') +
+                ' vec4 mv = modelViewMatrix*vec4(p,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+            fragmentShader: 'uniform vec3 uCol; varying vec3 vN; varying vec3 vV; void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.), 2.2); float dif = max(dot(n, normalize(vec3(0.45, 0.75, 0.6))), 0.) * 0.5 + 0.55; gl_FragColor = vec4(uCol * dif + vec3(1.0, 0.55, 0.42) * f * 0.3, 0.05 + 0.45 * f); }'
+        });
     }
-    var thumb = capMesh(0.036, 0.17, fingerMat);
-    thumb.position.set(0.14, -0.24, 0.05);
-    thumb.rotation.z = -0.9;
-    hand.add(thumb);
+    var skinUpper = new THREE.Mesh(surfaceNets(unionSDF([
+        [RCn([0.02, 4.95, -0.02], [0.02, 2.62, 0], 0.58, 0.44), 0],
+        [E([0.08, 4.7, 0], [0.55, 0.62, 0.52]), 0.25]
+    ]), [-0.75, 2.0, -0.75], [0.8, 5.65, 0.7], LOW_TIER ? 0.05 : 0.035), skinMaterial(true));
+    skinUpper.renderOrder = 8;
+    arm.add(skinUpper);
+    var skinFore = new THREE.Mesh(surfaceNets(unionSDF([[RCn([0.0, 0.05, -0.02], [0.02, -2.15, 0.0], 0.44, 0.27), 0]].concat(handBones.map(function (b) {
+        var P = b[0]; var Q = P.t === 'e' ? E([P.c[0] + 0.01, P.c[1] - 2.28, P.c[2]], [P.r[0] + 0.05, P.r[1] + 0.04, P.r[2] + 0.04]) : RCn([P.a[0] + 0.01, P.a[1] - 2.28, P.a[2]], [P.b[0] + 0.01, P.b[1] - 2.28, P.b[2]], P.r1 + 0.03, P.r2 + 0.025);
+        return [Q, 0.06];
+    }))), [-0.6, -3.25, -0.55], [0.6, 0.6, 0.6], LOW_TIER ? 0.04 : 0.025), skinMaterial(false));
+    skinFore.renderOrder = 8;
+    forearm.add(skinFore);
 
     /* ============================================================
-       2. 근육 (링 버퍼 지오메트리)
+       2. 근육 (방추형 근육 · 근섬유 무늬 · 수축하면 짧고 굵어짐)
        ============================================================ */
-    var RINGS = 20, SEGS = 14;
+    var RINGS = 40, SEGS = 24;
 
     function makeMuscle(mat) {
         var geo = new THREE.BufferGeometry();
-        var verts = new Float32Array(RINGS * SEGS * 3);
-        geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+        var nv = RINGS * (SEGS + 1);
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+        var uv = new Float32Array(nv * 2);
+        for (var r = 0; r < RINGS; r++) for (var s = 0; s <= SEGS; s++) { var k = r * (SEGS + 1) + s; uv[k * 2] = s / SEGS; uv[k * 2 + 1] = r / (RINGS - 1); }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
         var idx = [];
-        for (var r = 0; r < RINGS - 1; r++) {
-            for (var s = 0; s < SEGS; s++) {
-                var a = r * SEGS + s, b = r * SEGS + (s + 1) % SEGS;
-                var c = (r + 1) * SEGS + s, d = (r + 1) * SEGS + (s + 1) % SEGS;
+        for (var r2 = 0; r2 < RINGS - 1; r2++) {
+            for (var s2 = 0; s2 < SEGS; s2++) {
+                var a = r2 * (SEGS + 1) + s2, b = a + 1, c = a + SEGS + 1, d = c + 1;
                 idx.push(a, b, d, a, d, c);
             }
         }
@@ -680,7 +866,7 @@ window.SVL = (function () {
         var mesh = new THREE.Mesh(geo, mat);
         mesh.castShadow = true;
         mesh.frustumCulled = false;
-        scene.add(mesh);
+        arm.add(mesh);
         return mesh;
     }
 
@@ -688,12 +874,13 @@ window.SVL = (function () {
     var tricepsMesh = makeMuscle(muscleMatB);
 
     var _p = new THREE.Vector3(), _tan = new THREE.Vector3(), _n1 = new THREE.Vector3(), _n2 = new THREE.Vector3();
-    var _up = new THREE.Vector3(0, 0, 1);
+    var _up = new THREE.Vector3(0, 0, 1), _mid = new THREE.Vector3(), _ctrl = new THREE.Vector3();
 
     function updateMuscle(mesh, start, end, bow, baseR, thick) {
         var pos = mesh.geometry.attributes.position.array;
-        var mid = start.clone().add(end).multiplyScalar(0.5);
-        var ctrl = mid.clone().add(bow);
+        _mid.copy(start).add(end).multiplyScalar(0.5);
+        _ctrl.copy(_mid).add(bow);
+        var ctrl = _ctrl;
         for (var r = 0; r < RINGS; r++) {
             var t = r / (RINGS - 1);
             var mt = 1 - t;
@@ -712,12 +899,14 @@ window.SVL = (function () {
             _n1.normalize();
             _n2.crossVectors(_n1, _tan).normalize();
 
-            var bulge = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 0.55);
-            var rad = baseR * (0.48 + 0.95 * bulge) * thick;
-            for (var s = 0; s < SEGS; s++) {
+            // 방추형: 양 끝은 힘줄로 가늘어지고 가운데(근복)가 불룩, 수축할수록 가운데로 몰린다
+            var tt = Math.min(1, Math.max(0, t));
+            var bulge = Math.pow(Math.sin(Math.PI * tt), 0.62 + 0.25 * (thick - 1));
+            var rad = baseR * (0.2 + 1.18 * bulge) * thick;
+            for (var s = 0; s <= SEGS; s++) {
                 var ang = s / SEGS * Math.PI * 2;
-                var ca = Math.cos(ang), sa = Math.sin(ang);
-                var k = (r * SEGS + s) * 3;
+                var ca = Math.cos(ang) * 1.12, sa = Math.sin(ang) * 0.86;           // 살짝 납작한 단면
+                var k = (r * (SEGS + 1) + s) * 3;
                 pos[k] = _p.x + (_n1.x * ca + _n2.x * sa) * rad;
                 pos[k + 1] = _p.y + (_n1.y * ca + _n2.y * sa) * rad;
                 pos[k + 2] = _p.z + (_n1.z * ca + _n2.z * sa) * rad;
@@ -729,10 +918,12 @@ window.SVL = (function () {
     }
 
     function makeTendon() {
-        var m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1, 10, 1), tendonMat);
+        var g = new THREE.CylinderGeometry(0.055, 0.07, 1, 14, 1);
+        g.scale(1.35, 1, 0.6);                                   // 납작한 띠 모양 힘줄
+        var m = new THREE.Mesh(g, tendonMat);
         m.castShadow = true;
         m.frustumCulled = false;
-        scene.add(m);
+        arm.add(m);
         return m;
     }
     var tendonMeshes = [makeTendon(), makeTendon(), makeTendon(), makeTendon()];
@@ -795,6 +986,7 @@ window.SVL = (function () {
         var tricepsEnd = forePoint(-0.14, 0.02, -0.04);
 
         var act = state.angle / A_MAX;
+        skinU.uAct.value = act;
         var bThick = 1 + 0.55 * act;
         var tThick = 1 + 0.4 * (1 - act);
 
