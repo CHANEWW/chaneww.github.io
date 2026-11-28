@@ -13,6 +13,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
 <style>
     @font-face {
         font-family: 'SeoulNamsan';
@@ -1112,6 +1113,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
 container.appendChild(renderer.domElement);
+SVLReal.init(renderer);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -1146,7 +1148,7 @@ function mat(color, opts) {
 }
 
 /* 표피 */
-const epiMat = mat(0xc6e9b2, { transparent: true, opacity: 0.6, roughness: 0.4 });
+const epiMat = new THREE.MeshPhysicalMaterial({ color: 0xd4efc4, transparent: true, opacity: 0.5, roughness: 0.3, clearcoat: 0.6 });   // 투명한 표피
 const upperEpi = new THREE.Mesh(new THREE.BoxGeometry(LEAF_W, 0.3, LEAF_D), epiMat);
 upperEpi.position.set(0, 1.33, 0);
 leaf.add(upperEpi);
@@ -1157,10 +1159,18 @@ cuticle.position.set(0, 1.49, 0);
 leaf.add(cuticle);
 
 /* 울타리 조직 세포 */
-const cellMat = mat(0x86d273, { roughness: 0.5 });
-const cellMat2 = mat(0x79c968, { roughness: 0.5 });
-const chloroplastMat = mat(0x2f9b52, { roughness: 0.3, emissive: 0x1c7a38, emissiveIntensity: 0.7 });
-const chloroGeo = new THREE.SphereGeometry(1, 10, 8);
+// 젤리처럼 비치는 세포 (세포벽 안의 액포가 비치고, 엽록체가 벽을 따라 늘어선다)
+const cellMat = new THREE.MeshPhysicalMaterial({ color: 0xa7dc8f, transparent: true, opacity: 0.55, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2, depthWrite: false });
+const cellMat2 = new THREE.MeshPhysicalMaterial({ color: 0x9bd385, transparent: true, opacity: 0.55, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2, depthWrite: false });
+const granaTex = (function () {                                    // 엽록체 속 그라나(틸라코이드 더미) 줄무늬
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#3fae5a'; c.fillRect(0, 0, 128, 64);
+    for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(16,80,34,0.85)'; c.fillRect(8 + i * 13, 18 + (i % 3) * 4, 7, 22); }
+    return new THREE.CanvasTexture(cv);
+})();
+const chloroplastMat = new THREE.MeshPhysicalMaterial({ map: granaTex, color: 0x7fa07f, roughness: 0.3, clearcoat: 0.5, emissive: 0x0f4a20, emissiveIntensity: 0.2 });
+const chloroGeo = new THREE.SphereGeometry(1, 14, 10);
 
 const chloroPts = [];
 const PAL_N = 7;
@@ -1171,13 +1181,15 @@ for (let i = 0; i < PAL_N; i++) {
     c.scale.set(0.205, h / 2, 0.34);
     c.position.set(x, 0.9, 0);
     leaf.add(c);
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 12; k++) {
         const cl = new THREE.Mesh(chloroGeo, chloroplastMat);
-        cl.scale.set(0.105, 0.085, 0.085);
-        cl.position.set(x + (Math.random() - 0.5) * 0.28, 0.9 + (Math.random() - 0.5) * h * 0.62, (Math.random() - 0.5) * 0.5);
-        cl.rotation.z = Math.random();
+        cl.scale.set(0.085, 0.05, 0.085);                            // 납작한 렌즈 모양
+        const ang = Math.random() * Math.PI * 2, yy = (Math.random() - 0.5) * h * 0.75;
+        const rim = Math.sqrt(Math.max(0.05, 1 - (yy / (h / 2)) * (yy / (h / 2))));
+        cl.position.set(x + Math.cos(ang) * 0.17 * rim, 0.9 + yy, Math.sin(ang) * 0.28 * rim);
+        cl.lookAt(x, 0.9 + yy, 0); cl.rotateX(Math.PI / 2);
         leaf.add(cl);
-        chloroPts.push(new THREE.Vector3(cl.position.x, cl.position.y, 0.46));
+        if (k < 4) chloroPts.push(new THREE.Vector3(cl.position.x, cl.position.y, 0.46));
     }
 }
 
@@ -1205,7 +1217,7 @@ for (let i = 0; i < SPO_N; i++) {
 }
 
 /* 아래 표피 (기공 자리만 비운다) */
-const lowerEpiMat = mat(0xc6e9b2, { transparent: true, opacity: 0.72, roughness: 0.4 });
+const lowerEpiMat = new THREE.MeshPhysicalMaterial({ color: 0xd4efc4, transparent: true, opacity: 0.6, roughness: 0.3, clearcoat: 0.6 });
 const gaps = [[-2.12, stomaX[0] - 0.17], [stomaX[0] + 0.17, stomaX[1] - 0.17], [stomaX[1] + 0.17, 2.12]];
 gaps.forEach(function (g) {
     const w = g[1] - g[0];
@@ -1215,7 +1227,7 @@ gaps.forEach(function (g) {
 });
 
 /* 공변세포 */
-const guardMat = mat(0x5fbb52, { roughness: 0.45 });
+const guardMat = new THREE.MeshPhysicalMaterial({ color: 0x5fbb52, roughness: 0.3, clearcoat: 0.6 });
 stomaX.forEach(function (sx) {
     [-1, 1].forEach(function (s) {
         const gcv = new THREE.Mesh(chloroGeo, guardMat);
