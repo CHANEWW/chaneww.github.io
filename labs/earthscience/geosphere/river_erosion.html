@@ -692,6 +692,43 @@ window.SVL = (function () {
     return s * 0.5 + 0.5;
   }
 
+  /* 사실적인 표현용 질감: 물결 노멀맵 · 흙/풀 세부 무늬 */
+  function canvasTex(w, h, draw, rep) {
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (rep) t.repeat.set(rep[0], rep[1]);
+    t.anisotropy = 4;
+    return t;
+  }
+  function rippleNormalTex(scale) {            // 물결 높이장 → 노멀맵
+    var N = 256;
+    return canvasTex(N, N, function (g) {
+      var hgt = new Float32Array(N * N);
+      for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+        var u = x / N * Math.PI * 2, v = y / N * Math.PI * 2, hv = 0;
+        hv += Math.sin(u * 3 + Math.sin(v * 2) * 1.2) * 0.5 + Math.sin(u * 7 - v * 3) * 0.25 + Math.sin(u * 13 + v * 5 + Math.sin(u * 2)) * 0.12 + Math.sin(v * 9 - u * 2) * 0.18;
+        hgt[y * N + x] = hv;
+      }
+      var img = g.createImageData(N, N);
+      for (var y2 = 0; y2 < N; y2++) for (var x2 = 0; x2 < N; x2++) {
+        var l = hgt[y2 * N + (x2 + N - 1) % N], r = hgt[y2 * N + (x2 + 1) % N], d = hgt[((y2 + N - 1) % N) * N + x2], up = hgt[((y2 + 1) % N) * N + x2];
+        var nx = (l - r) * scale, ny = (d - up) * scale, nz = 1, len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        var k = (y2 * N + x2) * 4;
+        img.data[k] = (nx / len * 0.5 + 0.5) * 255; img.data[k + 1] = (ny / len * 0.5 + 0.5) * 255; img.data[k + 2] = (nz / len * 0.5 + 0.5) * 255; img.data[k + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    });
+  }
+  var waterNormal = rippleNormalTex(2.2);
+  waterNormal.repeat.set(1, 1);
+  var seaNormal = rippleNormalTex(1.6);
+  seaNormal.repeat.set(3, 6);
+  var groundTex = canvasTex(512, 512, function (g, w, h) {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 4200; i++) { var c = Math.random(); g.fillStyle = c < 0.5 ? 'rgba(60,50,30,' + (0.04 + Math.random() * 0.1).toFixed(2) + ')' : 'rgba(255,255,230,' + (0.03 + Math.random() * 0.08).toFixed(2) + ')'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 2.6, 0, 7); g.fill(); }
+  }, [10, 7]);
+
   function heightAt(x, z) {
     var h = baseH(x);
     /* 산지 기복 */
@@ -747,7 +784,7 @@ window.SVL = (function () {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  var terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.02, flatShading: false });
+  var terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, bumpMap: groundTex, bumpScale: 0.02, roughness: 0.95, metalness: 0.02, flatShading: false });
   var terrain = new THREE.Mesh(geo, terrainMat);
   terrain.receiveShadow = false;
   terrain.castShadow = false;
@@ -804,9 +841,12 @@ window.SVL = (function () {
   }
   wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
   wGeo.setAttribute('color', new THREE.BufferAttribute(wCol, 3));
+  var wUv = new Float32Array((SEG + 1) * 2 * 2);
+  wGeo.setAttribute('uv', new THREE.BufferAttribute(wUv, 2));
   wGeo.setIndex(wIdx);
-  var wMat = new THREE.MeshStandardMaterial({
-    vertexColors: true, transparent: true, opacity: 0.9, roughness: 0.25, metalness: 0.1,
+  var wMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, transparent: true, opacity: 0.86, roughness: 0.08, metalness: 0.0,
+    clearcoat: 1, clearcoatRoughness: 0.05, normalMap: waterNormal, normalScale: new THREE.Vector2(0.55, 0.55),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   var water = new THREE.Mesh(wGeo, wMat);
@@ -829,17 +869,19 @@ window.SVL = (function () {
       var c = new THREE.Color(0x2e7fc0).lerp(new THREE.Color(0xe6f4ff), Math.min(0.6, foam));
       for (var k = 0; k < 2; k++) {
         wCol[(i0 + k) * 3] = c.r; wCol[(i0 + k) * 3 + 1] = c.g; wCol[(i0 + k) * 3 + 2] = c.b;
+        wUv[(i0 + k) * 2] = x * 0.55; wUv[(i0 + k) * 2 + 1] = k * w * 0.9;    // 흐름 방향(x)으로 물결 무늬가 흘러간다
       }
     }
     wGeo.attributes.position.needsUpdate = true;
     wGeo.attributes.color.needsUpdate = true;
+    wGeo.attributes.uv.needsUpdate = true;
     wGeo.computeVertexNormals();
   }
 
   /* 바다 */
   var sea = new THREE.Mesh(
     new THREE.PlaneGeometry(3.5, 9.55, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x246b9c, transparent: true, opacity: 0.62, roughness: 0.25, metalness: 0.1 })
+    new THREE.MeshPhysicalMaterial({ color: 0x246b9c, transparent: true, opacity: 0.7, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, normalMap: seaNormal, normalScale: new THREE.Vector2(0.45, 0.45) })
   );
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(5.5, -0.01, 0);
@@ -853,7 +895,14 @@ window.SVL = (function () {
   scene.add(flood);
 
   var deltaMat = new THREE.MeshStandardMaterial({ color: 0xcdb98c, roughness: 0.95 });
-  var delta = new THREE.Mesh(new THREE.CircleGeometry(1, 30), deltaMat);
+  var deltaMat2 = deltaMat; deltaMat2.map = groundTex; deltaMat2.bumpMap = groundTex; deltaMat2.bumpScale = 0.02;
+  var delta = new THREE.Mesh((function () {              // 부채꼴로 퍼지며 가운데가 살짝 볼록한 모래톱
+    var g2 = new THREE.CircleGeometry(1, 48, -Math.PI * 0.55, Math.PI * 1.1);
+    var p2 = g2.attributes.position;
+    for (var i3 = 0; i3 < p2.count; i3++) { var rx = p2.getX(i3), ry = p2.getY(i3), rr2 = Math.hypot(rx, ry); p2.setZ(i3, 0.06 * (1 - rr2) + 0.015 * Math.sin(rx * 9) * Math.sin(ry * 7)); }
+    g2.computeVertexNormals();
+    return g2;
+  })(), deltaMat);
   delta.rotation.x = -Math.PI / 2;
   delta.scale.set(0.001, 0.001, 0.001);
   delta.position.set(3.95, 0.06, 0.25);
@@ -868,13 +917,67 @@ window.SVL = (function () {
     sand:   { r: 0.055, color: 0xd9c79c, name: '모래', lab: '모래 (0.06~2 mm)' },
     clay:   { r: 0.038, color: 0xa9846a, name: '진흙', lab: '진흙 (0.004 mm 이하)' }
   };
-  var grainGeo = new THREE.IcosahedronGeometry(1, 0);
+  var grainGeo = new THREE.IcosahedronGeometry(1, 1);
+  (function () { var p3 = grainGeo.attributes.position; for (var i4 = 0; i4 < p3.count; i4++) { var f4 = 1 + 0.12 * Math.sin(p3.getX(i4) * 5 + p3.getY(i4) * 3) * Math.sin(p3.getZ(i4) * 4); p3.setXYZ(i4, p3.getX(i4) * f4, p3.getY(i4) * f4 * 0.8, p3.getZ(i4) * f4); } grainGeo.computeVertexNormals(); })();
   for (var gi = 0; gi < 90; gi++) {
     var gm = new THREE.Mesh(grainGeo, new THREE.MeshStandardMaterial({ color: 0xd9c79c, roughness: 0.85 }));
     gm.visible = false;
     grainGroup.add(gm);
     grains.push({ m: gm, x: 0, off: 0, spd: 0, live: false, life: 0 });
   }
+
+  /* ---------- 나무 · 폭포 물보라 (풍경을 사실적으로) ---------- */
+  var treeGeo = new THREE.ConeGeometry(1, 2.4, 8); treeGeo.translate(0, 1.4, 0);
+  var trunkGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.6, 6); trunkGeo.translate(0, 0.3, 0);
+  var TREE_N = 150;
+  var trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshStandardMaterial({ color: 0x2f5a2e, roughness: 0.9, flatShading: true }), TREE_N);
+  var trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.9 }), TREE_N);
+  var treeSpots = [];
+  (function () {
+    var tries = 0;
+    while (treeSpots.length < TREE_N && tries++ < 6000) {
+      var tx = X0 + 0.4 + Math.random() * (X1 - X0 - 0.8), tz = Z0 + 0.4 + Math.random() * (Z1 - Z0 - 0.8);
+      if (tx > 3.6) continue;
+      if (Math.abs(tz - centerZ(tx)) < chanW(tx) * 2.4) continue;
+      var nearLabel = [[-5.2, centerZ(-5.2)], [-5.6, centerZ(-5.6)], [-3.3, centerZ(-3.3)], [0.35, centerZ(0.35)], [-1.55, centerZ(-1.55) - 2.0], [2.35, centerZ(2.35) - 2.2]].some(function (L) { return Math.hypot(tx - L[0], tz - L[1]) < 1.3; });
+      if (nearLabel) continue;                                     // 라벨을 가리지 않도록 라벨 주변은 비워 둔다
+      treeSpots.push({ x: tx, z: tz, s: 0.1 + Math.random() * 0.09, r: Math.random() * 6 });
+    }
+  })();
+  var tDummy = new THREE.Object3D();
+  function placeTrees() {
+    treeSpots.forEach(function (t, i) {
+      var hh = heightAt(t.x, t.z);
+      tDummy.position.set(t.x, hh - 0.02, t.z);
+      tDummy.rotation.set(0, t.r, 0);
+      tDummy.scale.setScalar(hh > 0.3 ? t.s : 0.0001);
+      tDummy.updateMatrix();
+      trees.setMatrixAt(i, tDummy.matrix); trunks.setMatrixAt(i, tDummy.matrix);
+    });
+    trees.instanceMatrix.needsUpdate = true; trunks.instanceMatrix.needsUpdate = true;
+  }
+  placeTrees();
+  scene.add(trees, trunks);
+  var SPRAY_N = 40;
+  var spray = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, roughness: 0.3 }), SPRAY_N);
+  var sprayP = [];
+  for (var sp = 0; sp < SPRAY_N; sp++) sprayP.push({ ph: Math.random(), a: Math.random() * 6.28, r: Math.random() });
+  scene.add(spray);
+  S.onFrame(function (dt) {
+    var flowV = 0.18 + state.flow * 0.75 + state.slope * 0.25;
+    waterNormal.offset.x -= dt * flowV;                               // 흐름 방향으로 물결이 흘러간다
+    waterNormal.offset.y += dt * 0.03 * Math.sin(performance.now() * 0.0004);
+    seaNormal.offset.x += dt * 0.025; seaNormal.offset.y += dt * 0.015;
+    var fx = -3.3, fz = centerZ(fx), fy = waterY(fx);
+    sprayP.forEach(function (q, i) {                                   // 폭포 아래 물보라
+      q.ph = (q.ph + dt * (0.7 + state.flow)) % 1;
+      tDummy.position.set(fx + 0.15 + q.ph * 0.35, fy + Math.sin(q.ph * Math.PI) * (0.18 + state.flow * 0.2), fz + Math.cos(q.a) * q.r * chanW(fx) * 0.7);
+      tDummy.rotation.set(0, 0, 0);
+      tDummy.scale.setScalar((0.025 + q.r * 0.02) * Math.sin(q.ph * Math.PI));
+      tDummy.updateMatrix(); spray.setMatrixAt(i, tDummy.matrix);
+    });
+    spray.instanceMatrix.needsUpdate = true;
+  });
 
   /* ---------- 3D 라벨 ---------- */
   function lab(t, c, w, x, y, z) { var l = S.makeLabel(t, c, w); l.position.set(x, y, z); scene.add(l); return l; }
@@ -1045,6 +1148,7 @@ window.SVL = (function () {
     p.needsUpdate = true;
     geo.computeVertexNormals();
     rebuildWater();
+    if (typeof placeTrees === 'function') placeTrees();
   }
 
   function setZone(z) {
@@ -1103,7 +1207,8 @@ window.SVL = (function () {
           g.off = (Math.random() - 0.5) * chanW(g.x) * 0.8;
           g.spd = speed * (0.85 + Math.random() * 0.35);
           g.m.visible = true;
-          g.m.scale.setScalar(GRAIN[state.grain].r * (0.8 + Math.random() * 0.5));
+          var gr0 = GRAIN[state.grain].r * (0.8 + Math.random() * 0.5);
+          g.m.scale.set(gr0 * (0.85 + Math.random() * 0.3), gr0 * (0.7 + Math.random() * 0.3), gr0 * (0.85 + Math.random() * 0.3));
           g.m.material.color.setHex(GRAIN[state.grain].color);
           break;
         }
@@ -1120,7 +1225,8 @@ window.SVL = (function () {
       var settleX = state.grain === 'gravel' ? 0.2 + Math.random() * 1.2 : (state.grain === 'sand' ? 2.4 + Math.random() * 1.4 : 4.6 + Math.random() * 1.6);
       var zc = centerZ(q.x);
       var y = waterY(q.x) + 0.03;
-      q.m.position.set(q.x, y, zc + q.off * (1 + q.life * 0.35));
+      q.m.position.set(q.x, y + Math.sin(q.life * 9 + j) * 0.012, zc + q.off * (1 + q.life * 0.35));
+      q.m.rotation.x += localSpeed * dt * 6; q.m.rotation.z += localSpeed * dt * 3.5;        // 물살에 굴러가는 자갈·모래
       if (q.x > settleX) {
         /* 퇴적 */
         q.live = false; q.m.visible = false;
