@@ -1061,8 +1061,18 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     const nMat = new THREE.MeshStandardMaterial({ color: 0xff3b30, roughness: 0.4 });
     const sMat = new THREE.MeshStandardMaterial({ color: 0x2f7dff, roughness: 0.4 });
     const pivotMat = new THREE.MeshStandardMaterial({ color: 0xf7f9fc, roughness: 0.6 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffcda8, roughness: 0.55, metalness: 0.03, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
-    const fingerMat = new THREE.MeshStandardMaterial({ color: 0xff9b58, roughness: 0.5, metalness: 0.03, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    // 사실적인 피부: 은은한 광택 + 주름·잔결 무늬, 도선이 비쳐 보이도록 살짝 투명
+    const skinDetailTex = (function () {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        const g = cv.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2200; i++) { g.fillStyle = 'rgba(150,80,60,' + (0.02 + Math.random() * 0.05).toFixed(3) + ')'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 0.5 + Math.random() * 1.6, 0, 7); g.fill(); }
+        for (let i = 0; i < 60; i++) { g.strokeStyle = 'rgba(120,60,45,0.06)'; g.lineWidth = 0.8; const y = Math.random() * 256; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + 6, 170, y - 6, 256, y + 3); g.stroke(); }
+        const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
+    })();
+    const skinMat = new THREE.MeshPhysicalMaterial({ color: 0xdb977a, map: skinDetailTex, bumpMap: skinDetailTex, bumpScale: 0.004, roughness: 0.5, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.55, transparent: true, opacity: 0.9, depthWrite: true });
+    const fingerMat = skinMat;
+    const nailMat = new THREE.MeshPhysicalMaterial({ color: 0xe6b2a4, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15 });
 
     /* ---------------- 상태 ---------------- */
     const state = {
@@ -1610,6 +1620,136 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     /* ============================================================
        오른손 모델
        ============================================================ */
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+    const sstep = (a, b, x) => { const q = clampN((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    let rseed = 11;
+    const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+    const rr = (a, b) => a + (b - a) * rnd();
+    const LOW_TIER = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+    function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+        let x = px - cx, y = py - cy; const z = pz - cz;
+        if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+        const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+        const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+    }
+    function sdRC(px, py, pz, a, b, r1, r2) {
+        const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+        const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+        const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+        const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+        const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+        const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+        const k = Math.sign(rrd) * rrd * rrd * x2;
+        if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+        if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+        return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+    }
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const smax = (a, b, k) => -smin(-a, -b, k);
+    const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+    const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+    const prim = (P, x, y, z) => P.t === 'e' ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0], P.r[1], P.r[2], P.rz) : sdRC(x, y, z, P.a, P.b, P.r1, P.r2);
+    function unionSDF(list, mirror) {
+        return (x, y, z) => {
+            let d = 1e9;
+            for (const [P, k] of list) { const v = prim(P, x, y, z); d = k ? smin(d, v, k) : Math.min(d, v); }
+            if (mirror) { const ax = Math.abs(x); for (const [P, k] of mirror) d = smin(d, prim(P, ax, y, z), k); }
+            return d;
+        };
+    }
+    function surfaceNets(sdf, bmin, bmax, step) {
+        const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+        const F = new Float32Array(nx * ny * nz);
+        const BK = 4, bs = step * BK, gx = Math.ceil((nx - 1) / BK) + 1, gy = Math.ceil((ny - 1) / BK) + 1, gz = Math.ceil((nz - 1) / BK) + 1;
+        const G = new Float32Array(gx * gy * gz);
+        let q = 0;
+        for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) G[q++] = sdf(bmin[0] + i * bs, bmin[1] + j * bs, bmin[2] + k * bs);
+        const thr = bs * 2.2;
+        q = 0;
+        for (let k = 0; k < nz; k++) {
+            const z = bmin[2] + k * step, ck = Math.min(gz - 1, Math.round(k / BK));
+            for (let j = 0; j < ny; j++) {
+                const y = bmin[1] + j * step, cj = Math.min(gy - 1, Math.round(j / BK));
+                for (let i = 0; i < nx; i++) {
+                    const g = G[Math.min(gx - 1, Math.round(i / BK)) + gx * (cj + gy * ck)];
+                    F[q++] = (g > thr || g < -thr) ? g : sdf(bmin[0] + i * step, y, z);
+                }
+            }
+        }
+        const I = (i, j, k) => i + nx * (j + ny * k);
+        const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+        const cellV = new Int32Array(cx * cy * cz).fill(-1);
+        const C = (i, j, k) => i + cx * (j + cy * k);
+        const pos = [], v = new Float32Array(8);
+        const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        let nv = 0;
+        for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+            let mask = 0;
+            for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+            if (mask === 0 || mask === 255) continue;
+            let sx = 0, sy = 0, sz = 0, n = 0;
+            for (let e = 0; e < 12; e++) {
+                const a = EDGES[e][0], b = EDGES[e][1];
+                if ((v[a] < 0) === (v[b] < 0)) continue;
+                const t = v[a] / (v[a] - v[b]);
+                const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
+            }
+            pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+            cellV[C(i, j, k)] = nv++;
+        }
+        const idx = [];
+        const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+        for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        const P = new Float32Array(pos), h = step * 0.25;
+        for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+            const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+            const gxx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gyy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gzz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+            const g2 = gxx * gxx + gyy * gyy + gzz * gzz; if (g2 < 1e-8) continue;
+            const m = clampN(d / g2, -step, step);
+            P[s] -= gxx * m; P[s + 1] -= gyy * m; P[s + 2] -= gzz * m;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+    function canvasTex(w, h, draw, repeat) {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        draw(cv.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (repeat) t.repeat.set(repeat[0], repeat[1]);
+        t.anisotropy = 4;
+        return t;
+    }
+    function sphericalUV(geo, c, ySpan) {
+        const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+            uv[2 * i] = Math.atan2(p.getX(i) - c.x, p.getZ(i) - c.z) / (2 * Math.PI) + 0.5;
+            uv[2 * i + 1] = (p.getY(i) - c.y) / ySpan + 0.5;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return geo;
+    }
+
     function buildHand() {
         const holder = new THREE.Group();
         handPivot = new THREE.Group();
@@ -1617,72 +1757,97 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
         const GR = 0.6;
         const g = new THREE.Group();
+        const D2R = THREE.MathUtils.degToRad;
+        const polar = (deg, r, y) => [Math.cos(D2R(deg)) * r, y, Math.sin(D2R(deg)) * r];
 
-        // 손바닥 (원통 껍질)
-        // 손바닥 (납작한 타원체)
-        const palmA = THREE.MathUtils.degToRad(206);
-        const palmG = new THREE.Group();
-        palmG.rotation.y = -palmA;
-        const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), skinMat);
-        palm.scale.set(0.3, 0.62, 0.54);
-        palm.position.set(GR + 0.02, 0.0, 0);
-        palmG.add(palm);
-        // 손등 살
-        const palmBack = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), skinMat);
-        palmBack.scale.set(0.26, 0.5, 0.46);
-        palmBack.position.set(GR + 0.28, 0.02, 0);
-        palmG.add(palmBack);
-        // 손목
-        const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.55, 16), skinMat);
-        wrist.position.set(GR + 0.14, -0.78, 0);
-        palmG.add(wrist);
-        g.add(palmG);
-
-        // 손가락 4개 (φ 감소 방향으로 감김)
-        const fingerYs = [0.42, 0.15, -0.12, -0.39];
-        const fingerEnd = [58, 50, 44, 40];
-        const fingerR = [GR + 0.03, GR + 0.05, GR + 0.04, GR + 0.02];
+        // ---- 손 전체를 하나의 매끈한 표면으로 조각한다 (도선을 감아쥔 오른손, '엄지 척' 주먹 모양) ----
+        //  · 손바닥: 가상의 손잡이 원통(반지름 GR)에 맞춰 휜 두툼한 판 (각도 ≈ 192°~252°)
+        //  · 네 손가락: 손바닥 가장자리(손가락 뿌리 관절)에서 시작해 원통을 감아 돈다 (검지가 맨 위)
+        //  · 엄지: 검지 쪽 엄지두덩에서 나와 도선을 따라 위(+Y)로 곧게 편다
+        //  · 아래팔: 손바닥 뒤꿈치에서 수평으로 뻗는다
+        const prims = [];
+        const RM = GR + 0.19;                         // 손바닥 판의 가운데 반지름
+        const TH_C = 222, TH_H = 29;                  // 손바닥 가운데 각도, 반폭(도)
+        function angDiff(a, b) { let d = a - b; while (d > 180) d -= 360; while (d < -180) d += 360; return d; }
+        function sdPalm(x, y, z) {
+            const r = Math.hypot(x, z), th = Math.atan2(z, x) * 180 / Math.PI;
+            const u = angDiff(th < 0 ? th + 360 : th, TH_C) * Math.PI / 180 * RM, v = y - 0.02, w = r - RM;
+            const taper = 1 - 0.12 * Math.max(0, u / (TH_H * Math.PI / 180 * RM));      // 뒤꿈치 쪽이 살짝 좁다
+            const hu = TH_H * Math.PI / 180 * RM, hv = 0.47 * taper, hw = 0.1, rad = 0.075;
+            const qx = Math.abs(u) - hu + rad, qy = Math.abs(v) - hv + rad, qz = Math.abs(w) - hw + rad;
+            return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - rad;
+        }
+        // 엄지두덩 · 새끼두덩 (손바닥의 두툼한 살)
+        prims.push([E(polar(240, RM + 0.02, 0.18), [0.2, 0.26, 0.18]), 0.1]);
+        prims.push([E(polar(244, RM + 0.0, -0.3), [0.16, 0.2, 0.15]), 0.1]);
+        // 손목 → 아래팔 (뒤꿈치에서 바깥쪽으로 수평)
+        const heel = new THREE.Vector3(...polar(250, RM + 0.04, -0.06));
+        const tang = new THREE.Vector3(-Math.sin(D2R(250)), 0, Math.cos(D2R(250))), radial = new THREE.Vector3(Math.cos(D2R(250)), 0, Math.sin(D2R(250)));
+        const wristP = heel.clone().addScaledVector(tang, 0.28).addScaledVector(radial, 0.12);
+        const armP = wristP.clone().addScaledVector(tang, 0.5).addScaledVector(radial, 0.16);
+        prims.push([RCn(heel.toArray(), wristP.toArray(), 0.3, 0.25), 0.16]);
+        prims.push([RCn(wristP.toArray(), armP.toArray(), 0.25, 0.3), 0.08]);
+        // 네 손가락: 뿌리 관절(너클) → 첫째·둘째·끝 마디
+        const fingerYs = [0.37, 0.125, -0.12, -0.355];
+        const fingerEnd = [78, 72, 72, 80];                  // 약 110° 감아쥔다 (새끼손가락이 가장 짧다)
+        const fingerW = [0.124, 0.13, 0.124, 0.11];          // 실제 손가락처럼 두툼하게 (옆 손가락과 맞닿는다)
+        const tipsInfo = [];
         fingerYs.forEach((yy, i) => {
-            const start = THREE.MathUtils.degToRad(184 - i * 2);
-            const end = THREE.MathUtils.degToRad(fingerEnd[i]);
-            const pts = [];
-            const steps = 14;
-            for (let k = 0; k <= steps; k++) {
-                const a = start + (end - start) * (k / steps);
-                const rr = fingerR[i] * (1 - 0.06 * (k / steps));
-                pts.push(new THREE.Vector3(Math.cos(a) * rr, yy - 0.03 * (k / steps), Math.sin(a) * rr));
-            }
-            const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
-            g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.068 - i * 0.005, 8, false), fingerMat));
-            const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.075 - i * 0.004, 10, 8), fingerMat);
-            knuckle.position.copy(pts[0]);
-            g.add(knuckle);
-            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.062 - i * 0.005, 10, 8), fingerMat);
-            tip.position.copy(pts[pts.length - 1]);
-            g.add(tip);
+            const a0 = 190, span = a0 - fingerEnd[i], fr = GR + 0.12 - 0.01 * i;
+            const ang = [a0, a0 - span * 0.45, a0 - span * 0.76, fingerEnd[i]];
+            const joints = ang.map((a, k) => polar(a, fr - 0.015 * k, yy - 0.025 * k));
+            const knuck = polar(196, RM + 0.06, yy);
+            prims.push([RCn(knuck, joints[0], fingerW[i] * 1.18, fingerW[i] * 1.05), 0.06]);
+            prims.push([E(knuck, [fingerW[i] * 1.2, fingerW[i] * 1.15, fingerW[i] * 1.2]), 0.05]);         // 너클 볼록함
+            const rads = [fingerW[i], fingerW[i] * 0.96, fingerW[i] * 0.91, fingerW[i] * 0.82];
+            for (let k = 0; k < 3; k++) prims.push([RCn(joints[k], joints[k + 1], rads[k], rads[k + 1]), 0.025]);
+            for (let k = 1; k < 3; k++) prims.push([E(joints[k], [rads[k] * 1.06, rads[k] * 1.06, rads[k] * 1.06]), 0.02]);   // 마디 주름 볼록함
+            tipsInfo.push({ a: fingerEnd[i] + 9, r: fr - 0.045, y: yy - 0.075, w: rads[3] });
         });
+        // 엄지 (엄지두덩 → 첫마디 → 끝마디, 도선을 따라 위로)
+        const thumbEnd = new THREE.Vector3(Math.cos(D2R(226)) * (GR + 0.34), 0.78, Math.sin(D2R(226)) * (GR + 0.34));
+        const tB = polar(238, RM + 0.06, 0.22), tM = polar(231, GR + 0.3, 0.46), tI = polar(227, GR + 0.33, 0.64);
+        prims.push([RCn(tB, tM, 0.15, 0.128), 0.07]);
+        prims.push([RCn(tM, tI, 0.122, 0.112), 0.025]);
+        prims.push([RCn(tI, thumbEnd.toArray(), 0.112, 0.098), 0.02]);
+        const primSDF = unionSDF(prims);
+        const handSDF = (x, y, z) => smin(sdPalm(x, y, z), primSDF(x, y, z), 0.12);
 
-        // 엄지 (+Y 방향)
-        const thumbStart = new THREE.Vector3(
-            Math.cos(THREE.MathUtils.degToRad(212)) * (GR + 0.06), -0.42,
-            Math.sin(THREE.MathUtils.degToRad(212)) * (GR + 0.06)
-        );
-        const thumbEnd = new THREE.Vector3(
-            Math.cos(THREE.MathUtils.degToRad(226)) * (GR + 0.34), 0.78,
-            Math.sin(THREE.MathUtils.degToRad(226)) * (GR + 0.34)
-        );
-        const thumbCurve = new THREE.CatmullRomCurve3([
-            thumbStart,
-            thumbStart.clone().lerp(thumbEnd, 0.45),
-            thumbEnd
-        ]);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(thumbCurve, 20, 0.095, 8, false), fingerMat));
-        const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), fingerMat);
-        thumbTip.position.copy(thumbEnd);
-        g.add(thumbTip);
+        const step = LOW_TIER ? 0.034 : 0.024;
+        const geo = surfaceNets(handSDF, [-1.25, -0.8, -1.8], [1.0, 1.05, 1.05], step);
+        const hand = new THREE.Mesh(geo, skinMat);
+        hand.renderOrder = 5;
+        g.add(hand);
+
+        // 손톱: 손가락 끝의 손등 쪽(원통 바깥쪽)에 반쯤 묻힌 납작한 판
+        const nailGeo = new THREE.SphereGeometry(1, 18, 12);
+        tipsInfo.forEach((t) => {
+            const n = new THREE.Mesh(nailGeo, nailMat);
+            const out = new THREE.Vector3(Math.cos(D2R(t.a)), 0, Math.sin(D2R(t.a)));
+            n.position.copy(new THREE.Vector3(...polar(t.a, t.r, t.y))).addScaledVector(out, t.w * 0.72);
+            n.lookAt(n.position.clone().add(out));
+            n.scale.set(t.w * 0.95, t.w * 0.76, t.w * 0.26);          // 손가락 길이 방향(가로)으로 길쭉한 손톱
+            g.add(n);
+        });
+        const tOut = new THREE.Vector3(Math.cos(D2R(226)), 0, Math.sin(D2R(226)));
+        const tn = new THREE.Mesh(nailGeo, nailMat);
+        tn.position.copy(thumbEnd).addScaledVector(tOut, 0.065).add(new THREE.Vector3(0, -0.035, 0));
+        tn.lookAt(tn.position.clone().add(tOut));
+        tn.scale.set(0.08, 0.098, 0.026);
+        g.add(tn);
+
+        // 소매 (아래팔 끝을 덮는 셔츠 소매)
+        const sleeveDir = armP.clone().sub(wristP).normalize();
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.37, 0.9, 28, 1, false), new THREE.MeshPhysicalMaterial({ color: 0x5b7fae, roughness: 0.78, sheen: new THREE.Color(0x9fb9dd) }));
+        sleeve.position.copy(armP).addScaledVector(sleeveDir, 0.29);
+        sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), sleeveDir);
+        g.add(sleeve);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 10, 32), new THREE.MeshPhysicalMaterial({ color: 0x4a6b96, roughness: 0.7 }));
+        cuff.position.copy(armP).addScaledVector(sleeveDir, -0.16);
+        cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sleeveDir);
+        g.add(cuff);
 
         handPivot.add(g);
-
         // 엄지 방향 화살표 (빨강)
         const tDir = thumbEnd.clone().normalize();
         const redMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
