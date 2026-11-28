@@ -155,13 +155,72 @@
         body.dark-mode #infoCard .info-text { color: #d5dbe6; }
         body.dark-mode #loadingVeil { background: #0f1218; }
 
-        /* 좁은 화면(≤600px): 이 페이지는 상단 실시간 카드가 넓어 제목 캡슐 자리가 없어,
-           제목이 0px로 잘린 빈 흰 캡슐만 남는다 → 캡슐을 숨긴다.
-           아래쪽 조작 안내는 [전체화면] 버튼과 51px 겹쳐 끝이 가려지고, 휠·우클릭 안내는
-           터치 화면에 해당하지 않으므로 함께 숨긴다. */
+        /* ================= 모바일 레이아웃 (≤900px) =================
+           아이폰 세로(390×844)에서 상단 유틸 행·실시간 카드가 한 글자 폭으로
+           찌그러지고, 조절 패널이 3D 화면을 과하게 덮던 문제를 바로잡는다.
+           (공용 ui-layout.css·i18n.js 규칙보다 우선하도록 선택자를 올려 쓴다) */
+        @media (max-width: 900px) {
+            .top-left-bar {
+                top: max(8px, env(safe-area-inset-top));
+                left: max(10px, env(safe-area-inset-left));
+                gap: 6px;
+            }
+            .top-left-bar .back-btn { padding: 8px 13px; font-size: 13px; }
+            html body .top-right-bar {
+                top: max(8px, env(safe-area-inset-top)) !important;
+                right: max(8px, env(safe-area-inset-right)) !important;
+                gap: 6px !important;
+                max-width: calc(100vw - 16px) !important;
+            }
+            .icon-btn { width: 34px; height: 34px; font-size: 15px; }
+            body .data-card { gap: 10px; padding: 6px 12px; border-radius: 15px; }
+            body .data-label { font-size: 9px; }
+            body .data-value { font-size: 12px; }
+            body .data-sep { height: 22px; }
+            /* 휠·우클릭 안내는 터치 화면에 해당하지 않고 3D 화면만 가린다 */
+            #boardHelp { display: none !important; }
+
+            html body .side-ctrl-panel {
+                width: 178px !important;
+                padding: 8px !important;
+                gap: 6px !important;
+                border-radius: 16px !important;
+            }
+            html body .side-ctrl-panel .panel-title { font-size: 11px !important; padding-bottom: 3px !important; }
+            html body .side-ctrl-panel .mode-grid { gap: 5px; }
+            html body .side-ctrl-panel .mode-chip { padding: 6px 3px; font-size: 10px; border-radius: 9px; }
+            html body .side-ctrl-panel .ctrl-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 5px !important;
+            }
+            html body .side-ctrl-panel .control-tab-btn {
+                min-height: 42px !important; padding: 4px 2px !important;
+                font-size: 10px !important; border-radius: 11px !important;
+            }
+            html body .side-ctrl-panel .control-tab-btn span:first-child { font-size: 15px !important; }
+
+            /* 부위 설명 카드는 조절 패널 위에 전체 폭으로 띄운다 */
+            #infoCard {
+                left: max(8px, env(safe-area-inset-left));
+                right: max(8px, env(safe-area-inset-right));
+                bottom: calc(58px + env(safe-area-inset-bottom));
+                width: auto; max-width: none; z-index: 70;
+            }
+        }
+
+        /* 아이폰 세로(≤600px): 제목 캡슐 자리가 없어 숨기고,
+           실시간 카드는 상단 유틸 아래 한 줄 띠로 펼쳐 값이 잘리지 않게 한다. */
         @media (max-width: 600px) {
             .top-left-bar .tag-badge { display: none !important; }
-            #boardHelp { display: none !important; }
+            html body .top-right-bar { width: calc(100vw - 16px) !important; }
+            html body .top-right-bar > .data-card {
+                width: 100% !important; justify-content: space-around !important;
+                padding: 6px 10px !important;
+            }
+            html body .top-right-bar > .data-card .data-item { flex: 1 1 0; min-width: 0; }
+            html body .top-right-bar > .data-card .data-value {
+                white-space: normal; text-align: center; line-height: 1.15;
+            }
         }
     </style>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1206,7 +1265,7 @@ function addLabel(text, anchor, pos, opt) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     sp.scale.set(cv.width * wpp, cv.height * wpp, 1); sp.position.copy(pos); sp.renderOrder = 60;
     labelGroup.add(sp);
-    let line = null;
+    let line = null, lineHome = null;
     if (anchor) {
         const dir = pos.clone().sub(anchor);
         if (dir.length() > 0.001) {
@@ -1214,9 +1273,11 @@ function addLabel(text, anchor, pos, opt) {
             const end = pos.clone().sub(dir.clone().normalize().multiplyScalar(Math.min(shrink, dir.length() * 0.85)));
             line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([anchor.clone(), end]), new THREE.LineBasicMaterial({ color: 0x90a2b6, transparent: true, opacity: 0.8, depthTest: false }));
             line.renderOrder = 55; labelGroup.add(line);
+            lineHome = [anchor.clone(), end.clone()];
         }
     }
-    LABELS.push({ sp, base: sp.scale.clone(), line, valveOnly: !!opt.valveOnly, extOnly: !!opt.extOnly, zoomOnly: !!opt.zoomOnly, group: opt.group || 'heart',
+    LABELS.push({ sp, base: sp.scale.clone(), line, lineHome, anchor: anchor ? anchor.clone() : null, home: pos.clone(),
+        valveOnly: !!opt.valveOnly, extOnly: !!opt.extOnly, zoomOnly: !!opt.zoomOnly, group: opt.group || 'heart',
         args: { text, color: opt.color || '#122233', bg: opt.bg || 'rgba(255,255,255,0.9)', fs, scale: opt.scale || 0.72 } });
     return sp;
 }
@@ -1234,9 +1295,10 @@ function refreshLabelTextures() {
         r.sp.material.map = tex; r.sp.material.needsUpdate = true;
         const wpp = 0.0052 * a.scale; r.base.set(cv.width * wpp, cv.height * wpp, 1); r.sp.scale.copy(r.base);
     });
+    scheduleLabelLayout();
 }
 // 교환 화살표 (그림 3처럼 산소·이산화 탄소가 오가는 방향)
-function arrowSprite(text, color, pos, flip, group, sep) {
+function arrowSprite(text, color, pos, flip, group, sep, anchor) {
     // 폰트가 나중에 도착해도 다시 그릴 수 있도록 그리기를 함수로 둔다
     const draw = () => {
         const cv = document.createElement('canvas'); cv.width = 680; cv.height = 150;
@@ -1253,7 +1315,17 @@ function arrowSprite(text, color, pos, flip, group, sep) {
     const t = new THREE.CanvasTexture(draw()); t.encoding = THREE.sRGBEncoding;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false }));
     sp.scale.set(4.4, 0.97, 1); sp.position.copy(pos); sp.renderOrder = 58; labelGroup.add(sp);
-    LABELS.push({ sp, base: sp.scale.clone(), line: null, group, isArrow: true, redraw: draw, basePos: pos.clone(), sep: sep || 0 });
+    let line = null, lineHome = null;
+    if (anchor) {
+        const dir = pos.clone().sub(anchor);
+        if (dir.length() > 0.001) {
+            const end = pos.clone().sub(dir.clone().normalize().multiplyScalar(Math.min(0.5, dir.length() * 0.6)));
+            line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([anchor.clone(), end]), new THREE.LineBasicMaterial({ color: 0x90a2b6, transparent: true, opacity: 0.8, depthTest: false }));
+            line.renderOrder = 55; labelGroup.add(line);
+            lineHome = [anchor.clone(), end.clone()];
+        }
+    }
+    LABELS.push({ sp, base: sp.scale.clone(), line, lineHome, anchor: anchor ? anchor.clone() : pos.clone(), home: pos.clone(), group, isArrow: true, lineMobileOnly: true, redraw: draw, basePos: pos.clone(), sep: sep || 0 });
 }
 
 // =====================================================================
@@ -1389,11 +1461,11 @@ function build() {
     addLabel('건삭·유두근', V(0.6, -0.8, -0.2), V(1.5, -3.15, 0.8), { fs: 76, scale: 0.55, valveOnly: true, color: '#7a2b1e' });
     // 기체 교환 화살표
     const lx = lungs[-1].group.position.clone().add(lungs[-1].lobes[0].T);
-    arrowSprite('산소 → 혈액', '#ff4f9a', lx.clone().add(V(-1.9, 0.5, 0.9)), false, 'pulm', 1);
-    arrowSprite('혈액 → 이산화 탄소', '#2f8ff0', lx.clone().add(V(-1.9, -0.4, 0.9)), true, 'pulm', -1);
+    arrowSprite('산소 → 혈액', '#ff4f9a', lx.clone().add(V(-1.9, 0.5, 0.9)), false, 'pulm', 1, lx.clone());
+    arrowSprite('혈액 → 이산화 탄소', '#2f8ff0', lx.clone().add(V(-1.9, -0.4, 0.9)), true, 'pulm', -1, lx.clone());
     const hx = body.beds[2].center;
-    arrowSprite('산소·영양소 → 세포', '#ff4f9a', hx.clone().add(V(1.7, 0.75, 0.3)), false, 'sys', 1);
-    arrowSprite('세포 → 이산화 탄소·노폐물', '#2f8ff0', hx.clone().add(V(1.9, -0.1, 0.3)), true, 'sys', -1);
+    arrowSprite('산소·영양소 → 세포', '#ff4f9a', hx.clone().add(V(1.7, 0.75, 0.3)), false, 'sys', 1, hx.clone());
+    arrowSprite('세포 → 이산화 탄소·노폐물', '#2f8ff0', hx.clone().add(V(1.9, -0.1, 0.3)), true, 'sys', -1, hx.clone());
 }
 
 // =====================================================================
@@ -1408,12 +1480,175 @@ const FRAMES = {
 };
 const VIEW_DIR = V(0.24, 0.1, 1).normalize();
 let tween = null;
+
+/* ---------------------------------------------------------------------
+   모바일(≤900px) 프레이밍
+   세로 화면은 가로 시야가 좁아 예전 식(d×1.15/aspect×1.12)이 모형을
+   너무 멀리 밀어냈다. 상단 카드 아래 ~ 조절 패널 위의 실제 빈 공간을
+   재서 그 안에 모형을 꽉 차게 앉힌다. 데스크톱은 기존 값을 그대로 쓴다.
+   --------------------------------------------------------------------- */
+const MOBILE_BOX = {
+    all: [-8.05, -10.41, 2.77, 8.0],   // 인체 도해+심장+폐+대혈관 전체
+    sys: [-8.1, -10.4, 2.1, 2.8],
+    pulm: [-2.8, 2.4, 2.8, 8.0],
+    heart: [-1.9, -2.3, 1.85, 1.8]
+};
+function mobileUIon() { return window.innerWidth <= 900; }
+function viewRegion() {
+    const W = window.innerWidth, H = window.innerHeight;
+    const card = document.querySelector('.top-right-bar');
+    const panel = document.getElementById('sidePanel');
+    if (H >= W) {   // 세로: 상단 실시간 카드 아래 ~ 하단 조절 패널 위
+        const cardB = card ? card.getBoundingClientRect().bottom : 110;
+        const panelT = panel ? panel.getBoundingClientRect().top : H - 60;
+        return { l: 6, r: W - 6, t: Math.max(56, cardB + 6), b: Math.min(H - 6, panelT - 6) };
+    }
+    // 가로: 오른쪽 조절 패널이 시작되기 전까지
+    const panelL = panel ? panel.getBoundingClientRect().left : W - 240;
+    return { l: 8, r: Math.min(W - 8, panelL - 8), t: 8, b: H - 8 };
+}
+function frameFor(m) {
+    const F = FRAMES[m];
+    if (!mobileUIon()) {
+        const a = camera.aspect;
+        const d = F.d * Math.max(1, 1.15 / a) * (a < 1 ? 1.12 : 1);
+        return { t: F.t.clone(), d };
+    }
+    const b = MOBILE_BOX[m], R = viewRegion();
+    const W = window.innerWidth, H = window.innerHeight;
+    const vw = Math.max(140, R.r - R.l), vh = Math.max(140, R.b - R.t);
+    const halfH = Math.tan(camera.fov * Math.PI / 360);
+    const dH = (b[3] - b[1]) / 2 * 1.1 / (halfH * vh / H);
+    const dW = (b[2] - b[0]) / 2 * 1.08 / (halfH * camera.aspect * vw / W);
+    const d = Math.min(66, Math.max(6, Math.max(dH, dW)));
+    const wppY = 2 * halfH * d / H, wppX = wppY * camera.aspect;
+    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    return {
+        t: V(cx + (W / 2 - (R.l + vw / 2)) * wppX, cy + ((R.t + vh / 2) - H / 2) * wppY, F.t.z),
+        d
+    };
+}
 function frameMode(m, instant) {
-    const F = FRAMES[m], a = camera.aspect;
-    const d = F.d * Math.max(1, 1.15 / a) * (a < 1 ? 1.12 : 1);
-    const pos = F.t.clone().add(VIEW_DIR.clone().multiplyScalar(d));
-    if (instant) { camera.position.copy(pos); controls.target.copy(F.t); controls.update(); return; }
-    tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: F.t.clone(), k: 0 };
+    const f = frameFor(m);
+    const pos = f.t.clone().add(VIEW_DIR.clone().multiplyScalar(f.d));
+    if (instant) { tween = null; camera.position.copy(pos); controls.target.copy(f.t); controls.update(); scheduleLabelLayout(); return; }
+    tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: f.t.clone(), k: 0 };
+    scheduleLabelLayout();
+}
+
+/* ---------------------------------------------------------------------
+   모바일 3D 라벨: 화면 좌/우 열에 리더선으로 붙여 서로 덮지 않게 한다.
+   (폐(폐포)–산소→혈액, 폐정맥–대동맥, 온몸의 모세혈관–세포→이산화 탄소처럼
+    좁은 화면에서 글자가 겹쳐 깨지던 문제)
+   --------------------------------------------------------------------- */
+let labelLayoutRaf = 0;
+function scheduleLabelLayout() {
+    if (labelLayoutRaf) return;
+    labelLayoutRaf = requestAnimationFrame(() => { labelLayoutRaf = 0; layoutLabels(); });
+}
+const _lp = new THREE.Vector3(), _ld = new THREE.Vector3();
+function worldAtScreen(px, py, depth) {
+    _lp.set(px / window.innerWidth * 2 - 1, -(py / window.innerHeight * 2 - 1), 0.5).unproject(camera);
+    _lp.sub(camera.position).normalize().multiplyScalar(depth).add(camera.position);
+    return _lp.clone();
+}
+function setLabelLine(r, from, to) {
+    if (!r.line) return;
+    const pos = r.line.geometry.attributes.position;
+    _ld.subVectors(to, from);
+    const len = _ld.length();
+    if (len < 0.001) return;
+    const shrink = Math.min(r.sp.scale.y * 0.5 + 0.04, len * 0.85);
+    _ld.normalize().multiplyScalar(shrink);
+    pos.setXYZ(0, from.x, from.y, from.z);
+    pos.setXYZ(1, to.x - _ld.x, to.y - _ld.y, to.z - _ld.z);
+    pos.needsUpdate = true;
+    r.line.geometry.computeBoundingSphere();
+}
+function resetLabelLines() {
+    LABELS.forEach(r => {
+        if (!r.line || !r.lineHome) return;
+        const pos = r.line.geometry.attributes.position;
+        pos.setXYZ(0, r.lineHome[0].x, r.lineHome[0].y, r.lineHome[0].z);
+        pos.setXYZ(1, r.lineHome[1].x, r.lineHome[1].y, r.lineHome[1].z);
+        pos.needsUpdate = true;
+        r.line.geometry.computeBoundingSphere();
+    });
+}
+function layoutLabels() {
+    if (!LABELS.length) return;
+    if (!mobileUIon()) {
+        LABELS.forEach(r => {
+            r.sp.position.copy(r.home); r.sp.scale.copy(r.base).multiplyScalar(1);
+            if (r.line && r.lineMobileOnly) r.line.visible = false;
+        });
+        resetLabelLines();
+        return;
+    }
+    const W = window.innerWidth, H = window.innerHeight;
+    const R = viewRegion();
+    const cardEl = document.querySelector('.top-right-bar');
+    const headEl = document.querySelector('.top-left-bar');
+    const cardB = cardEl ? cardEl.getBoundingClientRect().bottom : 0;
+    const headB = headEl ? headEl.getBoundingClientRect().bottom : 0;
+    // 첫 5초 동안 뜨는 조작 안내도 비켜 간다 (안내가 사라지면 다시 배치한다)
+    const guideEl = document.getElementById('guide');
+    const guideB = (guideEl && !guideEl.classList.contains('hidden')) ? guideEl.getBoundingClientRect().bottom + 4 : 0;
+    const halfH = Math.tan(camera.fov * Math.PI / 360);
+    const depth = camera.position.distanceTo(controls.target);
+    const pxPerWorld = (2 * halfH * depth) / H;
+    const maxW = Math.min(W * 0.47, 186);
+    const targetH = Math.max(17, Math.min(23, (R.b - R.t) * 0.055));
+    const cols = { L: [], R: [] };
+    LABELS.forEach(r => {
+        if (!r.sp.visible) return;
+        const baseW = r.base.x / pxPerWorld, baseH = r.base.y / pxPerWorld;
+        const lines = r.args ? r.args.text.split('\n').length : 1;
+        let mult = (r.isArrow ? targetH * 1.55 : targetH * lines) / baseH;
+        if (baseW * mult > maxW) mult = maxW / baseW;
+        r.sp.scale.copy(r.base).multiplyScalar(mult);
+        const w = baseW * mult, h = baseH * mult;
+        const ref = r.anchor || r.home;
+        const ap = ref.clone().project(camera);
+        const ax = (ap.x * 0.5 + 0.5) * W, ay = (-ap.y * 0.5 + 0.5) * H;
+        let side;
+        if (r.anchor) {
+            const dx = r.home.x - r.anchor.x;
+            side = Math.abs(dx) > 0.6 ? (dx < 0 ? 'L' : 'R') : (ax < W / 2 ? 'L' : 'R');
+        } else {
+            // 폐순환·온몸순환 배지: 폐는 오른쪽, 온몸은 왼쪽에 붙인다
+            side = (r.args && r.args.text.indexOf('폐순환') >= 0) ? 'R' : 'L';
+        }
+        cols[side].push({ r, w, h, ay });
+    });
+    ['L', 'R'].forEach(side => {
+        const col = cols[side].sort((a, b) => a.ay - b.ay);
+        if (!col.length) return;
+        // 상단 헤더(또는 실시간 카드) 아래, 영역 바닥 위로만 쌓는다
+        const top = Math.max(R.t + 4, (side === 'R' ? cardB : headB) + 4, guideB);
+        const bottom = R.b - 4;
+        const avail = Math.max(80, bottom - top);
+        let sumH = col.reduce((s, i) => s + i.h, 0);
+        if (sumH > avail) {                    // 자리가 모자라면 글자를 조금 줄인다
+            const k = avail / sumH;
+            col.forEach(i => { i.r.sp.scale.multiplyScalar(k); i.h *= k; i.w *= k; });
+            sumH = avail;
+        }
+        const gap = col.length > 1
+            ? Math.min(64, Math.max(4, (avail - sumH) / (col.length - 1)))
+            : 0;
+        const total = sumH + gap * (col.length - 1);
+        let y = top + Math.max(0, (avail - total) / 2);
+        col.forEach(i => {
+            const px = side === 'L' ? R.l + i.w / 2 : R.r - i.w / 2;
+            const py = y + i.h / 2;
+            y += i.h + gap;
+            const p = worldAtScreen(px, py, depth);
+            i.r.sp.position.copy(p);
+            setLabelLine(i.r, i.r.anchor, p);
+            if (i.r.line) i.r.line.visible = true;
+        });
+    });
 }
 controls.addEventListener('start', () => { tween = null; });
 
@@ -1447,8 +1682,9 @@ function updateLabelVisibility() {
         else if (mode !== 'all' && r.group !== 'heart') on = on && r.group === mode;
         if (r.isArrow) on = on && mode !== 'heart';
         if (r.zoomOnly && mode === 'all') on = on && camDistNow < 15;
-        r.sp.visible = on; if (r.line) r.line.visible = on;
+        r.sp.visible = on; if (r.line) r.line.visible = on && !(r.lineMobileOnly && !mobileUIon());
     });
+    scheduleLabelLayout();
 }
 function applyCross() {
     document.getElementById('btn-cut').classList.toggle('active', cross);
@@ -1656,29 +1892,36 @@ function animate(now) {
         tween.k = Math.min(1, tween.k + dt * 1.4);
         const e = tween.k < 0.5 ? 2 * tween.k * tween.k : 1 - Math.pow(-2 * tween.k + 2, 2) / 2;
         camera.position.copy(tween.p0).lerp(tween.p1, e); controls.target.copy(tween.t0).lerp(tween.t1, e);
-        if (tween.k >= 1) tween = null;
+        if (tween.k >= 1) { tween = null; scheduleLabelLayout(); }
     }
 
     const camDist = camera.position.distanceTo(controls.target);
     camDistNow = camDist;
     const zb = camDist < 15; if (zb !== lastZoomBand) { lastZoomBand = zb; updateLabelVisibility(); }
-    const narrow = window.innerWidth < 600 ? 0.8 : 1;
-    const lf = Math.min(2.1, Math.max(0.42, camDist / 27)) * narrow;
-    LABELS.forEach(r => {
-        if (!r.sp.visible) return;
-        const s = r.isArrow || !r.line ? Math.max(0.6, lf) : lf;
-        r.sp.scale.copy(r.base).multiplyScalar(s);
-        // 교환 화살표는 쌍으로 놓여 있어, 확대되면 서로 덮친다 → 커진 만큼 위아래로 벌린다
-        if (r.isArrow && r.sep) r.sp.position.y = r.basePos.y + r.sep * Math.max(0, s - 1) * 0.9;
-    });
+    if (!mobileUIon()) {
+        const narrow = window.innerWidth < 600 ? 0.8 : 1;
+        const lf = Math.min(2.1, Math.max(0.42, camDist / 27)) * narrow;
+        LABELS.forEach(r => {
+            if (!r.sp.visible) return;
+            const s = r.isArrow || !r.line ? Math.max(0.6, lf) : lf;
+            r.sp.scale.copy(r.base).multiplyScalar(s);
+            // 교환 화살표는 쌍으로 놓여 있어, 확대되면 서로 덮친다 → 커진 만큼 위아래로 벌린다
+            if (r.isArrow && r.sep) r.sp.position.y = r.basePos.y + r.sep * Math.max(0, s - 1) * 0.9;
+        });
+    }
 
     controls.update();
     renderer.render(scene, camera);
 }
 
+let _lastW = window.innerWidth, _lastH = window.innerHeight;
 function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    // 화면이 세로↔가로로 돌아가면 프레이밍을 다시 잡는다 (확대·축소 중의 미세 변화는 유지)
+    const flipped = (w > h) !== (_lastW > _lastH) || (w <= 900) !== (_lastW <= 900);
+    _lastW = w; _lastH = h;
+    if (flipped && LABELS.length) frameMode(mode, true); else scheduleLabelLayout();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1704,8 +1947,8 @@ requestAnimationFrame(() => setTimeout(() => {
     window.__warmMs = Math.round(performance.now() - tWarm);
     applyCross();
     document.getElementById('loadingVeil').classList.add('done');
-    setTimeout(() => document.getElementById('guide').classList.add('hidden'), 5000);
-    window.__lab = { scene, renderer, setMode: m => document.querySelector('[data-mode="' + m + '"]').click(), cut: on => { cross = on; applyCross(); }, camera, controls, valves, routes };
+    setTimeout(() => { document.getElementById('guide').classList.add('hidden'); scheduleLabelLayout(); }, 5000);
+    window.__lab = { scene, renderer, LABELS, layoutLabels, frameFor, frameMode, setMode: m => document.querySelector('[data-mode="' + m + '"]').click(), cut: on => { cross = on; applyCross(); }, camera, controls, valves, routes };
     requestAnimationFrame(animate);
 }, 30));
 })();
