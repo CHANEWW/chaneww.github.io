@@ -426,7 +426,7 @@
   };
   R.rock = function (kind, o) {
     var t = R.rockTexture(kind, o);
-    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: (o && o.bump) || 0.02, color: (o && o.tint != null) ? o.tint : 0xffffff, roughness: kind === 'coal' ? 0.55 : 0.92, metalness: 0 });
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: (o && o.bump) || 0.02, color: (o && o.tint != null) ? o.tint : ({ limestone: 0xcfcfcf, granite: 0xdadada, tuff: 0xdadada }[kind] || 0xffffff), roughness: kind === 'coal' ? 0.55 : 0.92, metalness: 0 });
   };
 
   /* 비커 · 메스실린더 눈금 (투명 배경에 흰/검은 인쇄) — 원통 겉면에 덧씌운다 */
