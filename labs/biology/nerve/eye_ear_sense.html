@@ -937,8 +937,9 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
 
     function makeLabel(text, color, w) {
         var cv = document.createElement('canvas');
-        cv.width = 512; cv.height = 128;
+        cv.width = 1024; cv.height = 256;
         var g = cv.getContext('2d');
+        g.scale(2, 2);
         g.clearRect(0, 0, 512, 128);
         g.font = "bold 56px 'SeoulNamsan', -apple-system, sans-serif";
         g.textAlign = 'center';
@@ -963,13 +964,145 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         g.fillText(text, 256, 66);
         var tex = new THREE.CanvasTexture(cv);
         tex.minFilter = THREE.LinearFilter;
+        tex.anisotropy = 4;
         var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+        spr.renderOrder = 20;
         spr.scale.set(w, w * 0.25, 1);
         return spr;
     }
 
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+    const sstep = (a, b, x) => { const q = clampN((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    let rseed = 11;
+    const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+    const rr = (a, b) => a + (b - a) * rnd();
+    const LOW_TIER = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+    function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+        let x = px - cx, y = py - cy; const z = pz - cz;
+        if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+        const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+        const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+    }
+    function sdRC(px, py, pz, a, b, r1, r2) {
+        const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+        const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+        const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+        const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+        const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+        const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+        const k = Math.sign(rrd) * rrd * rrd * x2;
+        if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+        if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+        return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+    }
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const smax = (a, b, k) => -smin(-a, -b, k);
+    const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+    const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+    const prim = (P, x, y, z) => P.t === 'e' ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0], P.r[1], P.r[2], P.rz) : sdRC(x, y, z, P.a, P.b, P.r1, P.r2);
+    function unionSDF(list, mirror) {
+        return (x, y, z) => {
+            let d = 1e9;
+            for (const [P, k] of list) { const v = prim(P, x, y, z); d = k ? smin(d, v, k) : Math.min(d, v); }
+            if (mirror) { const ax = Math.abs(x); for (const [P, k] of mirror) d = smin(d, prim(P, ax, y, z), k); }
+            return d;
+        };
+    }
+    function surfaceNets(sdf, bmin, bmax, step) {
+        const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+        const F = new Float32Array(nx * ny * nz);
+        const BK = 4, bs = step * BK, gx = Math.ceil((nx - 1) / BK) + 1, gy = Math.ceil((ny - 1) / BK) + 1, gz = Math.ceil((nz - 1) / BK) + 1;
+        const G = new Float32Array(gx * gy * gz);
+        let q = 0;
+        for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) G[q++] = sdf(bmin[0] + i * bs, bmin[1] + j * bs, bmin[2] + k * bs);
+        const thr = bs * 2.2;
+        q = 0;
+        for (let k = 0; k < nz; k++) {
+            const z = bmin[2] + k * step, ck = Math.min(gz - 1, Math.round(k / BK));
+            for (let j = 0; j < ny; j++) {
+                const y = bmin[1] + j * step, cj = Math.min(gy - 1, Math.round(j / BK));
+                for (let i = 0; i < nx; i++) {
+                    const g = G[Math.min(gx - 1, Math.round(i / BK)) + gx * (cj + gy * ck)];
+                    F[q++] = (g > thr || g < -thr) ? g : sdf(bmin[0] + i * step, y, z);
+                }
+            }
+        }
+        const I = (i, j, k) => i + nx * (j + ny * k);
+        const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+        const cellV = new Int32Array(cx * cy * cz).fill(-1);
+        const C = (i, j, k) => i + cx * (j + cy * k);
+        const pos = [], v = new Float32Array(8);
+        const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        let nv = 0;
+        for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+            let mask = 0;
+            for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+            if (mask === 0 || mask === 255) continue;
+            let sx = 0, sy = 0, sz = 0, n = 0;
+            for (let e = 0; e < 12; e++) {
+                const a = EDGES[e][0], b = EDGES[e][1];
+                if ((v[a] < 0) === (v[b] < 0)) continue;
+                const t = v[a] / (v[a] - v[b]);
+                const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
+            }
+            pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+            cellV[C(i, j, k)] = nv++;
+        }
+        const idx = [];
+        const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+        for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        const P = new Float32Array(pos), h = step * 0.25;
+        for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+            const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+            const gxx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gyy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gzz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+            const g2 = gxx * gxx + gyy * gyy + gzz * gzz; if (g2 < 1e-8) continue;
+            const m = clampN(d / g2, -step, step);
+            P[s] -= gxx * m; P[s + 1] -= gyy * m; P[s + 2] -= gzz * m;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+    function canvasTex(w, h, draw, repeat) {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        draw(cv.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (repeat) t.repeat.set(repeat[0], repeat[1]);
+        t.anisotropy = 4;
+        return t;
+    }
+    function sphericalUV(geo, c, ySpan) {
+        const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+            uv[2 * i] = Math.atan2(p.getX(i) - c.x, p.getZ(i) - c.z) / (2 * Math.PI) + 0.5;
+            uv[2 * i + 1] = (p.getY(i) - c.y) / ySpan + 0.5;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return geo;
+    }
+
     /* ============================================================
-       A. 눈 모형
+       A. 눈 모형 (공막 혈관·홍채 결·모양체와 진대·안저·시신경)
        ============================================================ */
     var groupEye = new THREE.Group();
     scene.add(groupEye);
@@ -978,24 +1111,54 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     var RETINA = { normal: 1.85, myopia: 1.97, hyperopia: 1.73 };
     var EYE_R = { normal: 1.60, myopia: 1.70, hyperopia: 1.50 };
 
+    var scleraTex = canvasTex(512, 256, function (g, w, h) {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        function vessel(x, y, a, len, wd, d) {
+            var x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+            g.strokeStyle = 'rgba(200,40,50,' + (0.25 + wd * 0.1).toFixed(2) + ')'; g.lineWidth = wd;
+            g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + x2) / 2 + rr(-6, 6), (y + y2) / 2 + rr(-6, 6), x2, y2); g.stroke();
+            if (d < 4) { vessel(x2, y2, a + rr(0.2, 0.7), len * 0.7, wd * 0.7, d + 1); vessel(x2, y2, a - rr(0.2, 0.7), len * 0.7, wd * 0.7, d + 1); }
+        }
+        for (var i = 0; i < 10; i++) vessel(rnd() * w, rnd() * h, rnd() * 6.28, rr(30, 55), 1.6, 0);
+    });
     var scleraMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf2fbff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0,
+        color: 0xf6fbff, map: scleraTex, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0,
         clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false
     });
     var sclera = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 40), scleraMat);
     sclera.position.set(0, 0, 0);
     groupEye.add(sclera);
 
+    // 시신경 (안구 뒤쪽)
+    var opticNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 1.1, 20), new THREE.MeshPhysicalMaterial({ color: 0xf2d79b, roughness: 0.4, clearcoat: 0.5 }));
+    opticNerve.rotation.x = Math.PI / 2;
+    opticNerve.position.set(0.12, 0.05, -2.05);
+    groupEye.add(opticNerve);
+
+    // 홍채: 방사상 근육 결 · 동공 테두리
+    var irisTex = canvasTex(512, 512, function (g, w, h) {
+        var cx = w / 2, cy = h / 2;
+        var gr = g.createRadialGradient(cx, cy, 30, cx, cy, w / 2);
+        gr.addColorStop(0, '#3d2614'); gr.addColorStop(0.35, '#7a5230'); gr.addColorStop(0.8, '#5b3b21'); gr.addColorStop(1, '#2a1a0e');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        for (var i = 0; i < 520; i++) {
+            var a = rnd() * Math.PI * 2, r0 = rr(70, 120), r1 = rr(180, 250);
+            g.strokeStyle = rnd() < 0.5 ? 'rgba(190,140,80,0.22)' : 'rgba(30,15,5,0.25)'; g.lineWidth = rr(0.8, 2.2);
+            g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.quadraticCurveTo(cx + Math.cos(a + 0.08) * (r0 + r1) / 2, cy + Math.sin(a + 0.08) * (r0 + r1) / 2, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
+        }
+        g.strokeStyle = 'rgba(210,160,90,0.45)'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 128, 0, 7); g.stroke();
+    });
     var irisGroup = new THREE.Group();
-    var irisMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
-    var iris = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.62, 44), irisMat);
+    var irisMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: irisTex, roughness: 0.55, metalness: 0.02, side: THREE.DoubleSide });
+    var iris = new THREE.Mesh(new THREE.CircleGeometry(0.62, 64), irisMat);
     irisGroup.add(iris);
-    var pupilMat = new THREE.MeshBasicMaterial({ color: 0x05070c });
-    var pupil = new THREE.Mesh(new THREE.CircleGeometry(0.26, 40), pupilMat);
-    pupil.position.z = -0.004;
+    var pupilMat = new THREE.MeshBasicMaterial({ color: 0x04060a });
+    var pupil = new THREE.Mesh(new THREE.CircleGeometry(1, 48), pupilMat);
+    pupil.scale.setScalar(0.2);
+    pupil.position.z = 0.003;
     irisGroup.add(pupil);
-    var corneaMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f4ff, transparent: true, opacity: 0.28, roughness: 0.03, clearcoat: 1, depthWrite: false });
-    var cornea = new THREE.Mesh(new THREE.SphereGeometry(0.66, 30, 20, 0, Math.PI * 2, 0, Math.PI * 0.42), corneaMat);
+    var corneaMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f6ff, transparent: true, opacity: 0.24, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false });
+    var cornea = new THREE.Mesh(new THREE.SphereGeometry(0.66, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.42), corneaMat);
     cornea.rotation.x = Math.PI / 2;
     cornea.position.z = 0.02;
     irisGroup.add(cornea);
@@ -1003,13 +1166,36 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     groupEye.add(irisGroup);
 
     var lensMat = new THREE.MeshPhysicalMaterial({
-        color: 0xa9e3ff, transparent: true, opacity: 0.55, roughness: 0.08, metalness: 0,
-        clearcoat: 1, depthWrite: false
+        color: 0xbfe9ff, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false
     });
-    var lensMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 22), lensMat);
+    var lensMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), lensMat);
     lensMesh.scale.set(0.40, 0.44, 0.15);
     lensMesh.position.set(0, 0, LZ);
     groupEye.add(lensMesh);
+
+    // 모양체(근육 고리)와 진대(섬유): 가까이 볼 때 모양체근이 수축 → 진대가 느슨 → 수정체가 두꺼워짐
+    var ciliary = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 14, 64), new THREE.MeshPhysicalMaterial({ color: 0x8a3a2c, roughness: 0.4, clearcoat: 0.6 }));
+    ciliary.position.set(0, 0, LZ);
+    groupEye.add(ciliary);
+    var ZON = 48;
+    var zonuleGeo = new THREE.BufferGeometry();
+    zonuleGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ZON * 2 * 3), 3));
+    var zonules = new THREE.LineSegments(zonuleGeo, new THREE.LineBasicMaterial({ color: 0xf3e2c8, transparent: true, opacity: 0.85 }));
+    zonules.frustumCulled = false;
+    groupEye.add(zonules);
+    var eyeVis = { accom: 0, accomT: 0, pupil: 0.2, pupilT: 0.2, lensZ: 0.13, lensZT: 0.13 };
+    function updateCiliary() {
+        var ringR = 0.62 - 0.06 * eyeVis.accom;
+        ciliary.scale.setScalar(ringR / 0.62);
+        var a = zonuleGeo.attributes.position.array, lx = lensMesh.scale.x * 0.98, ly = lensMesh.scale.y * 0.98;
+        for (var i = 0; i < ZON; i++) {
+            var t = i / ZON * Math.PI * 2, c = Math.cos(t), s2 = Math.sin(t), zo = (i % 2 ? 0.03 : -0.03);
+            a[i * 6] = c * lx; a[i * 6 + 1] = s2 * ly; a[i * 6 + 2] = LZ + zo;
+            a[i * 6 + 3] = c * (ringR - 0.07); a[i * 6 + 4] = s2 * (ringR - 0.07); a[i * 6 + 5] = LZ + zo * 1.6;
+        }
+        zonuleGeo.attributes.position.needsUpdate = true;
+    }
 
     /* 망막 (캔버스 텍스처) */
     var retinaCv = document.createElement('canvas');
@@ -1020,12 +1206,26 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     var retinaScreen = new THREE.Mesh(new THREE.CircleGeometry(0.62, 44), retinaMat);
     groupEye.add(retinaScreen);
 
+    // 안저: 망막 혈관 · 시신경 원판 · 황반
+    var fundusTex = canvasTex(512, 256, function (g, w, h) {
+        g.fillStyle = '#d9826b'; g.fillRect(0, 0, w, h);
+        for (var i = 0; i < 600; i++) { g.fillStyle = 'rgba(150,50,40,0.08)'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(3, 12), 0, 7); g.fill(); }
+        var dx = w * 0.56, dy = h * 0.5;
+        g.fillStyle = '#f3d79a'; g.beginPath(); g.arc(dx, dy, 14, 0, 7); g.fill();
+        g.fillStyle = 'rgba(120,40,30,0.45)'; g.beginPath(); g.arc(w * 0.47, h * 0.5, 12, 0, 7); g.fill();
+        for (var k = 0; k < 8; k++) {
+            var a = k / 8 * Math.PI * 2, x = dx, y = dy; g.strokeStyle = k % 2 ? 'rgba(140,20,30,0.7)' : 'rgba(170,40,40,0.6)'; g.lineWidth = 2.6;
+            g.beginPath(); g.moveTo(x, y);
+            for (var sgi = 0; sgi < 6; sgi++) { a += rr(-0.4, 0.4); x += Math.cos(a) * 22; y += Math.sin(a) * 14; g.lineTo(x, y); }
+            g.stroke();
+        }
+    });
     var retinaBack = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 32, 24),
-        new THREE.MeshStandardMaterial({ color: 0xd98da0, roughness: 0.85, side: THREE.BackSide, transparent: true, opacity: 0.16, depthWrite: false })
+        new THREE.SphereGeometry(1, 40, 28, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, map: fundusTex, roughness: 0.8, side: THREE.BackSide, transparent: true, opacity: 0.38, depthWrite: false })
     );
+    retinaBack.rotation.x = -Math.PI / 2;
     groupEye.add(retinaBack);
-
     /* 결상점 */
     var focusDot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
     groupEye.add(focusDot);
@@ -1067,7 +1267,20 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         color: 0xbfe6ff, transparent: true, opacity: 0.30, roughness: 0.03, metalness: 0,
         clearcoat: 1, side: THREE.DoubleSide, depthWrite: false
     });
-    var glassLens = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), glassMat);
+    function lensShape(edge, center) {           // 가장자리·가운데 두께로 만든 렌즈 (오목: 가장자리가 두꺼움, 볼록: 가운데가 두꺼움)
+        var prof = [];
+        for (var i = 0; i <= 16; i++) { var r = i / 16; prof.push(new THREE.Vector2(r, center + (edge - center) * r * r)); }
+        for (var j = 16; j >= 0; j--) { var r2 = j / 16; prof.push(new THREE.Vector2(r2, -(center + (edge - center) * r2 * r2))); }
+        var g = new THREE.LatheGeometry(prof, 48);
+        g.rotateX(Math.PI / 2);
+        g.computeVertexNormals();
+        return g;
+    }
+    var glassLens = new THREE.Group();
+    var glassConcave = new THREE.Mesh(lensShape(1.0, 0.25), glassMat);
+    var glassConvex = new THREE.Mesh(lensShape(0.15, 1.0), glassMat);
+    var glassFrame = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.04, 10, 64), new THREE.MeshPhysicalMaterial({ color: 0x2f3542, roughness: 0.3, metalness: 0.7, clearcoat: 0.6 }));
+    glassLens.add(glassConcave, glassConvex, glassFrame);
     glassLens.scale.set(0.52, 0.58, 0.09);
     // 안경은 각막 정점(최대 z≈2.08, 근시)보다 항상 바깥쪽에 둔다
     var GLASS_Z = 2.16;
@@ -1099,32 +1312,74 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     var headGroup = new THREE.Group();
     groupEar.add(headGroup);
 
-    var headMat = new THREE.MeshPhysicalMaterial({
-        color: 0xdfe9f5, transparent: true, opacity: 0.07, roughness: 0.3, clearcoat: 1,
-        side: THREE.DoubleSide, depthWrite: false
+    // 머리: 반투명 X-ray 피부 (속의 귀 구조가 비쳐 보인다)
+    var headMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { uCol: { value: new THREE.Color(0.96, 0.8, 0.7) } },
+        vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+        fragmentShader: 'uniform vec3 uCol; varying vec3 vN; varying vec3 vV; void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.), 2.2); float dif = max(dot(n, normalize(vec3(0.45, 0.75, 0.6))), 0.) * 0.5 + 0.55; gl_FragColor = vec4(uCol * dif + vec3(1.0, 0.55, 0.42) * f * 0.3, 0.04 + 0.42 * f); }'
     });
-    var head = new THREE.Mesh(new THREE.SphereGeometry(1.34, 44, 30), headMat);
-    head.scale.set(1.0, 1.1, 1.02);
+    var head = new THREE.Mesh(surfaceNets(unionSDF([
+        [E([0, 0.12, -0.05], [1.3, 1.42, 1.36]), 0],
+        [E([0, -0.55, 0.5], [0.85, 0.7, 0.8]), 0.4],
+        [E([0, -0.05, 1.28], [0.12, 0.28, 0.2]), 0.12],
+        [E([0, -0.95, 0.75], [0.42, 0.28, 0.4]), 0.25],
+        [RCn([0, -0.8, -0.3], [0, -1.9, -0.25], 0.55, 0.6), 0.35]
+    ], [[E([0.42, 0.2, 1.05], [0.3, 0.16, 0.12]), 0.2]]), [-1.6, -2.0, -1.6], [1.6, 1.65, 1.65], LOW_TIER ? 0.07 : 0.05), headMat);
+    head.renderOrder = 8;
     headGroup.add(head);
 
-    var skinMat = new THREE.MeshStandardMaterial({ color: 0xe9cbb8, roughness: 0.6 });
-    var nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 14), skinMat);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, -0.05, 1.32);
+    var skinMat = new THREE.MeshPhysicalMaterial({ color: 0xe9c2ab, roughness: 0.5, clearcoat: 0.3 });
+    var nose = new THREE.Group();
     headGroup.add(nose);
 
-    var earShell = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.075, 10, 22, Math.PI * 1.55), skinMat);
-    earShell.position.set(0.6, -0.06, 0.05);
-    earShell.rotation.y = Math.PI / 2;
-    earShell.rotation.z = 0.5;
+    // 바깥귀(귓바퀴): 둥글게 말린 가장자리 · 오목한 귓바퀴 안쪽 · 귓불
+    function pinnaSDF(x, y, z) {
+        var d = sdEll(x, y, z, 0, 0, 0, 0.07, 0.34, 0.22, 0);
+        d = smin(d, sdEll(x, y, z, 0.02, -0.3, 0.02, 0.06, 0.1, 0.09, 0), 0.05);          // 귓불
+        var rimA = 0, best = 1e9;
+        for (var k = 0; k < 14; k++) {                                                      // 귓바퀴 테두리(이륜)
+            var a = -0.6 + k / 13 * 3.6, a2 = -0.6 + (k + 1) / 13 * 3.6;
+            var p1 = [0.03, Math.sin(a) * 0.31, -Math.cos(a) * 0.2], p2 = [0.03, Math.sin(a2) * 0.31, -Math.cos(a2) * 0.2];
+            if (k < 13) best = Math.min(best, sdRC(x, y, z, p1, p2, 0.04, 0.04));
+        }
+        d = smin(d, best, 0.03);
+        d = smax(d, -sdEll(x, y, z, 0.09, -0.02, 0.02, 0.07, 0.13, 0.1, 0), 0.03);       // 귓바퀴 안쪽 오목(이갑개)
+        return d;
+    }
+    var pinnaGeo = surfaceNets(pinnaSDF, [-0.12, -0.45, -0.32], [0.16, 0.42, 0.3], 0.012);
+    var earShell = new THREE.Mesh(pinnaGeo, skinMat);
+    earShell.position.set(1.33, -0.02, -0.08);
+    earShell.rotation.y = -0.25;
     headGroup.add(earShell);
-    var earShell2 = earShell.clone();
-    earShell2.position.x = -0.6;
+    var earShell2 = new THREE.Mesh(pinnaGeo, skinMat);
+    earShell2.position.set(-1.33, -0.02, -0.08);
+    earShell2.rotation.y = Math.PI + 0.25;
     headGroup.add(earShell2);
 
     var innerEar = new THREE.Group();
     innerEar.position.set(0.38, 0.06, -0.06);
     headGroup.add(innerEar);
+
+    // 가운데귀: 바깥귀길 → 고막 → 귓속뼈(망치·모루·등자) → 달팽이관 쪽 난원창
+    var ossMat = new THREE.MeshPhysicalMaterial({ color: 0xf1e6cc, roughness: 0.4, clearcoat: 0.5 });
+    var earCanal = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(1.34, -0.04, -0.06), V3(1.2, -0.08, 0.0), V3(1.06, -0.12, 0.06)]), 20, 0.07, 14, false),
+        new THREE.MeshPhysicalMaterial({ color: 0xe6b5a0, roughness: 0.45, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+    headGroup.add(earCanal);
+    var eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.085, 28), new THREE.MeshPhysicalMaterial({ color: 0xf4d7c4, roughness: 0.3, clearcoat: 1, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    eardrum.position.set(1.05, -0.12, 0.065);
+    eardrum.rotation.y = Math.PI / 2 - 0.4;
+    headGroup.add(eardrum);
+    headGroup.add(new THREE.Mesh(surfaceNets(unionSDF([
+        [RCn([1.03, -0.08, 0.06], [0.98, -0.02, 0.07], 0.018, 0.026), 0],
+        [E([0.96, 0.0, 0.07], [0.035, 0.04, 0.03]), 0.02],
+        [RCn([0.95, -0.01, 0.07], [0.92, -0.08, 0.06], 0.02, 0.012), 0.015],
+        [RCn([0.92, -0.08, 0.06], [0.86, -0.09, 0.05], 0.012, 0.012), 0.01],
+        [E([0.85, -0.09, 0.05], [0.012, 0.025, 0.02]), 0.008]
+    ]), [0.78, -0.16, -0.02], [1.08, 0.08, 0.14], 0.006), ossMat));
+    // 청신경 (전정·달팽이관 → 뇌)
+    headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0.36, -0.06, 0.2), V3(0.12, -0.12, 0.12), V3(-0.25, -0.2, 0.05)]), 24, 0.05, 10, false),
+        new THREE.MeshPhysicalMaterial({ color: 0xf2cf72, roughness: 0.4, clearcoat: 0.5 })));
 
     var CANAL_R = 0.62;
     var canalMatH = new THREE.MeshPhysicalMaterial({
@@ -1139,8 +1394,12 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         var g = new THREE.Group();
         g.rotation.x = rotX;
         g.rotation.y = rotY;
-        var tube = new THREE.Mesh(new THREE.TorusGeometry(CANAL_R, 0.1, 10, 56, Math.PI * 1.58), mat);
+        var tube = new THREE.Mesh(new THREE.TorusGeometry(CANAL_R, 0.1, 14, 72, Math.PI * 1.58), mat);
         g.add(tube);
+        var amp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), mat);           // 팽대부(감각 털세포가 있는 부푼 곳)
+        amp.position.set(Math.cos(0.12) * CANAL_R, Math.sin(0.12) * CANAL_R, 0);
+        amp.scale.set(1, 1.2, 1);
+        g.add(amp);
 
         var parts = [];
         var pGeo = new THREE.SphereGeometry(0.026, 8, 6);
@@ -1179,8 +1438,8 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     for (var oi = 0; oi < 7; oi++) {
         var o = new THREE.Mesh(otGeo, otMat);
         var ang = (oi / 7) * Math.PI * 2;
-        var rr = 0.05 + (oi % 3) * 0.035;
-        o.userData.base = new THREE.Vector3(Math.cos(ang) * rr, 0, Math.sin(ang) * rr);
+        var orr = 0.05 + (oi % 3) * 0.035;
+        o.userData.base = new THREE.Vector3(Math.cos(ang) * orr, 0, Math.sin(ang) * orr);
         o.position.copy(o.userData.base);
         innerEar.add(o);
         otoliths.push(o);
@@ -1196,7 +1455,15 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             pts.push(new THREE.Vector3(Math.cos(ang) * rad, -0.06 - t * 0.14, Math.sin(ang) * rad + 0.4));
         }
         var curve = new THREE.CatmullRomCurve3(pts);
-        var geo = new THREE.TubeGeometry(curve, 110, 0.055, 8, false);
+        var geo = new THREE.TubeGeometry(curve, 140, 0.075, 14, false);
+        (function () {                                       // 바깥 고리는 굵고 꼭대기로 갈수록 가늘어진다
+            var p = geo.attributes.position;
+            for (var i = 0; i <= 140; i++) {
+                var c = curve.getPointAt(i / 140), f = 1 - 0.55 * i / 140;
+                for (var j = 0; j <= 14; j++) { var vi = i * 15 + j; p.setXYZ(vi, c.x + (p.getX(vi) - c.x) * f, c.y + (p.getY(vi) - c.y) * f, c.z + (p.getZ(vi) - c.z) * f); }
+            }
+            geo.computeVertexNormals();
+        })();
         var cochlea = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
             color: 0xf6b26b, transparent: true, opacity: 0.8, roughness: 0.2, clearcoat: 1, depthWrite: false
         }));
@@ -1330,17 +1597,14 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         // 동공 크기
         var pupilR = state.bright ? 0.20 : 0.44;
         state.pupil = pupilR;
-        pupil.geometry.dispose();
-        pupil.geometry = new THREE.CircleGeometry(pupilR, 40);
-        var irisInner = pupilR + 0.02;
-        iris.geometry.dispose();
-        iris.geometry = new THREE.RingGeometry(irisInner, 0.62, 44);
+        eyeVis.pupilT = pupilR;                              // 동공은 프레임마다 부드럽게 따라간다
         irisGroup.position.z = r * 0.80;
         irisGroup.scale.setScalar(r / 1.6 * 1.0);
 
         // 수정체 두께(가까운 곳 → 두꺼움)
         var accom = clamp((o.pEye - (1 / 1.85)) / (1 / 3.2), 0, 1);
-        lensMesh.scale.set(0.40, 0.44, 0.13 + 0.06 * accom);
+        eyeVis.lensZT = 0.13 + 0.06 * accom;                 // 수정체 두께도 부드럽게 변한다
+        eyeVis.accomT = accom;
 
         // 대상 위치 (가까운 곳: 각막 앞끝 z≈1.96~2.08과 안경 앞면 z≈2.30 밖으로 확실히 떨어뜨림)
         var visZ = state.far ? 2.9 : 2.42;
@@ -1354,6 +1618,8 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         glassLabelCx.visible = state.glass === 'convex';
         if (hasGlass) {
             glassLens.scale.set(0.52, 0.58, state.glass === 'concave' ? 0.05 : 0.14);
+            glassConcave.visible = state.glass === 'concave';
+            glassConvex.visible = state.glass === 'convex';
         }
 
         // 결상점
@@ -1625,10 +1891,18 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         lastT = now;
 
         if (state.tab === 'eye') {
+            // 동공 · 수정체 두께 · 모양체가 목표값으로 부드럽게 변한다
+            var kk = clamp(dt * 4.5, 0, 1);
+            eyeVis.pupil += (eyeVis.pupilT - eyeVis.pupil) * kk;
+            eyeVis.lensZ += (eyeVis.lensZT - eyeVis.lensZ) * kk;
+            eyeVis.accom += (eyeVis.accomT - eyeVis.accom) * kk;
+            pupil.scale.setScalar(eyeVis.pupil);
             // 수정체 미세 맥동
             var pulse = 1 + Math.sin(now * 0.0015) * 0.006;
             lensMesh.scale.x = 0.40 * pulse;
             lensMesh.scale.y = 0.44 * pulse;
+            lensMesh.scale.z = eyeVis.lensZ;
+            updateCiliary();
         } else {
             if (state.shake > 0) {
                 state.shake += dt * 7.2;
