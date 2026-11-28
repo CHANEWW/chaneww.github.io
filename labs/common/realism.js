@@ -415,11 +415,11 @@
     ' return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),',
     '            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }',
     'void main(){ vec3 p = normalize(vP)*uScale; float t = uTime*0.12;',
-    ' float g = n3(p*22.0 + vec3(t,t*0.7,-t))*0.45 + n3(p*45.0 - vec3(t*1.3))*0.35 + n3(p*5.0 + vec3(0.0,t*0.5,0.0))*0.2;',
+    ' float g = n3(p*11.0 + vec3(t,t*0.7,-t))*0.5 + n3(p*23.0 - vec3(t*1.3))*0.3 + n3(p*4.0 + vec3(0.0,t*0.5,0.0))*0.2;',
     ' float spot = smoothstep(0.78, 0.86, n3(p*1.6 + vec3(3.1)));',
-    ' float mu = clamp(dot(vN, vV), 0.0, 1.0); float limb = 0.42 + 0.58*pow(mu, 0.55);',
-    ' vec3 c = mix(uMid, uHot, 0.35 + 0.5*smoothstep(0.3, 0.75, g)); c = mix(c, uCool, (1.0-limb)*0.9);',
-    ' c *= limb * uBright; c *= 1.0 - spot*0.55;',
+    ' float mu = clamp(dot(vN, vV), 0.0, 1.0); float limb = 0.6 + 0.4*pow(mu, 0.5);',
+    ' vec3 c = mix(uMid, uHot, 0.15 + 0.6*smoothstep(0.3, 0.75, g)); c = mix(c, uCool, (1.0-limb)*1.2);',
+    ' c *= (0.75 + 0.25*limb) * uBright; c *= 1.0 - spot*0.45;',
     ' gl_FragColor = vec4(c, 1.0); }'
   ].join('\n');
   /* o.hot / o.mid / o.cool 로 별의 색(온도)을 바꿀 수 있다 */
@@ -427,8 +427,8 @@
     o = o || {};
     var m = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: { value: 0 }, uScale: { value: o.scale || 1.0 }, uBright: { value: o.bright || 1.15 },
-        uHot: { value: new THREE.Color(o.hot != null ? o.hot : 0xfff6d8) }, uMid: { value: new THREE.Color(o.mid != null ? o.mid : 0xffb733) }, uCool: { value: new THREE.Color(o.cool != null ? o.cool : 0xd2541a) }
+        uTime: { value: 0 }, uScale: { value: o.scale || 1.0 }, uBright: { value: o.bright || 1.08 },
+        uHot: { value: new THREE.Color(o.hot != null ? o.hot : 0xfffbe6) }, uMid: { value: new THREE.Color(o.mid != null ? o.mid : 0xffc53d) }, uCool: { value: new THREE.Color(o.cool != null ? o.cool : 0xff7a1c) }
       },
       vertexShader: sunVS, fragmentShader: sunFS
     });
@@ -436,6 +436,14 @@
     m.onBeforeCompile = function () { };
     m.userData.tick = function () { m.uniforms.uTime.value = (performance.now() - t0) / 1000; };
     return m;
+  };
+  /* 셰이더 대신 일반 재질에 쓰는 태양 표면 그림 (투명도 변화가 필요한 곳) */
+  R.sunTexture = function (W) {
+    W = W || 512; var H = W / 2, n = noise(W, H, [[48, 0.5], [120, 0.3], [10, 0.2]], 151);
+    return tex(paint(W, H, function (x, y) {
+      var v = n[y * W + x], k = 0.25 + 0.6 * Math.max(0, Math.min(1, (v - 0.3) / 0.45));
+      return [255, 197 + 55 * k, 61 + 170 * k * k];
+    }));
   };
   /* 태양 메시에 붙여 매 프레임 시간이 흐르도록 */
   R.animateSun = function (mesh) {
