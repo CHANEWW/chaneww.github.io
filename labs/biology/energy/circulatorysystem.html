@@ -618,7 +618,8 @@ const cutPlanes = [
     new THREE.Plane(V(0, 1, 0), -1.75), new THREE.Plane(V(0, -1, 0), -2.6)
 ];
 const clipMats = [];
-function clipped(m) { m.clipIntersection = true; clipMats.push(m); return m; }
+// 처음부터 클리핑 평면을 달아 둔다 → 단면 버튼을 눌러도 셰이더 재컴파일이 없다
+function clipped(m) { m.clipIntersection = true; m.clippingPlanes = cutPlanes; clipMats.push(m); return m; }
 
 const heartMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({
     color: 0xffffff, vertexColors: true, map: muscleTex, bumpMap: muscleBump, bumpScale: 0.022,
@@ -1431,7 +1432,7 @@ function updateLabelVisibility() {
 }
 function applyCross() {
     document.getElementById('btn-cut').classList.toggle('active', cross);
-    clipMats.forEach(m => { m.clippingPlanes = cross ? cutPlanes : null; m.needsUpdate = true; });
+    cutPlanes[0].constant = cross ? CUT_D : 1000; // 평면만 밀어내 상수 변경만으로 전환
     heart.cav.visible = cross; cap.visible = cross;
     heartGroup.children.forEach(o => { if (o.userData.isPap || o.userData.cutOnly) o.visible = cross; });
     chordae.visible = cross;
@@ -1665,6 +1666,14 @@ requestAnimationFrame(() => setTimeout(() => {
     const t0 = performance.now();
     build();
     window.__buildMs = Math.round(performance.now() - t0);
+    // 단면 전용 메시·셰이더를 로딩 화면이 걷히기 전에 미리 컴파일한다 (첫 전환 끊김 0회)
+    const tWarm = performance.now();
+    cutPlanes[0].constant = CUT_D;
+    [heart.cav, cap, chordae, ...valves.map(v => v.g)].concat(
+        heartGroup.children.filter(o => o.userData.isPap || o.userData.cutOnly)
+    ).forEach(o => { o.visible = true; });
+    renderer.compile(scene, camera);
+    window.__warmMs = Math.round(performance.now() - tWarm);
     applyMode(); applyCross(); frameMode('all', true);
     document.getElementById('loadingVeil').classList.add('done');
     setTimeout(() => document.getElementById('guide').classList.add('hidden'), 5000);
