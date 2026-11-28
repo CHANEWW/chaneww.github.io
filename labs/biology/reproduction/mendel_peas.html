@@ -14,6 +14,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
 <style>
 
 @font-face {
@@ -471,6 +472,7 @@ window.SVL = (function () {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    SVLReal.init(renderer);
 
     var controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -502,7 +504,7 @@ window.SVL = (function () {
     fill.position.set(-7, 6, -6);
     scene.add(fill);
 
-    var benchMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f3, roughness: 0.94, metalness: 0.02 });
+    var benchMat = SVLReal.grass({ repeat: [18, 12] }); benchMat.color.setHex(0x9fae92);
     var bench = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), benchMat);
     bench.rotation.x = -Math.PI / 2;
     bench.receiveShadow = true;
@@ -579,7 +581,7 @@ window.SVL = (function () {
     function applyTheme() {
         document.body.classList.toggle('dark-mode', isDark);
         scene.background = new THREE.Color(isDark ? DARK_BG : LIGHT_BG);
-        benchMat.color.setHex(isDark ? 0x16203a : 0xdfe8f3);
+        benchMat.color.setHex(isDark ? 0x4a5444 : 0x9fae92);
         hemi.intensity = isDark ? 0.42 : 0.78;
         key.intensity = isDark ? 0.82 : 1.05;
         fill.intensity = isDark ? 0.26 : 0.34;
@@ -657,20 +659,20 @@ window.SVL = (function () {
     /* ============================================================
        1. 밭과 식물
        ============================================================ */
-    var soilMat = new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.95, metalness: 0.0 });
+    var soilMat = new THREE.MeshStandardMaterial({ map: SVLReal.soilTexture(0x6b4b32, { repeat: [4, 1.5] }), color: 0xa89a8c, roughness: 0.97, metalness: 0.0 });
     var field = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.34, 3.3), soilMat);
     field.position.set(0, 0.17, 0.85);
     field.receiveShadow = true;
     field.castShadow = true;
     scene.add(field);
-    var bedEdge = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.12, 3.6), new THREE.MeshStandardMaterial({ color: 0x8a6244, roughness: 0.9 }));
+    var bedEdge = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.12, 3.6), SVLReal.wood(0x8a6244, { rings: 14, repeat: [3, 1] }));
     bedEdge.position.set(0, 0.06, 0.85);
     scene.add(bedEdge);
 
-    var stemMat = new THREE.MeshStandardMaterial({ color: 0x5b9e4a, roughness: 0.75 });
-    var leafMat = new THREE.MeshStandardMaterial({ color: 0x6cae55, roughness: 0.7, side: THREE.DoubleSide });
-    var flowerMat = new THREE.MeshStandardMaterial({ color: 0xf7f2f8, roughness: 0.6 });
-    var petalMat = new THREE.MeshStandardMaterial({ color: 0xe9b7d6, roughness: 0.6 });
+    var stemMat = new THREE.MeshPhysicalMaterial({ color: 0x5b9e4a, roughness: 0.5, clearcoat: 0.3 });
+    var leafMat = new THREE.MeshPhysicalMaterial({ color: 0x3f7f33, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.4, side: THREE.DoubleSide });   // 매끈한 완두 잎
+    var flowerMat = new THREE.MeshPhysicalMaterial({ color: 0xf7f2f8, roughness: 0.5, sheen: new THREE.Color(0xffffff) });
+    var petalMat = new THREE.MeshPhysicalMaterial({ color: 0xe9b7d6, roughness: 0.5, sheen: new THREE.Color(0xffe0f0) });
 
     function makePlant(x, z, scale, tag) {
         var g = new THREE.Group();
@@ -704,9 +706,21 @@ window.SVL = (function () {
         center.position.set(0, 1.93, 0);
         g.add(center);
 
-        /* 꼬투리 두 개 */
+        /* 덩굴손 (줄기를 감는 가는 나선) */
+        for (var tdx = 0; tdx < 3; tdx++) {
+            var tp = [];
+            for (var ti = 0; ti <= 40; ti++) { var tt = ti / 40, ta = tt * Math.PI * 5; tp.push(new THREE.Vector3((tdx % 2 ? 1 : -1) * (0.1 + tt * 0.25) + Math.cos(ta) * 0.05 * tt, 0.7 + tdx * 0.45 + tt * 0.25, Math.sin(ta) * 0.05 * tt)); }
+            var tendril = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tp), 40, 0.008, 5, false), stemMat);
+            g.add(tendril);
+        }
+        /* 꼬투리 두 개 (콩알이 비치는 울퉁불퉁한 꼬투리) */
+        var podGeo = (function () {
+            var pg = new THREE.SphereGeometry(0.2, 24, 14), pp = pg.attributes.position;
+            for (var q = 0; q < pp.count; q++) { var zz = pp.getZ(q) / 0.2; var bump = 1 + 0.12 * Math.abs(Math.sin(zz * Math.PI * 2.5)); pp.setX(q, pp.getX(q) * bump); pp.setY(q, pp.getY(q) * bump); }
+            pg.computeVertexNormals(); return pg;
+        })();
         for (var k = 0; k < 2; k++) {
-            var pod = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshStandardMaterial({ color: 0x7fb85f, roughness: 0.65 }));
+            var pod = new THREE.Mesh(podGeo, new THREE.MeshPhysicalMaterial({ color: 0x7fb85f, roughness: 0.4, clearcoat: 0.5 }));
             pod.scale.set(0.55, 0.22, 1.35);
             pod.position.set((k === 0 ? 1 : -1) * 0.24, 0.85 + k * 0.5, 0.12);
             pod.rotation.z = (k === 0 ? -1 : 1) * 0.4;
@@ -734,7 +748,7 @@ window.SVL = (function () {
         g2.computeVertexNormals();
         return g2;
     })();
-    function peaMaterial(color) { return new THREE.MeshStandardMaterial({ color: color, roughness: 0.55, metalness: 0.03 }); }
+    function peaMaterial(color) { return SVLReal.glossy(color, { roughness: 0.35, clearcoat: 0.7, env: 0.4 }); }   // 윤기 있는 완두콩
     var p1Seed = new THREE.Mesh(seedGeo, peaMaterial(0xf2c14e));
     p1Seed.position.set(-2.3, 0.58, 0.15);
     p1Seed.castShadow = true;
