@@ -886,32 +886,43 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         // --- 4. 텍스트 라벨 ---
         const LABEL_FONT = '"SeoulNamsan", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
         const labelRegistry = [];
-        function makeLabel(text, color, scale) {
-            const c = document.createElement('canvas');
-            c.width = 320; c.height = 96;
-            const ctx = c.getContext('2d');
+        // 라벨은 2배 해상도 캔버스에 그려 확대해도 글자가 깨지지 않게 한다
+        const LS = 2;
+        function paintLabel(ctx, w, text, color) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, w * LS, 96 * LS);
+            ctx.setTransform(LS, 0, 0, LS, 0, 0);
             ctx.fillStyle = 'rgba(255,255,255,0.88)';
             const r = 24;
             ctx.beginPath();
             ctx.moveTo(r, 6);
-            ctx.lineTo(320 - r, 6);
-            ctx.quadraticCurveTo(314, 6, 314, 6 + r * 0.6);
-            ctx.lineTo(314, 90 - r * 0.6);
-            ctx.quadraticCurveTo(314, 90, 320 - r, 90);
+            ctx.lineTo(w - r, 6);
+            ctx.quadraticCurveTo(w - 6, 6, w - 6, 6 + r * 0.6);
+            ctx.lineTo(w - 6, 90 - r * 0.6);
+            ctx.quadraticCurveTo(w - 6, 90, w - r, 90);
             ctx.lineTo(r, 90);
             ctx.quadraticCurveTo(6, 90, 6, 90 - r * 0.6);
             ctx.lineTo(6, 6 + r * 0.6);
             ctx.quadraticCurveTo(6, 6, r, 6);
             ctx.closePath();
             ctx.fill();
-            ctx.fillStyle = color || '#1c1c1e';
+            ctx.fillStyle = color;
             ctx.font = 'bold 40px ' + LABEL_FONT;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(text, 160, 50);
+            ctx.fillText(text, w / 2, 50);
+        }
+        function makeLabel(text, color, scale) {
+            const c = document.createElement('canvas');
+            c.width = 320 * LS; c.height = 96 * LS;
+            const ctx = c.getContext('2d');
+            paintLabel(ctx, 320, text, color || '#1c1c1e');
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
             const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-                map: new THREE.CanvasTexture(c), transparent: true, depthTest: false
+                map: tex, transparent: true, depthTest: false
             }));
+            sprite.renderOrder = 20;
             const s = scale || 1;
             sprite.scale.set(1.75 * s, 0.525 * s, 1);
             labelRegistry.push({ canvas: c, ctx: ctx, text: text, color: color || '#1c1c1e', sprite: sprite });
@@ -921,27 +932,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         /* 서울남산체 로드가 늦어도 3D 라벨이 서울남산체로 다시 그려지도록 */
         function redrawLabels() {
             labelRegistry.forEach(function (L) {
-                const cx = L.ctx, w = L.canvas.width;
-                cx.clearRect(0, 0, L.canvas.width, L.canvas.height);
-                cx.fillStyle = 'rgba(255,255,255,0.88)';
-                const r = 24;
-                cx.beginPath();
-                cx.moveTo(r, 6);
-                cx.lineTo(w - r, 6);
-                cx.quadraticCurveTo(w - 6, 6, w - 6, 6 + r * 0.6);
-                cx.lineTo(w - 6, 90 - r * 0.6);
-                cx.quadraticCurveTo(w - 6, 90, w - r, 90);
-                cx.lineTo(r, 90);
-                cx.quadraticCurveTo(6, 90, 6, 90 - r * 0.6);
-                cx.lineTo(6, 6 + r * 0.6);
-                cx.quadraticCurveTo(6, 6, r, 6);
-                cx.closePath();
-                cx.fill();
-                cx.fillStyle = L.color;
-                cx.font = 'bold 40px ' + LABEL_FONT;
-                cx.textAlign = 'center';
-                cx.textBaseline = 'middle';
-                cx.fillText(L.text, w / 2, 50);
+                paintLabel(L.ctx, L.canvas.width / LS, L.text, L.color);
                 if (L.sprite && L.sprite.material && L.sprite.material.map) L.sprite.material.map.needsUpdate = true;
             });
         }
@@ -952,179 +943,561 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         window.addEventListener('load', function () { setTimeout(redrawLabels, 400); });
 
         // =====================================================
-        //  왼쪽: 사람의 흉강 모형
+        //  공용 3D 도구 — 부호 거리 함수(SDF)로 몸·폐를 조각해 매끈한 메쉬로 만든다
+        // =====================================================
+        const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+        const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+        const sstep = (a, b, x) => { const t = clampN((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+        let rseed = 7;
+        const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+        const rr = (a, b) => a + (b - a) * rnd();
+        const LOW_TIER = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+
+        function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+            let x = px - cx, y = py - cy; const z = pz - cz;
+            if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+            const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+            const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+            return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+        }
+        function sdRC(px, py, pz, a, b, r1, r2) {
+            const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+            const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+            const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+            const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+            const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+            const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+            const k = Math.sign(rrd) * rrd * rrd * x2;
+            if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+            if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+            return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+        }
+        const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+        const smax = (a, b, k) => -smin(-a, -b, k);
+        const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+        const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+        function primJS(P, x, y, z) {
+            return P.t === 'e' ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0], P.r[1], P.r[2], P.rz) : sdRC(x, y, z, P.a, P.b, P.r1, P.r2);
+        }
+
+        // 표면 그물(Surface Nets) — 거친 격자로 먼저 훑어 표면 근처만 계산하므로 빠르다
+        function surfaceNets(sdf, bmin, bmax, step) {
+            const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+            const F = new Float32Array(nx * ny * nz);
+            const BK = 4, bs = step * BK, gx = Math.ceil((nx - 1) / BK) + 1, gy = Math.ceil((ny - 1) / BK) + 1, gz = Math.ceil((nz - 1) / BK) + 1;
+            const G = new Float32Array(gx * gy * gz);
+            let q = 0;
+            for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) G[q++] = sdf(bmin[0] + i * bs, bmin[1] + j * bs, bmin[2] + k * bs);
+            const thr = bs * 2.2;
+            q = 0;
+            for (let k = 0; k < nz; k++) {
+                const z = bmin[2] + k * step, ck = Math.min(gz - 1, Math.round(k / BK));
+                for (let j = 0; j < ny; j++) {
+                    const y = bmin[1] + j * step, cj = Math.min(gy - 1, Math.round(j / BK));
+                    for (let i = 0; i < nx; i++) {
+                        const g = G[Math.min(gx - 1, Math.round(i / BK)) + gx * (cj + gy * ck)];
+                        F[q++] = (g > thr || g < -thr) ? g : sdf(bmin[0] + i * step, y, z);
+                    }
+                }
+            }
+            const I = (i, j, k) => i + nx * (j + ny * k);
+            const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+            const cellV = new Int32Array(cx * cy * cz).fill(-1);
+            const C = (i, j, k) => i + cx * (j + cy * k);
+            const pos = [];
+            const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+            const v = new Float32Array(8);
+            let nv = 0;
+            for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+                let mask = 0;
+                for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+                if (mask === 0 || mask === 255) continue;
+                let sx = 0, sy = 0, sz = 0, n = 0;
+                for (let e = 0; e < 12; e++) {
+                    const a = EDGES[e][0], b = EDGES[e][1];
+                    if ((v[a] < 0) === (v[b] < 0)) continue;
+                    const t = v[a] / (v[a] - v[b]);
+                    const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                    sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
+                }
+                pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+                cellV[C(i, j, k)] = nv++;
+            }
+            const idx = [];
+            const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+            for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+                const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)];
+                if ((v0 < 0) === (v1 < 0)) continue;
+                const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+                if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+            }
+            for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+                const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)];
+                if ((v0 < 0) === (v1 < 0)) continue;
+                const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+                if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+            }
+            for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+                const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)];
+                if ((v0 < 0) === (v1 < 0)) continue;
+                const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+                if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+            }
+            const P = new Float32Array(pos), h = step * 0.25;
+            for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+                const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+                const gxx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gyy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gzz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+                const g2 = gxx * gxx + gyy * gyy + gzz * gzz;
+                if (g2 < 1e-8) continue;
+                const m = clampN(d / g2, -step, step);
+                P[s] -= gxx * m; P[s + 1] -= gyy * m; P[s + 2] -= gzz * m;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+            geo.setIndex(idx);
+            geo.computeVertexNormals();
+            return geo;
+        }
+        function canvasTex(w, h, draw, repeat) {
+            const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+            draw(cv.getContext('2d'), w, h);
+            const t = new THREE.CanvasTexture(cv);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            if (repeat) t.repeat.set(repeat[0], repeat[1]);
+            t.anisotropy = 4;
+            return t;
+        }
+        function sphericalUV(geo, cx, cy, cz, ySpan) {
+            const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+            for (let i = 0; i < p.count; i++) {
+                uv[2 * i] = Math.atan2(p.getX(i) - cx, p.getZ(i) - cz) / (2 * Math.PI) + 0.5;
+                uv[2 * i + 1] = (p.getY(i) - cy) / ySpan + 0.5;
+            }
+            geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        }
+        function tubeGeo(pts, r, opt) {
+            opt = opt || {};
+            const curve = (pts instanceof THREE.Curve) ? pts : new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+            const T = opt.seg || Math.max(8, Math.ceil(curve.getLength() * (opt.density || 40)));
+            const Rn = opt.rad || 10;
+            const g = new THREE.TubeGeometry(curve, T, r, Rn, false);
+            if (opt.rFn) {
+                const p = g.attributes.position;
+                for (let i = 0; i <= T; i++) {
+                    const u = i / T, c = curve.getPointAt(u), f = opt.rFn(u);
+                    for (let j = 0; j <= Rn; j++) {
+                        const vi = i * (Rn + 1) + j;
+                        p.setXYZ(vi, c.x + (p.getX(vi) - c.x) * f, c.y + (p.getY(vi) - c.y) * f, c.z + (p.getZ(vi) - c.z) * f);
+                    }
+                }
+            }
+            if (!opt.keepUV) g.deleteAttribute('uv');
+            return g;
+        }
+        function mergeGeos(list) {
+            let nv = 0, ni = 0;
+            list.forEach(g => { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
+            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni);
+            let ov = 0, oi = 0;
+            list.forEach(g => {
+                const c = g.attributes.position.count;
+                P.set(g.attributes.position.array, ov * 3);
+                if (g.attributes.normal) N.set(g.attributes.normal.array, ov * 3);
+                if (g.index) { const a = g.index.array; for (let k = 0; k < a.length; k++) I[oi + k] = a[k] + ov; oi += a.length; }
+                else { for (let k = 0; k < c; k++) I[oi + k] = ov + k; oi += c; }
+                ov += c; g.dispose();
+            });
+            const m = new THREE.BufferGeometry();
+            m.setAttribute('position', new THREE.BufferAttribute(P, 3));
+            m.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+            m.setIndex(new THREE.BufferAttribute(I, 1));
+            return m;
+        }
+
+        // =====================================================
+        //  왼쪽: 사람의 흉강 모형 (반투명 몸 + 갈비뼈·복장뼈·척추 + 폐·기관지 + 가로막)
         // =====================================================
         const HUMAN_X = -2.55;
         const humanGroup = new THREE.Group();
         humanGroup.position.set(HUMAN_X, 0, 0);
         scene.add(humanGroup);
 
-        // 몸통 실루엣 (라테스 곡면)
-        const torsoProfile = [
-            [0.5, 0.0], [0.62, 0.2], [0.68, 0.5], [0.72, 0.85],
-            [0.78, 1.2], [0.8, 1.5], [0.76, 1.8], [0.62, 2.05],
-            [0.42, 2.2], [0.24, 2.3], [0.22, 2.45]
-        ].map(p => new THREE.Vector2(p[0], p[1]));
-
-        const torsoMat = new THREE.MeshPhysicalMaterial({
-            color: 0xffd3b6,
-            transparent: true,
-            opacity: 0.2,
-            roughness: 0.4,
-            metalness: 0.0,
-            side: THREE.DoubleSide,
-            depthWrite: false
+        // ---- 몸 (X-ray 피부): 들숨 때 가슴이 넓어지고 배가 살짝 앞으로 나온다 ----
+        const TORSO_C = [
+            [E([0, 0.42, 0], [0.56, 0.36, 0.34]), 0],
+            [E([0, 0.92, 0.02], [0.5, 0.5, 0.34]), 0.12],
+            [E([0, 1.62, 0], [0.64, 0.6, 0.4]), 0.14],
+            [RCn([0, 2.12, -0.03], [0, 2.62, 0.0], 0.16, 0.14), 0.1],
+            [E([0, 2.93, 0.02], [0.25, 0.31, 0.28]), 0.06],
+            [E([0, 2.76, 0.08], [0.19, 0.17, 0.2]), 0.06],
+            [E([0, 2.86, 0.29], [0.035, 0.065, 0.05]), 0.03]
+        ];
+        const TORSO_M = [
+            [E([0.26, 1.78, 0.22], [0.26, 0.17, 0.13]), 0.08],
+            [RCn([0.05, 2.22, -0.05], [0.56, 2.08, -0.03], 0.15, 0.13), 0.1],
+            [E([0.62, 1.98, 0.0], [0.17, 0.21, 0.18]), 0.08],
+            [RCn([0.65, 1.95, -0.01], [0.71, 1.44, -0.03], 0.14, 0.11), 0.06],
+            [E([0.24, 2.86, 0.0], [0.03, 0.07, 0.04]), 0.02]
+        ];
+        function sdTorso(x, y, z) {
+            let d = 1e9;
+            for (const [P, k] of TORSO_C) d = k ? smin(d, primJS(P, x, y, z), k) : Math.min(d, primJS(P, x, y, z));
+            const ax = Math.abs(x);
+            for (const [P, k] of TORSO_M) d = smin(d, primJS(P, ax, y, z), k);
+            return smax(d, 0.12 - y, 0.06);
+        }
+        const skinU = { uT: { value: 0 } };
+        const skinMat = new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false,
+            uniforms: { uCol: { value: new THREE.Color(0.96, 0.76, 0.64) }, uT: skinU.uT },
+            vertexShader: `uniform float uT; varying vec3 vN; varying vec3 vV;
+void main(){
+  vec3 p = position;
+  float wc = exp(-pow((p.y - 1.62) / 0.42, 2.0));
+  p.x *= 1.0 + uT * 0.1 * wc;
+  p.z *= 1.0 + uT * 0.15 * wc;
+  p.y += uT * 0.03 * wc;
+  float wa = exp(-pow((p.y - 0.92) / 0.26, 2.0));
+  p.z += uT * 0.05 * wa * smoothstep(0.0, 0.3, p.z);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv; }`,
+            fragmentShader: `uniform vec3 uCol; varying vec3 vN; varying vec3 vV;
+void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); float f = pow(1. - ndv, 2.2);
+ vec3 L = normalize(vec3(0.45, 0.75, 0.6)); float dif = max(dot(n, L), 0.) * 0.5 + 0.55;
+ vec3 h = normalize(L + vV); float sp = pow(max(dot(n, h), 0.), 40.) * 0.25;
+ vec3 c = uCol * dif + vec3(1.0, 0.55, 0.42) * f * 0.3 + sp;
+ gl_FragColor = vec4(c, 0.07 + 0.5 * f + sp * 0.5); }`
         });
-        const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoProfile, 48), torsoMat);
-        torso.position.y = 0.18;
+        const torso = new THREE.Mesh(surfaceNets(sdTorso, [-0.98, 0.08, -0.48], [0.98, 3.3, 0.52], LOW_TIER ? 0.04 : 0.027), skinMat);
+        torso.renderOrder = 6;
         humanGroup.add(torso);
 
-        // 실루엣: 어깨 · 목 · 머리
-        [-1, 1].forEach(side => {
-            const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 18), torsoMat);
-            shoulder.position.set(side * 0.56, 2.06, 0);
-            shoulder.scale.set(1, 0.85, 0.9);
-            humanGroup.add(shoulder);
-        });
+        // ---- 뼈 · 연골 재질 ----
+        const boneMat = new THREE.MeshPhysicalMaterial({ color: 0xf0e2c4, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+        const cartMat = new THREE.MeshPhysicalMaterial({ color: 0xd3e0ea, roughness: 0.26, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+        const discMat = new THREE.MeshPhysicalMaterial({ color: 0xc8d9e6, roughness: 0.3, clearcoat: 0.5 });
 
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.24, 20), torsoMat);
-        neck.position.set(0, 2.55, 0);
-        humanGroup.add(neck);
+        // ---- 척추 (등뼈 12개 + 허리뼈 일부, 사이사이 추간판) ----
+        (function buildSpine() {
+            const bones = [], discs = [];
+            const m4 = new THREE.Matrix4();
+            for (let i = 0; i < 17; i++) {
+                const y = 2.18 - i * 0.085, r = 0.052 + 0.0022 * i;
+                const body = new THREE.CylinderGeometry(r, r * 1.04, 0.058, 16); body.applyMatrix4(m4.makeTranslation(0, y, -0.265)); bones.push(body);
+                const sp = new THREE.BoxGeometry(0.024, 0.045, 0.09); sp.applyMatrix4(new THREE.Matrix4().makeRotationX(0.55)); sp.applyMatrix4(m4.makeTranslation(0, y - 0.022, -0.345)); bones.push(sp);
+                const tr = new THREE.BoxGeometry(0.2, 0.026, 0.035); tr.applyMatrix4(m4.makeTranslation(0, y + 0.005, -0.315)); bones.push(tr);
+                const dc = new THREE.CylinderGeometry(r * 0.98, r * 0.98, 0.024, 16); dc.applyMatrix4(m4.makeTranslation(0, y - 0.042, -0.265)); discs.push(dc);
+            }
+            const sm = new THREE.Mesh(mergeGeos(bones), boneMat); sm.castShadow = true; humanGroup.add(sm);
+            humanGroup.add(new THREE.Mesh(mergeGeos(discs), discMat));
+        })();
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), torsoMat);
-        head.position.set(0, 2.9, 0.02);
-        head.scale.set(0.92, 1.1, 0.95);
-        humanGroup.add(head);
-
-        // 척추
-        const boneMat = new THREE.MeshStandardMaterial({ color: 0xf1ead8, roughness: 0.6 });
-        const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 16), boneMat);
-        spine.position.set(0, 1.55, -0.52);
-        humanGroup.add(spine);
-
-        // 갈비뼈 그룹 (척추에서 시작해 옆구리를 돌아 흉골로 이어지는 곡면 늑골)
+        // ---- 갈비뼈 12쌍 + 갈비연골 ----
+        //  들숨: 위쪽 갈비는 앞쪽이 들리고(펌프 손잡이), 아래쪽 갈비는 옆이 들려(양동이 손잡이) 흉강이 앞뒤·좌우로 넓어진다
         const ribCage = new THREE.Group();
         humanGroup.add(ribCage);
-
-        function buildRibCage() {
-            const RIB_PAIRS = 7;
-            const ribs = [];
-
-            for (let i = 0; i < RIB_PAIRS; i++) {
-                const frac = i / (RIB_PAIRS - 1);              // 0 = 위쪽 갈비, 1 = 아래쪽 갈비
-                const yBack = 1.98 - frac * 0.58;               // 척추 쪽 높이
-                const rMax = 0.33 + Math.sin(Math.PI * (0.18 + 0.62 * frac)) * 0.15;
-                const drop = 0.06 + frac * 0.11;                // 앞쪽이 뒤쪽보다 낮게 처짐
-                const zBack = 0.4;
-                const zFront = 0.45 + frac * 0.03;
-
-                [-1, 1].forEach(side => {
-                    const pts = [];
-                    const N = 16;
-                    for (let k = 0; k <= N; k++) {
-                        const u = -Math.PI / 2 + (k / N) * Math.PI;   // 뒤(-90°) -> 옆(0°) -> 앞(+90°)
-                        const tt = k / N;
-                        const x = side * rMax * Math.cos(u) * (0.95 + 0.05 * Math.sin(Math.PI * tt));
-                        const z = (zFront - zBack) / 2 + (zFront + zBack) / 2 * Math.sin(u);
-                        const smooth = tt * tt * (3 - 2 * tt);
-                        const y = yBack - drop * smooth - 0.02 * Math.sin(Math.PI * tt);
-                        pts.push(new THREE.Vector3(x, y, z));
-                    }
-                    const curve = new THREE.CatmullRomCurve3(pts);
-                    const geo = new THREE.TubeGeometry(curve, 44, 0.025, 6, false);
-                    const rib = new THREE.Mesh(geo, boneMat);
-                    rib.castShadow = true;
-                    ribCage.add(rib);
-                    ribs.push(rib);
-                });
-            }
-
-            // 갈비사이(늑간) 느낌의 얇은 결합 조직
-            for (let i = 0; i < RIB_PAIRS - 1; i++) {
-                const frac = i / (RIB_PAIRS - 1);
-                const y = 1.95 - frac * 0.58 - 0.05;
-                const r = 0.33 + Math.sin(Math.PI * (0.18 + 0.62 * frac)) * 0.15;
-                [-1, 1].forEach(side => {
-                    const arc = new THREE.Mesh(
-                        new THREE.TorusGeometry(r * 0.96, 0.008, 6, 28, Math.PI * 0.9),
-                        new THREE.MeshStandardMaterial({ color: 0xe6d4c4, roughness: 0.8, transparent: true, opacity: 0.55 })
-                    );
-                    arc.rotation.x = Math.PI / 2 + 0.08;
-                    arc.rotation.z = side > 0 ? -Math.PI * 0.05 : Math.PI * 1.05;
-                    arc.position.set(0, y, 0.02);
-                    ribCage.add(arc);
-                });
-            }
-
-            return ribs;
-        }
-
-        const ribMeshes = buildRibCage();
-
-        // 복장뼈
-        const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.6, 0.045), boneMat);
-        sternum.position.set(0, 1.66, 0.47);
-        humanGroup.add(sternum);
-
-        // 폐 (위는 좁고 아래로 넓어지는 모양)
-        const lungMat = new THREE.MeshStandardMaterial({
-            color: 0xff8d9e, roughness: 0.42, metalness: 0.0, transparent: true, opacity: 0.9
-        });
-
-        const lungProfile = [
-            [0.02, 0.0], [0.08, 0.05], [0.135, 0.14], [0.18, 0.26],
-            [0.215, 0.4], [0.24, 0.55], [0.245, 0.68], [0.225, 0.79],
-            [0.17, 0.87], [0.09, 0.91], [0.0, 0.92]
-        ].map(p => new THREE.Vector2(p[0], p[1]));
-
-        const lungGeo = new THREE.LatheGeometry(lungProfile, 40);
-        lungGeo.translate(0, -0.46, 0);   // 중심을 원점에
-
-        function makeLung(side) {
-            const g = new THREE.Group();
-            const mesh = new THREE.Mesh(lungGeo, lungMat);
-            mesh.scale.set(1, 1, 0.76);       // 앞뒤로 납작하게
-            mesh.castShadow = true;
-            g.add(mesh);
-            g.position.set(side * 0.25, 1.72, 0.01);
-            g.rotation.z = side * -0.05;
-            g.rotation.y = side * 0.12;
-            humanGroup.add(g);
+        const RX = [0.26, 0.38, 0.45, 0.5, 0.53, 0.55, 0.56, 0.56, 0.55, 0.53, 0.5, 0.46];
+        const RZ = [0.25, 0.28, 0.31, 0.33, 0.35, 0.36, 0.36, 0.36, 0.35, 0.34, 0.33, 0.32];
+        const DROP = [0.1, 0.18, 0.26, 0.32, 0.36, 0.38, 0.4, 0.42, 0.42, 0.42, 0.38, 0.34];
+        const ALPHA = [0.05, 0.08, 0.12, 0.16, 0.21, 0.25, 0.28, 0.31, 0.33, 0.33, 0.27, 0.22];
+        const BETA = [0.14, 0.14, 0.135, 0.13, 0.12, 0.11, 0.1, 0.09, 0.08, 0.07, 0.04, 0.03];
+        const SY = [2.0, 1.91, 1.83, 1.75, 1.68, 1.61, 1.55];
+        const ribY = i => 2.1 - i * 0.085;
+        const ribAt = (i, side, th) => V3(side * RX[i] * Math.sin(th), ribY(i) - DROP[i] * Math.pow(th / Math.PI, 1.3), 0.02 - RZ[i] * Math.cos(th));
+        const RIBS = [], cart7 = {};
+        const ribBoneGeos = [], ribCartGeos = [], ribBones = [];
+        const ribRoot = new THREE.Bone();
+        function skinTag(g, bi) {
+            const n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+            for (let k = 0; k < n; k++) { si[k * 4] = bi; sw[k * 4] = 1; }
+            g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+            g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
             return g;
         }
+        function mergeSkinned(list) {
+            let nv = 0, ni = 0;
+            list.forEach(g => { nv += g.attributes.position.count; ni += g.index.count; });
+            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4), I = new Uint32Array(ni);
+            let ov = 0, oi = 0;
+            list.forEach(g => {
+                P.set(g.attributes.position.array, ov * 3); N.set(g.attributes.normal.array, ov * 3);
+                SI.set(g.attributes.skinIndex.array, ov * 4); SW.set(g.attributes.skinWeight.array, ov * 4);
+                const a = g.index.array; for (let k = 0; k < a.length; k++) I[oi + k] = a[k] + ov;
+                oi += a.length; ov += g.attributes.position.count; g.dispose();
+            });
+            const m = new THREE.BufferGeometry();
+            m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+            m.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); m.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
+            m.setIndex(new THREE.BufferAttribute(I, 1));
+            return m;
+        }
+        for (let i = 0; i < 12; i++) {
+            [-1, 1].forEach(side => {
+                const P0 = V3(side * 0.05, ribY(i), -0.235);
+                const thE = i < 7 ? 0.8 * Math.PI : (i < 10 ? 0.74 * Math.PI : (i === 10 ? 0.55 * Math.PI : 0.45 * Math.PI));
+                const bone = [P0];
+                for (let k = 0; k <= 14; k++) bone.push(ribAt(i, side, 0.35 + (thE - 0.35) * k / 14));
+                const Eb = bone[bone.length - 1], tan = Eb.clone().sub(bone[bone.length - 2]).normalize();
+                let A = Eb.clone(), cartPts = null;
+                if (i < 7) {
+                    A = V3(side * 0.045, SY[i], 0.3 + 0.012 * i);
+                    cartPts = [Eb, Eb.clone().addScaledVector(tan, 0.05), A.clone().add(V3(side * 0.05, 0, -0.005)), A];
+                } else if (i < 10) {
+                    A = cart7[side].getPoint([0.45, 0.28, 0.14][i - 7]);
+                    cartPts = [Eb, Eb.clone().addScaledVector(tan, 0.04), A];
+                }
+                const obj = new THREE.Bone();          // 갈비뼈마다 뼈대(본) 하나 → 척추 관절을 중심으로 회전
+                obj.position.copy(P0);
+                ribRoot.add(obj);
+                const bi = ribBones.length + 1;
+                ribBones.push(obj);
+                const boneCurve = new THREE.CatmullRomCurve3(bone, false, 'centripetal');
+                ribBoneGeos.push(skinTag(tubeGeo(boneCurve, 0.021, { rad: 8, density: 60, rFn: u => (i >= 10 ? 1 - 0.55 * u : 0.85 + 0.25 * Math.sin(Math.PI * Math.min(1, u * 1.2))) }), bi));
+                if (cartPts) {
+                    const cc = new THREE.CatmullRomCurve3(cartPts, false, 'centripetal');
+                    if (i === 6) cart7[side] = cc;
+                    ribCartGeos.push(skinTag(tubeGeo(cc, 0.018, { rad: 8, density: 60 }), bi));
+                }
+                const samples = [];
+                for (let k = 0; k < 16; k++) samples.push(boneCurve.getPointAt(0.12 + 0.85 * k / 15).sub(P0));
+                RIBS.push({ obj, side, i, P0, A0: A.clone().sub(P0), Abase: A.clone(), axis: A.clone().sub(P0).normalize(), samples });
+            });
+        }
+        const ribOf = (i, side) => RIBS.find(r => r.i === i && r.side === side);
+        const ribSkeleton = new THREE.Skeleton([ribRoot].concat(ribBones));
+        const ribBoneMesh = new THREE.SkinnedMesh(mergeSkinned(ribBoneGeos), new THREE.MeshPhysicalMaterial({ color: 0xf0e2c4, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4, skinning: true }));
+        ribBoneMesh.add(ribRoot);
+        ribBoneMesh.bind(ribSkeleton);
+        ribBoneMesh.castShadow = true; ribBoneMesh.frustumCulled = false;
+        ribCage.add(ribBoneMesh);
+        const ribCartMesh = new THREE.SkinnedMesh(mergeSkinned(ribCartGeos), new THREE.MeshPhysicalMaterial({ color: 0xd3e0ea, roughness: 0.26, clearcoat: 0.7, clearcoatRoughness: 0.2, skinning: true }));
+        ribCartMesh.bind(ribSkeleton);
+        ribCartMesh.frustumCulled = false;
+        ribCage.add(ribCartMesh);
 
+        // ---- 복장뼈(자루·몸통·칼돌기) + 빗장뼈 ----
+        const sternum = new THREE.Group();
+        sternum.position.set(0, 1.76, 0.335);
+        sternum.rotation.x = -0.13;
+        [[0, 0.25, 0.075, 0.085, 0.024], [0, -0.02, 0.05, 0.23, 0.02], [0, -0.27, 0.022, 0.05, 0.012]].forEach(([x, y, sx, sy, sz]) => {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), boneMat);
+            m.position.set(x, y, 0); m.scale.set(sx, sy, sz); m.castShadow = true; sternum.add(m);
+        });
+        humanGroup.add(sternum);
+        const sternBase = sternum.position.clone();
+        [-1, 1].forEach(side => {
+            const m = new THREE.Mesh(tubeGeo([V3(side * 0.06, 2.06, 0.31), V3(side * 0.28, 2.1, 0.3), V3(side * 0.44, 2.16, 0.12), V3(side * 0.56, 2.17, -0.02)], 0.022, { rad: 10 }), boneMat);
+            m.castShadow = true; humanGroup.add(m);
+        });
+
+        // ---- 갈비사이근 (갈비뼈 사이를 잇는 근육막) ----
+        const icPairs = [];
+        for (let i = 0; i < 9; i++) [-1, 1].forEach(side => icPairs.push([ribOf(i, side), ribOf(i + 1, side)]));
+        const IC_K = 16;
+        const icGeo = new THREE.BufferGeometry();
+        icGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(icPairs.length * IC_K * 2 * 3), 3));
+        (function () {
+            const idx = [];
+            icPairs.forEach((_, p) => { const o = p * IC_K * 2; for (let k = 0; k < IC_K - 1; k++) { const a = o + k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+            icGeo.setIndex(idx);
+        })();
+        const intercostal = new THREE.Mesh(icGeo, new THREE.MeshStandardMaterial({ color: 0xa8443c, roughness: 0.6, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
+        intercostal.renderOrder = 3; intercostal.frustumCulled = false;
+        ribCage.add(intercostal);
+
+        const qPump = new THREE.Quaternion(), qBucket = new THREE.Quaternion(), XAX = V3(1, 0, 0), tmpV = V3(0, 0, 0), sternDisp = V3(0, 0, 0);
+        function updateRibs(t) {
+            sternDisp.set(0, 0, 0);
+            let n = 0;
+            RIBS.forEach(r => {
+                qBucket.setFromAxisAngle(r.axis, r.side * ALPHA[r.i] * t);
+                qPump.setFromAxisAngle(XAX, -BETA[r.i] * t);
+                r.obj.quaternion.copy(qPump).multiply(qBucket);
+                if (r.i < 7) { tmpV.copy(r.A0).applyQuaternion(r.obj.quaternion).add(r.P0).sub(r.Abase); sternDisp.add(tmpV); n++; }
+            });
+            sternum.position.copy(sternBase).addScaledVector(sternDisp, 1 / n);
+            sternum.rotation.x = -0.13 - 0.04 * t;
+            const a = icGeo.attributes.position.array;
+            let q = 0;
+            icPairs.forEach(([r1, r2]) => {
+                for (let k = 0; k < IC_K; k++) {
+                    tmpV.copy(r1.samples[k]).applyQuaternion(r1.obj.quaternion).add(r1.P0);
+                    a[q++] = tmpV.x; a[q++] = tmpV.y; a[q++] = tmpV.z;
+                    tmpV.copy(r2.samples[k]).applyQuaternion(r2.obj.quaternion).add(r2.P0);
+                    a[q++] = tmpV.x; a[q++] = tmpV.y; a[q++] = tmpV.z;
+                }
+            });
+            icGeo.attributes.position.needsUpdate = true;
+            icGeo.computeVertexNormals();
+        }
+
+        // ---- 가로막: 돔 모양, 가운데는 하얀 힘줄(중심 건), 둘레는 근육. 들숨 때 수축해 평평해지며 내려간다 ----
+        const DIA_R = 24, DIA_S = 72;
+        const diaGeo = new THREE.BufferGeometry();
+        const diaN = (DIA_R + 1) * (DIA_S + 1);
+        diaGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(diaN * 3), 3));
+        (function () {
+            const uv = new Float32Array(diaN * 2), col = new Float32Array(diaN * 3), idx = [];
+            let q = 0;
+            for (let i = 0; i <= DIA_R; i++) for (let j = 0; j <= DIA_S; j++) {
+                const u = i / DIA_R, phi = j / DIA_S * Math.PI * 2;
+                uv[q * 2] = j / DIA_S; uv[q * 2 + 1] = u;
+                const x = Math.cos(phi) * u * 0.52;
+                const tendon = sstep(0.62, 0.3, u) * (0.75 + 0.25 * Math.cos(3 * phi + 1.2)) * (1 - 0.35 * Math.exp(-(x * x) / 0.02));
+                col[q * 3] = 0.74 + (0.93 - 0.74) * tendon; col[q * 3 + 1] = 0.27 + (0.9 - 0.27) * tendon; col[q * 3 + 2] = 0.25 + (0.86 - 0.25) * tendon;
+                q++;
+            }
+            for (let i = 0; i < DIA_R; i++) for (let j = 0; j < DIA_S; j++) { const a = (DIA_S + 1) * i + j, b = a + DIA_S + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+            diaGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+            diaGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+            diaGeo.setIndex(idx);
+        })();
+        const fiberTex = canvasTex(256, 64, (g, w, h) => {
+            g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+            for (let i = 0; i < 220; i++) { const x = rnd() * w; g.strokeStyle = 'rgba(110,30,30,' + rr(0.08, 0.22).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.8); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + rr(-3, 3), h); g.stroke(); }
+        }, [12, 1]);
+        const diaMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: fiberTex, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.3, side: THREE.DoubleSide });
+        const diaphragm = new THREE.Mesh(diaGeo, diaMat);
+        diaphragm.castShadow = true;
+        humanGroup.add(diaphragm);
+        function diaParams(t) { return { rx: 0.52 * (1 + 0.06 * t), rz: 0.35 * (1 + 0.08 * t), H: 0.36 - 0.27 * t, ex: 0.78 - 0.2 * t, lift: 0.03 * t }; }
+        function diaHeight(x, z, P) {
+            const u = Math.hypot(x / P.rx, (z + 0.01) / P.rz);
+            if (u >= 1) return -10;
+            const base = 0.99 + P.lift + 0.12 * (z / 0.35);
+            const lobe = 1 - 0.2 * Math.exp(-(x * x) / 0.01) + 0.1 * sstep(0.05, -0.25, x);
+            return base + P.H * Math.pow(Math.max(0, 1 - u * u), P.ex) * lobe;
+        }
+        function updateDiaphragm(t) {
+            const P = diaParams(t), a = diaGeo.attributes.position.array;
+            let q = 0;
+            for (let i = 0; i <= DIA_R; i++) {
+                const u = Math.min(i / DIA_R, 0.9999);
+                for (let j = 0; j <= DIA_S; j++) {
+                    const phi = j / DIA_S * Math.PI * 2;
+                    const x = P.rx * u * Math.cos(phi), z = P.rz * u * Math.sin(phi) - 0.01;
+                    const base = 0.99 + P.lift + 0.12 * (z / 0.35);
+                    const lobe = 1 - 0.2 * Math.exp(-(x * x) / 0.01) + 0.1 * sstep(0.05, -0.25, x);
+                    a[q++] = x; a[q++] = base + P.H * Math.pow(Math.max(0, 1 - u * u), P.ex) * lobe; a[q++] = z;
+                }
+            }
+            diaGeo.attributes.position.needsUpdate = true;
+            diaGeo.computeVertexNormals();
+            diaGeo.computeBoundingSphere();
+        }
+
+        // ---- 폐: 오른쪽 3엽 · 왼쪽 2엽(심장 자리 패임). 들숨 때 아래(가로막 쪽)와 옆으로 늘어나고 아랫면은 가로막 돔을 따라간다 ----
+        function sdLung(x, y, z, side) {
+            const t = 0.58 + 0.42 * sstep(1.7, -0.5, y);
+            let d = sdEll(x / t, y, z / t, 0, 0, 0, 1.0, 1.75, 1.0, 0) * t;
+            const base = -1.45 + 0.5 * Math.exp(-(x * x + z * z) / 0.45);
+            d = smax(d, base - y, 0.15);
+            d = smax(d, -side * x - 0.5, 0.25);
+            const s1 = y - 0.15 + 0.6 * z;
+            d += 0.09 * Math.exp(-(s1 * s1) / 0.002);
+            if (side < 0) { const s2 = y - 0.5, w = sstep(0.0, 0.15, s1) * sstep(-0.2, 0.2, z); d += 0.08 * Math.exp(-(s2 * s2) / 0.002) * w; }
+            else d = smax(d, 0.55 - Math.hypot(x + 0.75, y + 0.75, z - 0.5), 0.12);
+            return d + 0.012 * Math.sin(x * 13 + y * 7) * Math.sin(z * 11 - y * 9);
+        }
+        const LUNG_K = V3(0.27, 0.36, 0.30);
+        const lungHilum = { '-1': V3(-0.1, 1.62, 0.0), '1': V3(0.1, 1.62, 0.0) };
+        const lungU = { uLT: { value: 0 }, uHG: { value: V3(0, 0, 0) } };
+        const GL_LUNG = `uniform float uLT; uniform vec3 uHG;
+vec3 lungDef(vec3 p){ float k = smoothstep(-0.12, 0.12, p.y); float sy = mix(1.0 + 0.6*uLT, 1.0 + 0.06*uLT, k); return vec3(p.x*(1.0+0.18*uLT), p.y*sy, p.z*(1.0+0.2*uLT)); }
+float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*t); float u = length(vec2(xz.x/rx, (xz.y+0.01)/rz)); if (u >= 1.0) return -10.0;
+  float base = 0.99 + 0.03*t + 0.12*(xz.y/0.35); float lobe = 1.0 - 0.2*exp(-(xz.x*xz.x)/0.01) + 0.1*smoothstep(0.05, -0.25, xz.x);
+  return base + (0.36 - 0.27*t) * pow(max(0.0, 1.0 - u*u), 0.78 - 0.2*t) * lobe; }
+`;
+        function patchLung(mat, key) {
+            mat.onBeforeCompile = (sh) => {
+                sh.uniforms.uLT = lungU.uLT; sh.uniforms.uHG = lungU.uHG;
+                sh.vertexShader = GL_LUNG + sh.vertexShader.replace('#include <begin_vertex>',
+                    'vec3 transformed = lungDef(position);\n vec3 hp = (modelMatrix * vec4(transformed, 1.0)).xyz - uHG;\n transformed.y += max(0.0, diaY(hp.xz, uLT) + 0.02 - hp.y);');
+            };
+            mat.customProgramCacheKey = () => 'lung-' + key;
+            return mat;
+        }
+        // 위 셰이더와 똑같은 변형을 CPU에서도 계산 (공기 입자·폐포 위치용) — 결과는 흉강(humanGroup) 좌표
+        let diaCacheT = -1, diaCache = null;
+        function lungPointNow(pLocal, side, t, out) {
+            const k = sstep(-0.12, 0.12, pLocal.y), sy = (1 + 0.6 * t) * (1 - k) + (1 + 0.06 * t) * k;
+            out.set(pLocal.x * (1 + 0.18 * t), pLocal.y * sy, pLocal.z * (1 + 0.2 * t)).add(lungHilum[side]);
+            if (t !== diaCacheT) { diaCacheT = t; diaCache = diaParams(t); }   // 프레임마다 한 번만 계산(가비지 없음)
+            const d = diaHeight(out.x, out.z, diaCache) + 0.02;
+            if (out.y < d) out.y = d;
+            return out;
+        }
+        const lungTex = canvasTex(512, 512, (g, w, h) => {
+            g.fillStyle = '#ec8f97'; g.fillRect(0, 0, w, h);
+            for (let i = 0; i < 3200; i++) { g.fillStyle = rnd() < 0.55 ? 'rgba(140,50,75,0.2)' : 'rgba(255,220,220,0.26)'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(2, 9), 0, 7); g.fill(); }
+            g.strokeStyle = 'rgba(120,50,70,0.12)'; g.lineWidth = 1;
+            for (let i = 0; i < 90; i++) { g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); }
+        }, [2, 2]);
+        const lungMat = patchLung(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: lungTex, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3, transparent: true, opacity: 0.9, depthWrite: false }), 'surf');
+        const bronchMat = patchLung(new THREE.MeshStandardMaterial({ color: 0xeedccc, roughness: 0.5 }), 'bro');
+        const alvMat = new THREE.MeshPhysicalMaterial({ color: 0xf2a9b1, roughness: 0.4, clearcoat: 0.6 });
+        const alveoli = [];
+        function makeLung(side) {
+            const g = new THREE.Group();
+            g.position.copy(lungHilum[side]);
+            humanGroup.add(g);
+            const off = V3(side * 0.42, 0.1, 0);
+            const geo = surfaceNets((x, y, z) => sdLung(x, y, z, side), [-1.15, -1.85, -1.12], [1.15, 1.85, 1.12], LOW_TIER ? 0.07 : 0.05);
+            geo.translate(off.x, off.y, off.z);
+            sphericalUV(geo, off.x, off.y, off.z, 3.6);
+            geo.scale(LUNG_K.x, LUNG_K.y, LUNG_K.z);
+            geo.computeVertexNormals();
+            const mesh = new THREE.Mesh(geo, lungMat);
+            mesh.renderOrder = 2; mesh.castShadow = true; mesh.frustumCulled = false;
+            g.add(mesh);
+            // 기관지 나무 (폐 안에서 가지를 치고 끝에 폐포가 달린다)
+            const inside = p => sdLung(p.x / LUNG_K.x - off.x, p.y / LUNG_K.y - off.y, p.z / LUNG_K.z - off.z, side);
+            const bro = [];
+            function grow(a, dir, len, r, gen) {
+                let b = a.clone().addScaledVector(dir, len), tries = 0;
+                while (inside(b) > -0.12 && tries++ < 6) { len *= 0.75; b = a.clone().addScaledVector(dir, len); }
+                if (inside(b) > -0.06) return;
+                bro.push(tubeGeo([a, a.clone().lerp(b, 0.5).add(V3(rr(-.006, .006), rr(-.006, .006), rr(-.006, .006))), b], r, { rad: 6, seg: 6, rFn: u => 1 - 0.25 * u }));
+                if (gen >= (LOW_TIER ? 3 : 4)) { for (let k = 0; k < 4; k++) alveoli.push({ side, base: b.clone().add(V3(rr(-.025, .025), rr(-.025, .025), rr(-.025, .025))), s: rr(0.8, 1.2) }); return; }
+                for (let k = 0; k < 2; k++) {
+                    const ax = V3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).cross(dir).normalize();
+                    grow(b, dir.clone().applyAxisAngle(ax, (k ? 1 : -1) * rr(0.4, 0.75)).normalize(), len * 0.74, r * 0.7, gen + 1);
+                }
+            }
+            const h0 = V3(0, 0, -0.03);
+            [V3(side * 0.5, 0.85, 0.1), V3(side * 0.85, -0.1, 0.3), V3(side * 0.55, -0.9, -0.2)].forEach(d => grow(h0, d.normalize(), 0.17, 0.022, 1));
+            const bm = new THREE.Mesh(mergeGeos(bro), bronchMat); bm.frustumCulled = false; g.add(bm);
+            return g;
+        }
         const lungL = makeLung(-1);
         const lungR = makeLung(1);
+        const alvMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.016, 10, 8), alvMat, alveoli.length);
+        alvMesh.frustumCulled = false;
+        humanGroup.add(alvMesh);
+        const alvDummy = new THREE.Object3D();
+        function updateAlveoli(t) {
+            alveoli.forEach((a, i) => {
+                lungPointNow(a.base, a.side, t, alvDummy.position);
+                alvDummy.scale.setScalar(a.s * (0.85 + 0.3 * t));
+                alvDummy.updateMatrix(); alvMesh.setMatrixAt(i, alvDummy.matrix);
+            });
+            alvMesh.instanceMatrix.needsUpdate = true;
+        }
 
-        // 기관과 기관지
-        const airwayMat = new THREE.MeshStandardMaterial({ color: 0xd8ecff, roughness: 0.3, transparent: true, opacity: 0.9 });
-        const trachea = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.55, 16), airwayMat);
-        trachea.position.set(0, 2.12, 0.03);
+        // ---- 기도: 후두 → 기관(C자 연골 고리) → 좌우 기관지 ----
+        const ringTex = canvasTex(64, 16, (g, w, h) => { g.fillStyle = '#efe2d6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(170,130,110,0.5)'; g.fillRect(0, 0, w * 0.24, h); }, [24, 1]);
+        const airwayMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: ringTex, roughness: 0.35, clearcoat: 0.5 });
+        const trachea = new THREE.Mesh(tubeGeo([V3(0, 2.5, 0.08), V3(0, 2.25, 0.045), V3(0, 1.89, 0.0)], 0.048, { rad: 16, keepUV: true }), airwayMat);
         humanGroup.add(trachea);
-
-        const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), airwayMat);
-        mouth.position.set(0, 2.42, 0.03);
-        humanGroup.add(mouth);
-
+        const larynx = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), cartMat);
+        larynx.position.set(0, 2.53, 0.09); larynx.scale.set(0.07, 0.075, 0.06);
+        humanGroup.add(larynx);
         [-1, 1].forEach(side => {
-            const bronchi = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.42, 12), airwayMat);
-            bronchi.position.set(side * 0.16, 1.79, 0.03);
-            bronchi.rotation.z = side * 0.55;
-            humanGroup.add(bronchi);
+            const tex = ringTex.clone(); tex.needsUpdate = true; tex.repeat.set(10, 1);
+            humanGroup.add(new THREE.Mesh(tubeGeo([V3(0, 1.89, 0.0), V3(side * 0.05, 1.8, -0.01), lungHilum[side].clone().add(V3(0, 0, -0.03))], 0.033, { rad: 12, keepUV: true, rFn: u => 1 - 0.25 * u }),
+                new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: tex, roughness: 0.35, clearcoat: 0.5 })));
         });
-
-        // 가로막 (돔 모양)
-        const diaMat = new THREE.MeshStandardMaterial({
-            color: 0xd9534f, roughness: 0.55, metalness: 0.0,
-            transparent: true, opacity: 0.95
-        });
-        const diaphragm = new THREE.Mesh(
-            new THREE.SphereGeometry(0.46, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
-            diaMat
-        );
-        diaphragm.position.set(0, 0.95, 0.02);
-        diaphragm.scale.set(1, 0.8, 1);
-        humanGroup.add(diaphragm);
 
         // 사람 라벨
         const humanLabel = makeLabel('사람의 흉강', '#0057c2', 0.95);
@@ -1171,11 +1544,14 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         })();
 
         const jarMat = new THREE.MeshPhysicalMaterial({
-            color: 0xbfe0ff,
+            color: 0xcfe8ff,
             transparent: true,
-            opacity: 0.24,
-            roughness: 0.05,
+            opacity: 0.22,
+            roughness: 0.04,
             metalness: 0.0,
+            clearcoat: 1,
+            clearcoatRoughness: 0.05,
+            envMapIntensity: 1.6,
             side: THREE.DoubleSide,
             depthWrite: false
         });
@@ -1191,7 +1567,10 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         const JAR_H = 1.6;
         const jarPosAttr = jar.geometry.attributes.position;
         const jarBasePos = Float32Array.from(jarPosAttr.array);
+        let lastBulge = -1;
         function updateJarBulge(t) {
+            if (Math.abs(t - lastBulge) < 0.0005) return;   // 변화가 없으면 다시 계산하지 않는다
+            lastBulge = t;
             const amp = 0.55 * t;                 // 들숨 때 최대 반경 +55% (페트병 몸체 변화가 한눈에 체감되도록 확대)
             const arr = jarPosAttr.array;
             for (let i = 0; i < arr.length; i += 3) {
@@ -1215,7 +1594,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         modelGroup.add(stopper);
 
         // Y자 유리관
-        const tubeMat = new THREE.MeshStandardMaterial({ color: 0xdfe9f5, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.95 });
+        const tubeMat = new THREE.MeshPhysicalMaterial({ color: 0xe6f0fa, roughness: 0.08, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.8, envMapIntensity: 1.5 });
         const tubeMain = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.52, 16), tubeMat);
         tubeMain.position.y = JAR_BOTTOM + 1.35;
         modelGroup.add(tubeMain);
@@ -1228,8 +1607,8 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         });
 
         // 풍선(폐) - Y자관 끝에 묶인 고무풍선 모양
-        const balloonMat = new THREE.MeshStandardMaterial({
-            color: 0xff7f95, roughness: 0.38, metalness: 0.0,
+        const balloonMat = new THREE.MeshPhysicalMaterial({
+            color: 0xff6f8a, roughness: 0.32, metalness: 0.0, clearcoat: 0.9, clearcoatRoughness: 0.22,
             transparent: false, opacity: 1.0, side: THREE.DoubleSide
         });
         const balloonTieMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6 });
@@ -1240,7 +1619,23 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             [0.085, -0.13], [0.052, -0.06], [0.038, -0.015], [0.0, 0.0]
         ].map(p => new THREE.Vector2(p[0], p[1]));
 
-        const balloonGeo = new THREE.LatheGeometry(balloonProfile, 36);
+        const balloonGeo = new THREE.LatheGeometry(balloonProfile, 48);
+        // 바람이 빠진 고무풍선은 세로 주름이 잡히고, 부풀면 팽팽하게 펴진다
+        const balloonBase = Float32Array.from(balloonGeo.attributes.position.array);
+        let lastBalloonT = -1;
+        function updateBalloonShape(t) {
+            if (Math.abs(t - lastBalloonT) < 0.0005) return;
+            lastBalloonT = t;
+            const a = balloonGeo.attributes.position.array, w = 0.11 * Math.pow(1 - t, 1.6);
+            for (let i = 0; i < a.length; i += 3) {
+                const x = balloonBase[i], y = balloonBase[i + 1], z = balloonBase[i + 2];
+                const th = Math.atan2(z, x), env = Math.sin(Math.PI * clampN(-y / 0.96, 0, 1));
+                const f = 1 + w * env * (0.6 * Math.sin(8 * th + y * 7) + 0.4 * Math.sin(5 * th - y * 13));
+                a[i] = x * f; a[i + 2] = z * f;
+            }
+            balloonGeo.attributes.position.needsUpdate = true;
+            balloonGeo.computeVertexNormals();
+        }
 
         function makeBalloon(side) {
             const g = new THREE.Group();
@@ -1302,8 +1697,13 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             }
         }
         membraneGeo.setIndex(memIndex);
+        membraneGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(memVertCount * 3), 3));
 
-        const membrane = new THREE.Mesh(membraneGeo, membraneMat);
+        // 고무막: 많이 늘어난 가운데는 얇아져 색이 옅어진다
+        const membraneSheetMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0.0, clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide
+        });
+        const membrane = new THREE.Mesh(membraneGeo, membraneSheetMat);
         membrane.castShadow = true;
         membraneGroup.add(membrane);
 
@@ -1328,12 +1728,16 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             const apexDy = MEM_DOME * (1 - t) * (1 - t) - MEM_DEPTH * t;
             const pos = membrane.geometry.attributes.position.array;
             const uv = membrane.geometry.attributes.uv.array;
+            const col = membrane.geometry.attributes.color.array;
             let v = 0, uvI = 0;
             for (let i = 0; i <= MEM_RINGS; i++) {
                 const u = i / MEM_RINGS;
                 const r = MEM_R * u;
                 const dy = apexDy * membraneShape(u);
+                const thin = t * Math.pow(1 - u, 1.2) * 0.55;
+                const cr = 0.906 + (1.0 - 0.906) * thin, cg = 0.298 + (0.62 - 0.298) * thin, cb = 0.235 + (0.56 - 0.235) * thin;
                 for (let j = 0; j <= MEM_SEGS; j++) {
+                    col[v] = cr; col[v + 1] = cg; col[v + 2] = cb;
                     const ang = (j / MEM_SEGS) * Math.PI * 2;
                     const cx = Math.cos(ang), cz = Math.sin(ang);
                     pos[v] = r * cx;
@@ -1346,6 +1750,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             }
             membrane.geometry.attributes.position.needsUpdate = true;
             membrane.geometry.attributes.uv.needsUpdate = true;
+            membrane.geometry.attributes.color.needsUpdate = true;
             membrane.geometry.computeVertexNormals();
             membrane.geometry.computeBoundingSphere();
 
@@ -1404,14 +1809,33 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         // =====================================================
         //  공기 흐름 입자
         // =====================================================
+        const airGeo = new THREE.SphereGeometry(0.022, 8, 6);
+        const airMat = new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.0, depthWrite: false });
+        const AIR_OUT = { '-1': null, '1': null }, AIR_IN = { '-1': null, '1': null };
+        [-1, 1].forEach(side => {
+            AIR_OUT[side] = new THREE.CatmullRomCurve3([V3(0, 2.86, 0.33), V3(0, 2.8, 0.15), V3(0, 2.66, 0.03), V3(0, 2.5, 0.08), V3(0, 2.25, 0.045), V3(0, 1.89, 0.0), V3(side * 0.05, 1.8, -0.01), lungHilum[side].clone().add(V3(0, 0, -0.03))]);
+            AIR_IN[side] = new THREE.CatmullRomCurve3([V3(0, 0, -0.03), V3(side * 0.07, -0.12, 0.0), V3(side * 0.12, -0.28, -0.03), V3(side * 0.14, -0.4, 0.0)]);
+        });
         const airPoints = [];
-        const airGeo = new THREE.SphereGeometry(0.035, 8, 6);
-        const airMat = new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.0 });
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 30; i++) {
             const p = new THREE.Mesh(airGeo, airMat);
-            p.position.set(0, 2.3 - i * 0.05, 0.03);
+            p.renderOrder = 5;
             humanGroup.add(p);
-            airPoints.push({ mesh: p, phase: i / 10 });
+            airPoints.push({ mesh: p, phase: i / 30, side: i % 2 ? 1 : -1, jit: V3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(0.01) });
+        }
+        let airLast = performance.now();
+        const airTmp = V3(0, 0, 0);
+        function updateAir(t) {
+            const now = performance.now(), dt = Math.min(0.05, (now - airLast) / 1000);
+            airLast = now;
+            airPoints.forEach(p => {
+                p.phase = (p.phase + dt * flowDir * 1.6) % 1;
+                if (p.phase < 0) p.phase += 1;
+                const s = p.phase;
+                if (s < 0.74) AIR_OUT[p.side].getPointAt(s / 0.74, p.mesh.position);
+                else lungPointNow(AIR_IN[p.side].getPointAt((s - 0.74) / 0.26, airTmp), p.side, t, p.mesh.position);
+                p.mesh.position.add(p.jit);
+            });
         }
 
         // =====================================================
@@ -1446,28 +1870,20 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
 
         // --- 호흡 자세 적용 ---
         function applyBreath(t) {
-            // 사람: 갈비뼈가 바깥/위로 크게 들리고 가로막이 내려감 (부피 변화가 외관상 확연히 티가 나도록 확대)
-            ribCage.scale.set(1 + 0.38 * t, 1, 1 + 0.48 * t);
-            ribCage.rotation.x = -0.13 * t;      // 앞쪽 갈비가 위로 들림(펌프 손잡이 운동)
-            ribCage.position.y = 0.05 * t;
-
-            diaphragm.position.y = 0.95 - 0.30 * t;
-            diaphragm.scale.set(1 + 0.09 * t, 0.8 - 0.55 * t, 1 + 0.09 * t);
-
-            const lungScale = 1 + 0.32 * t;
-            lungL.scale.set(lungScale, lungScale * 1.10, lungScale);
-            lungR.scale.set(lungScale, lungScale * 1.10, lungScale);
-            lungL.position.y = 1.72 - 0.08 * t;
-            lungR.position.y = 1.72 - 0.08 * t;
-
-            torso.scale.set(1 + 0.16 * t, 1, 1 + 0.24 * t);
+            // 사람: 갈비뼈가 들리며 흉강이 넓어지고, 가로막이 수축해 평평하게 내려가며, 폐가 그 공간을 따라 부푼다
+            skinU.uT.value = t;
+            lungU.uLT.value = t;
+            lungU.uHG.value.copy(humanGroup.position);
+            updateRibs(t);
+            updateDiaphragm(t);
+            updateAlveoli(t);
 
             // 모형: 고무막 가장자리는 통에 고정된 채 중심부만 아래로 늘어남 + 풍선 팽창
             updateMembrane(t);
-
-            const inflate = 0.72 + 0.38 * t;
-            balloonL.scale.set(1.06 * inflate, inflate * 1.05, 1.06 * inflate);
-            balloonR.scale.set(0.98 * inflate, inflate * 1.05, 0.98 * inflate);
+            updateBalloonShape(t);
+            const sx = 0.7 + 0.46 * t, sy = 0.86 + 0.25 * t;
+            balloonL.scale.set(1.06 * sx, sy * 1.05, 1.06 * sx);
+            balloonR.scale.set(0.98 * sx, sy * 1.05, 0.98 * sx);
 
             // 흉강 동기화: 동기화 모드에서만 통(페트병)이 흉강과 똑같이 부풀고,
             // 일반 모드에서는 통이 전혀 변형되지 않아야 한다(동기화 버튼의 의미 유지)
@@ -1527,12 +1943,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
 
             const flowAbs = Math.min(1, Math.abs(flowDir) * 2.2);
             airMat.opacity = 0.15 + 0.75 * flowAbs;
-            airPoints.forEach(p => {
-                let phase = (p.phase + performance.now() * 0.0004 * flowDir * 4) % 1;
-                if (phase < 0) phase += 1;
-                p.mesh.position.y = 2.28 - phase * 0.55;
-                p.mesh.position.x = Math.sin(phase * 6) * 0.02;
-            });
+            updateAir(t);
         }
 
         // --- UI ---
