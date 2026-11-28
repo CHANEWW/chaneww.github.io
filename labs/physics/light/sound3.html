@@ -13,6 +13,7 @@
     <meta name="description" content="소리의 세기·높낮이·음색을 조절하며 실제 소리와 공기 입자의 종파를 3D로 확인하는 가상실험">
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1187,6 +1188,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    SVLReal.init(renderer);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1261,11 +1263,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
     // 유리관
     const tubeGeo = new THREE.CylinderGeometry(0.48, 0.48, TUBE_LEN, 40, 1, true);
-    const tubeMat = new THREE.MeshPhysicalMaterial({
-        color: 0xdce9ff, transparent: true, opacity: 0.14, roughness: 0.06,
-        metalness: 0, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.05,
-        depthWrite: false
-    });
+    const tubeMat = SVLReal.glass({ opacity: 0.1, edge: 0.4 });
     const tube = new THREE.Mesh(tubeGeo, tubeMat);
     tube.rotation.z = Math.PI / 2;
     tube.position.set(0, 0.55, 0);
@@ -1273,7 +1271,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
     // 관 양 끝 테두리
     const ringGeo = new THREE.TorusGeometry(0.48, 0.012, 10, 48);
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x9fb4d6, metalness: 0.5, roughness: 0.35 });
+    const ringMat = SVLReal.glass({ opacity: 0.45 });
     [-TUBE_LEN / 2, TUBE_LEN / 2].forEach(function (dx) {
         const r = new THREE.Mesh(ringGeo, ringMat);
         r.rotation.y = Math.PI / 2;
@@ -1282,7 +1280,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     });
 
     // 관 받침대
-    const standMat = new THREE.MeshStandardMaterial({ color: 0xb9c3d4, metalness: 0.3, roughness: 0.5 });
+    const standMat = SVLReal.metal('chrome');
     [-1.9, 1.9].forEach(function (x) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.1, 12), standMat);
         leg.position.set(x, -0.07, 0);
@@ -1296,18 +1294,22 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
     /* ---------- 3. 음원들 ---------- */
     const speakerGroup = new THREE.Group();
-    const boxMat = new THREE.MeshStandardMaterial({ color: 0x2c3444, roughness: 0.55, metalness: 0.3 });
+    const boxMat = SVLReal.wood(0x3a2a1e, { rings: 20 });   // 나무 스피커 통
     const speakerBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.15, 0.75), boxMat);
     speakerBox.castShadow = true;
     speakerGroup.add(speakerBox);
 
-    const coneMat = new THREE.MeshStandardMaterial({ color: 0x4a5568, roughness: 0.35, metalness: 0.45 });
+    const coneMat = new THREE.MeshStandardMaterial({ map: SVLReal.paperTexture(0x2a2a2c, { seed: 4 }), roughness: 0.85 });   // 종이 진동판
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.16, 0.22, 32), coneMat);
     cone.rotation.z = -Math.PI / 2;
     cone.position.set(0.42, 0.05, 0);
     speakerGroup.add(cone);
+    const surround = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 10, 40), new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.7 }));   // 고무 테두리
+    surround.rotation.y = Math.PI / 2;
+    surround.position.set(0.53, 0.05, 0);
+    speakerGroup.add(surround);
 
-    const dustMat = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.8 });
+    const dustMat = SVLReal.glossy(0x1b1c1f, { roughness: 0.3 });
     const dust = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), dustMat);
     dust.position.set(0.52, 0.05, 0);
     dust.scale.set(0.6, 1, 1);
@@ -1324,7 +1326,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
     // 소리쇠(소리굽쇠)
     const forkGroup = new THREE.Group();
-    const forkMat = new THREE.MeshStandardMaterial({ color: 0xc7ccd6, metalness: 0.95, roughness: 0.18 });
+    const forkMat = SVLReal.metal('steel', { roughness: 0.15 });   // 소리굽쇠
     const forkBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.16), forkMat);
     forkBase.position.y = -0.5;
     forkGroup.add(forkBase);
@@ -1383,8 +1385,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     scene.add(xyloGroup);
 
     // 음원 받침 테이블
-    const tableMat = new THREE.MeshStandardMaterial({ color: 0xe8ebf2, roughness: 0.75, metalness: 0.05 });
-    const tableLegMat = new THREE.MeshStandardMaterial({ color: 0xc3cad8, roughness: 0.6, metalness: 0.2 });
+    const tableMat = SVLReal.wood(0xa8784a, { rings: 18 });
+    const tableLegMat = SVLReal.metal('black');
     function makeTable(w, d) {
         const g = new THREE.Group();
         const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), tableMat);
