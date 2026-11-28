@@ -1236,7 +1236,7 @@ function refreshLabelTextures() {
     });
 }
 // 교환 화살표 (그림 3처럼 산소·이산화 탄소가 오가는 방향)
-function arrowSprite(text, color, pos, flip, group) {
+function arrowSprite(text, color, pos, flip, group, sep) {
     // 폰트가 나중에 도착해도 다시 그릴 수 있도록 그리기를 함수로 둔다
     const draw = () => {
         const cv = document.createElement('canvas'); cv.width = 680; cv.height = 150;
@@ -1253,7 +1253,7 @@ function arrowSprite(text, color, pos, flip, group) {
     const t = new THREE.CanvasTexture(draw()); t.encoding = THREE.sRGBEncoding;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false }));
     sp.scale.set(4.4, 0.97, 1); sp.position.copy(pos); sp.renderOrder = 58; labelGroup.add(sp);
-    LABELS.push({ sp, base: sp.scale.clone(), line: null, group, isArrow: true, redraw: draw });
+    LABELS.push({ sp, base: sp.scale.clone(), line: null, group, isArrow: true, redraw: draw, basePos: pos.clone(), sep: sep || 0 });
 }
 
 // =====================================================================
@@ -1389,11 +1389,11 @@ function build() {
     addLabel('건삭·유두근', V(0.6, -0.8, -0.2), V(1.5, -3.15, 0.8), { fs: 76, scale: 0.55, valveOnly: true, color: '#7a2b1e' });
     // 기체 교환 화살표
     const lx = lungs[-1].group.position.clone().add(lungs[-1].lobes[0].T);
-    arrowSprite('산소 → 혈액', '#ff4f9a', lx.clone().add(V(-1.9, 0.5, 0.9)), false, 'pulm');
-    arrowSprite('혈액 → 이산화 탄소', '#2f8ff0', lx.clone().add(V(-1.9, -0.4, 0.9)), true, 'pulm');
+    arrowSprite('산소 → 혈액', '#ff4f9a', lx.clone().add(V(-1.9, 0.5, 0.9)), false, 'pulm', 1);
+    arrowSprite('혈액 → 이산화 탄소', '#2f8ff0', lx.clone().add(V(-1.9, -0.4, 0.9)), true, 'pulm', -1);
     const hx = body.beds[2].center;
-    arrowSprite('산소·영양소 → 세포', '#ff4f9a', hx.clone().add(V(1.7, 0.75, 0.3)), false, 'sys');
-    arrowSprite('세포 → 이산화 탄소·노폐물', '#2f8ff0', hx.clone().add(V(1.9, -0.1, 0.3)), true, 'sys');
+    arrowSprite('산소·영양소 → 세포', '#ff4f9a', hx.clone().add(V(1.7, 0.75, 0.3)), false, 'sys', 1);
+    arrowSprite('세포 → 이산화 탄소·노폐물', '#2f8ff0', hx.clone().add(V(1.9, -0.1, 0.3)), true, 'sys', -1);
 }
 
 // =====================================================================
@@ -1664,7 +1664,13 @@ function animate(now) {
     const zb = camDist < 15; if (zb !== lastZoomBand) { lastZoomBand = zb; updateLabelVisibility(); }
     const narrow = window.innerWidth < 600 ? 0.8 : 1;
     const lf = Math.min(2.1, Math.max(0.42, camDist / 27)) * narrow;
-    LABELS.forEach(r => { if (r.sp.visible) r.sp.scale.copy(r.base).multiplyScalar(r.isArrow || !r.line ? Math.max(0.6, lf) : lf); });
+    LABELS.forEach(r => {
+        if (!r.sp.visible) return;
+        const s = r.isArrow || !r.line ? Math.max(0.6, lf) : lf;
+        r.sp.scale.copy(r.base).multiplyScalar(s);
+        // 교환 화살표는 쌍으로 놓여 있어, 확대되면 서로 덮친다 → 커진 만큼 위아래로 벌린다
+        if (r.isArrow && r.sep) r.sp.position.y = r.basePos.y + r.sep * Math.max(0, s - 1) * 0.9;
+    });
 
     controls.update();
     renderer.render(scene, camera);
