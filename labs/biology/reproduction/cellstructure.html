@@ -709,11 +709,41 @@
     /* ============================================================
        3. 공통 재질 · 라벨
        ============================================================ */
-    function matStd(color, opts) {
-        return new THREE.MeshStandardMaterial(Object.assign({
-            color: color, roughness: 0.55, metalness: 0.05
+    function matStd(color, opts) {             // 젖은 막처럼 은은한 광택
+        return new THREE.MeshPhysicalMaterial(Object.assign({
+            color: color, roughness: 0.42, metalness: 0.02, clearcoat: 0.6, clearcoatRoughness: 0.3
         }, opts || {}));
     }
+    let organSeed = 3;
+    const orand = function () { organSeed = (organSeed * 16807) % 2147483647; return organSeed / 2147483647; };
+    // 표면에 잔물결을 준 구 (막이 매끈한 공이 아니라 살아 있는 막처럼 보이게)
+    function bumpySphere(r, seg, amp, freq) {
+        const g = new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75));
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+            const f = 1 + amp * Math.sin(x * freq + y * 1.7) * Math.sin(y * freq * 0.9 - z * 1.3) * Math.sin(z * freq * 1.1 + x * 0.7);
+            p.setXYZ(i, x * f, y * f, z * f);
+        }
+        g.computeVertexNormals();
+        return g;
+    }
+    // 캡슐(미토콘드리아 바깥막)
+    function capsuleGeo(len, r, seg) {
+        const prof = [];
+        for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI / 2; prof.push(new THREE.Vector2(Math.cos(a) * r, -len / 2 + Math.sin(a) * r)); }
+        for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; prof.push(new THREE.Vector2(Math.cos(a) * r, len / 2 + Math.sin(a) * r)); }
+        const g = new THREE.LatheGeometry(prof, seg || 28);
+        g.rotateZ(Math.PI / 2);
+        return g;
+    }
+    const chromTex = (function () {
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+        const g = cv.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 1600; i++) { g.fillStyle = 'rgba(60,20,110,' + (0.05 + orand() * 0.18).toFixed(2) + ')'; g.beginPath(); g.arc(orand() * 256, orand() * 256, 1 + orand() * 4, 0, 7); g.fill(); }
+        const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    })();
 
     function makeLabelSprite(text, accent) {
         const W = 512, H = 128;
@@ -767,64 +797,83 @@
        ============================================================ */
     function buildNucleus(radius) {
         const g = new THREE.Group();
+        // 핵질 (염색질이 흩어진 알갱이 무늬)
         const body = new THREE.Mesh(
-            new THREE.SphereGeometry(radius, 34, 26),
-            matStd(0x8b5cf6, { transparent: true, opacity: 0.78, roughness: 0.4, metalness: 0.02 })
+            bumpySphere(radius, 40, 0.025, 3.2),
+            matStd(0x8b5cf6, { map: chromTex, transparent: true, opacity: 0.8, roughness: 0.4 })
         );
         g.add(body);
 
+        // 핵막 (두 겹 막, 살짝 울퉁불퉁)
         const envelope = new THREE.Mesh(
-            new THREE.SphereGeometry(radius * 1.035, 34, 26),
-            matStd(0x6d28d9, { transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+            bumpySphere(radius * 1.035, 40, 0.02, 2.6),
+            matStd(0x6d28d9, { transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1 })
         );
         g.add(envelope);
 
+        // 인 (빽빽한 덩어리)
         const nucleolus = new THREE.Mesh(
-            new THREE.SphereGeometry(radius * 0.36, 20, 16),
-            matStd(0x4c1d95, { roughness: 0.45 })
+            bumpySphere(radius * 0.36, 24, 0.12, 9),
+            matStd(0x4c1d95, { roughness: 0.5 })
         );
         nucleolus.position.set(radius * 0.3, -radius * 0.18, radius * 0.2);
         g.add(nucleolus);
 
-        const poreMat = matStd(0x312e81, { roughness: 0.5 });
-        for (let i = 0; i < 12; i++) {
-            const phi = i * 2.399963;
-            const y = 1 - (i / 11) * 2;
-            const rr = Math.sqrt(Math.max(0, 1 - y * y));
-            const p = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.055, 8, 6), poreMat);
-            p.position.set(Math.cos(phi) * rr * radius, y * radius, Math.sin(phi) * rr * radius);
+        // 핵공: 핵막에 뚫린 고리 모양 구멍
+        const poreMat = matStd(0x312e81, { roughness: 0.45 });
+        const n = new THREE.Vector3();
+        for (let i = 0; i < 26; i++) {
+            const y = 1 - (i / 25) * 2, rr = Math.sqrt(Math.max(0, 1 - y * y)), phi = i * 2.399963;
+            n.set(Math.cos(phi) * rr, y, Math.sin(phi) * rr);
+            const p = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.045, radius * 0.016, 8, 16), poreMat);
+            p.position.copy(n).multiplyScalar(radius * 1.04);
+            p.lookAt(p.position.clone().add(n));
             g.add(p);
         }
 
-        // 염색질 가닥
-        const strandMat = matStd(0xc4b5fd, { transparent: true, opacity: 0.75, roughness: 0.6 });
-        for (let i = 0; i < 3; i++) {
-            const strand = new THREE.Mesh(
-                new THREE.TorusGeometry(radius * (0.5 + i * 0.13), radius * 0.028, 6, 30, Math.PI * (1.1 + i * 0.2)),
-                strandMat
-            );
-            strand.rotation.set(Math.PI * 0.5 + i * 0.5, i * 0.9, i * 0.7);
-            g.add(strand);
+        // 염색질 가닥 (구불구불한 실)
+        const strandMat = matStd(0xc4b5fd, { transparent: true, opacity: 0.8, roughness: 0.6 });
+        for (let i = 0; i < 5; i++) {
+            const pts = [];
+            let p = new THREE.Vector3((orand() - 0.5) * radius, (orand() - 0.5) * radius, (orand() - 0.5) * radius);
+            const d = new THREE.Vector3(orand() - 0.5, orand() - 0.5, orand() - 0.5).normalize();
+            for (let k = 0; k < 14; k++) {
+                d.add(new THREE.Vector3(orand() - 0.5, orand() - 0.5, orand() - 0.5).multiplyScalar(0.9)).normalize();
+                p = p.clone().addScaledVector(d, radius * 0.16);
+                if (p.length() > radius * 0.82) p.multiplyScalar(radius * 0.82 / p.length());
+                pts.push(p);
+            }
+            g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, radius * 0.024, 6, false), strandMat));
         }
         return g;
     }
 
     function buildMitochondrion(scale) {
         const g = new THREE.Group();
+        // 바깥막 (매끈한 캡슐, 반투명)
         const body = new THREE.Mesh(
-            new THREE.SphereGeometry(0.5, 24, 18),
-            matStd(0xf97316, { transparent: true, opacity: 0.5, roughness: 0.4, depthWrite: false })
+            capsuleGeo(1.05, 0.38, 30),
+            matStd(0xf97316, { transparent: true, opacity: 0.42, roughness: 0.3, depthWrite: false, clearcoat: 1 })
         );
-        body.scale.set(1.75, 0.76, 0.76);
         g.add(body);
-
-        const cristaMat = matStd(0xfb923c, { roughness: 0.5 });
-        for (let i = -1; i <= 1; i++) {
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.048, 8, 22), cristaMat);
-            ring.rotation.y = Math.PI / 2;
-            ring.position.x = i * 0.36;
-            ring.scale.set(1, 0.92, 0.92);
-            g.add(ring);
+        // 기질 (안쪽)
+        const matrix = new THREE.Mesh(capsuleGeo(0.98, 0.33, 24), matStd(0xfdba74, { transparent: true, opacity: 0.35, roughness: 0.5, depthWrite: false }));
+        g.add(matrix);
+        // 크리스타: 안쪽 막이 선반처럼 번갈아 접혀 들어간 주름
+        const cristaMat = matStd(0xea580c, { roughness: 0.45, side: THREE.DoubleSide });
+        for (let i = 0; i < 7; i++) {
+            const x = -0.58 + i * 0.19, side = i % 2 ? 1 : -1;
+            const shelf = new THREE.BoxGeometry(0.035, 0.42, 0.5, 1, 8, 8);
+            const p = shelf.attributes.position;
+            for (let k = 0; k < p.count; k++) {
+                const yy = p.getY(k), zz = p.getZ(k);
+                p.setX(k, p.getX(k) + 0.03 * Math.sin(zz * 14 + yy * 6));                 // 주름의 물결
+                if (Math.hypot(yy, zz * 0.85) > 0.3) { const f = 0.3 / Math.hypot(yy, zz * 0.85); p.setY(k, yy * f); p.setZ(k, zz * f); }
+            }
+            shelf.computeVertexNormals();
+            const m = new THREE.Mesh(shelf, cristaMat);
+            m.position.set(x, side * 0.07, 0);
+            g.add(m);
         }
         g.scale.setScalar(scale || 1);
         return g;
@@ -932,22 +981,31 @@
     /* 골지체: 납작한 주머니(시스터나)를 팬케이크처럼 겹겹이 쌓은 모양 */
     function buildGolgi(scale) {
         const g = new THREE.Group();
-        const mat = matStd(0xf472b6, { transparent: true, opacity: 0.95, roughness: 0.5 });
-        const capMat = matStd(0xdb2777, { transparent: true, opacity: 0.93, roughness: 0.52 });
+        const mat = matStd(0xf472b6, { transparent: true, opacity: 0.93, roughness: 0.42 });
+        const capMat = matStd(0xdb2777, { transparent: true, opacity: 0.93, roughness: 0.45 });
         const LAYERS = 5;
         for (let i = 0; i < LAYERS; i++) {
             const k = i / (LAYERS - 1);
             const rx = 0.98 - k * 0.14;
             const rz = 0.80 - k * 0.10;
-            const disc = new THREE.Mesh(new THREE.SphereGeometry(1, 34, 20), i === 0 ? capMat : mat);
-            disc.scale.set(rx, 0.042, rz);
+            // 납작하게 휘어진 주머니(시스터나): 가장자리가 부풀고 활처럼 휜다
+            const geo = new THREE.SphereGeometry(1, 40, 22);
+            geo.scale(rx, 0.042, rz);
+            const p = geo.attributes.position;
+            for (let v = 0; v < p.count; v++) {
+                const x = p.getX(v), y = p.getY(v), z = p.getZ(v);
+                const rim = Math.pow(Math.min(1, Math.hypot(x / rx, z / rz)), 6);
+                p.setXYZ(v, x, y * (1 + 1.4 * rim) + 0.2 * (x * x) / (rx * rx) - 0.05, z);
+            }
+            geo.computeVertexNormals();
+            const disc = new THREE.Mesh(geo, i === 0 ? capMat : mat);
             disc.position.set(k * 0.05, -0.40 + i * 0.19, 0);
             g.add(disc);
         }
-        const vesicleMat = matStd(0xf9a8d4, { transparent: true, opacity: 0.92, roughness: 0.5 });
-        [[0.98, 0.48, 0.26, 0.13], [-1.02, 0.30, -0.2, 0.11], [0.86, -0.56, 0.3, 0.115], [-0.78, -0.60, -0.26, 0.095]].forEach(function (p) {
-            const v = new THREE.Mesh(new THREE.SphereGeometry(p[3], 14, 10), vesicleMat);
-            v.position.set(p[0], p[1], p[2]);
+        const vesicleMat = matStd(0xf9a8d4, { transparent: true, opacity: 0.9, roughness: 0.35, clearcoat: 1 });
+        [[0.98, 0.48, 0.26, 0.13], [-1.02, 0.30, -0.2, 0.11], [0.86, -0.56, 0.3, 0.115], [-0.78, -0.60, -0.26, 0.095], [1.12, 0.05, -0.18, 0.08], [-1.15, -0.12, 0.2, 0.07]].forEach(function (q) {
+            const v = new THREE.Mesh(new THREE.SphereGeometry(q[3], 18, 12), vesicleMat);
+            v.position.set(q[0], q[1], q[2]);
             g.add(v);
         });
         g.scale.setScalar(scale || 1);
@@ -957,30 +1015,40 @@
     function buildLysosome(scale) {
         const g = new THREE.Group();
         const body = new THREE.Mesh(
-            new THREE.SphereGeometry(0.4, 22, 16),
-            matStd(0xa855f7, { transparent: true, opacity: 0.92, roughness: 0.4 })
+            bumpySphere(0.4, 28, 0.05, 11),
+            matStd(0xa855f7, { transparent: true, opacity: 0.85, roughness: 0.35, clearcoat: 1 })
         );
         g.add(body);
-        const granMat = matStd(0xfbbf24, { roughness: 0.5 });
-        [[0.13, 0.08, 0.06], [-0.1, 0.13, -0.05], [0.02, -0.14, 0.12]].forEach(function (p) {
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), granMat);
-            dot.position.set(p[0], p[1], p[2]);
+        const granMat = matStd(0xfbbf24, { roughness: 0.4 });
+        for (let i = 0; i < 9; i++) {
+            const dot = new THREE.Mesh(new THREE.IcosahedronGeometry(0.045 + orand() * 0.03, 1), granMat);
+            dot.position.set((orand() - 0.5) * 0.45, (orand() - 0.5) * 0.45, (orand() - 0.5) * 0.45);
             g.add(dot);
-        });
+        }
         g.scale.setScalar(scale || 1);
         return g;
     }
 
     function buildCentrosome(scale) {
         const g = new THREE.Group();
-        const mat = matStd(0xfacc15, { roughness: 0.45, metalness: 0.15 });
-        const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.05, 12, 1, true), mat);
-        c1.rotation.z = Math.PI / 2;
-        g.add(c1);
-        const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.05, 12, 1, true), mat);
-        c2.rotation.x = Math.PI / 2;
-        g.add(c2);
-        const core = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), matStd(0xeab308, { roughness: 0.5 }));
+        const mat = matStd(0xfacc15, { roughness: 0.4 });
+        // 중심립: 미세소관 9쌍이 원통을 이루는 구조 (두 개가 직각으로 놓임)
+        function centriole() {
+            const c = new THREE.Group();
+            for (let k = 0; k < 9; k++) {
+                const a = k / 9 * Math.PI * 2;
+                for (let t = 0; t < 3; t++) {
+                    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.0, 8), mat);
+                    const rr2 = 0.13 + t * 0.022;
+                    rod.position.set(Math.cos(a + t * 0.12) * rr2, 0, Math.sin(a + t * 0.12) * rr2);
+                    c.add(rod);
+                }
+            }
+            return c;
+        }
+        const c1 = centriole(); c1.rotation.z = Math.PI / 2; g.add(c1);
+        const c2 = centriole(); c2.rotation.x = Math.PI / 2; g.add(c2);
+        const core = new THREE.Mesh(bumpySphere(0.2, 20, 0.15, 14), matStd(0xeab308, { roughness: 0.5, transparent: true, opacity: 0.45, depthWrite: false }));
         g.add(core);
         g.scale.setScalar(scale || 1);
         return g;
@@ -988,18 +1056,25 @@
 
     function buildRibosomeCluster(scale) {
         const g = new THREE.Group();
-        const mat = matStd(0x312e81, { roughness: 0.6 });
+        const mat = matStd(0x312e81, { roughness: 0.55 });
+        const matS = matStd(0x4338ca, { roughness: 0.55 });
         for (let i = 0; i < 16; i++) {
             const phi = i * 2.399963;
             const t = i / 16;
             const rad = 0.18 + (i % 4) * 0.17;
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), mat);
-            dot.position.set(
+            // 리보솜: 큰 소단위 + 작은 소단위
+            const rib = new THREE.Group();
+            const big = new THREE.Mesh(new THREE.IcosahedronGeometry(0.068, 2), mat);
+            const small = new THREE.Mesh(new THREE.IcosahedronGeometry(0.045, 2), matS);
+            small.position.set(0.05, 0.045, 0); small.scale.set(1.2, 0.8, 1);
+            rib.add(big, small);
+            rib.rotation.set(phi, phi * 0.7, 0);
+            rib.position.set(
                 Math.cos(phi) * rad,
                 Math.sin(phi * 1.7) * rad * 0.8 + t * 0.24,
                 Math.sin(phi) * rad * 0.9
             );
-            g.add(dot);
+            g.add(rib);
         }
         g.scale.setScalar(scale || 1);
         return g;
@@ -1007,27 +1082,36 @@
 
     function buildChloroplast(scale) {
         const g = new THREE.Group();
+        // 두 겹 막의 렌즈 모양 몸체
         const body = new THREE.Mesh(
-            new THREE.SphereGeometry(0.62, 26, 18),
-            matStd(0x22c55e, { transparent: true, opacity: 0.32, roughness: 0.35, depthWrite: false })
+            bumpySphere(0.62, 32, 0.015, 4),
+            matStd(0x22c55e, { transparent: true, opacity: 0.32, roughness: 0.3, depthWrite: false, clearcoat: 1 })
         );
         body.scale.set(1.72, 0.94, 1.14);
         g.add(body);
+        const stroma = new THREE.Mesh(new THREE.SphereGeometry(0.58, 28, 18), matStd(0x86efac, { transparent: true, opacity: 0.18, roughness: 0.5, depthWrite: false }));
+        stroma.scale.set(1.72, 0.94, 1.14);
+        g.add(stroma);
 
-        const discMat = matStd(0x166534, { roughness: 0.5 });
-        for (let s = 0; s < 3; s++) {
-            const px = -0.52 + s * 0.52;
-            for (let i = 0; i < 5; i++) {
-                const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.032, 14), discMat);
-                disc.position.set(px, -0.13 + i * 0.065, (s - 1) * 0.26);
+        // 그라나: 동전처럼 쌓인 틸라코이드 더미
+        const discMat = matStd(0x166534, { roughness: 0.42 });
+        const discGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.034, 22);
+        for (let s2 = 0; s2 < 5; s2++) {
+            const px = -0.7 + s2 * 0.35, pz = (s2 % 2 ? 0.22 : -0.22);
+            const cnt = 4 + (s2 % 3);
+            for (let i = 0; i < cnt; i++) {
+                const disc = new THREE.Mesh(discGeo, discMat);
+                disc.position.set(px, -0.13 + i * 0.058, pz);
+                disc.scale.set(0.85 + 0.1 * Math.sin(i * 2 + s2), 1, 0.85 + 0.1 * Math.cos(i + s2));
                 g.add(disc);
             }
         }
-        const linkMat = matStd(0x4ade80, { transparent: true, opacity: 0.8, roughness: 0.5 });
-        for (let s = 0; s < 2; s++) {
-            const link = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.02, 6), linkMat);
-            link.rotation.z = Math.PI / 2;
-            link.position.set(0, -0.09 + s * 0.1, (s === 0 ? -0.52 : 0.52));
+        // 그라나를 잇는 스트로마 라멜라 (얇은 판)
+        const linkMat = matStd(0x4ade80, { transparent: true, opacity: 0.75, roughness: 0.45 });
+        for (let s2 = 0; s2 < 3; s2++) {
+            const link = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.012, 0.09), linkMat);
+            link.position.set(0, -0.08 + s2 * 0.08, (s2 - 1) * 0.15);
+            link.rotation.y = (s2 - 1) * 0.3;
             g.add(link);
         }
         g.scale.setScalar(scale || 1);
