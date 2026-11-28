@@ -1304,8 +1304,154 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     floor.receiveShadow = true;
     scene.add(floor);
 
-    /* ---------- 2. 소화관 경로 ---------- */
-    // 소장(창자) 구불구불 경로 생성
+    /* ---------- 2. 사실적인 소화 기관 (부호 거리 함수로 조각 + 꿈틀운동 셰이더) ---------- */
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+    const sstep = (a, b, x) => { const q = clampN((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    let rseed = 11;
+    const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+    const rr = (a, b) => a + (b - a) * rnd();
+    const LOW_TIER = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+    function sdEll(px, py, pz, cx, cy, cz, ax, ay, az, rz) {
+        let x = px - cx, y = py - cy; const z = pz - cz;
+        if (rz) { const c = Math.cos(rz), s = Math.sin(rz); const xx = c * x + s * y; y = -s * x + c * y; x = xx; }
+        const k0 = Math.sqrt((x / ax) ** 2 + (y / ay) ** 2 + (z / az) ** 2);
+        const k1 = Math.sqrt((x / (ax * ax)) ** 2 + (y / (ay * ay)) ** 2 + (z / (az * az)) ** 2);
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+    }
+    function sdRC(px, py, pz, a, b, r1, r2) {
+        const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+        const l2 = bax * bax + bay * bay + baz * baz, rrd = r1 - r2, a2 = l2 - rrd * rrd, il2 = 1 / l2;
+        const pax = px - a[0], pay = py - a[1], paz = pz - a[2];
+        const y = pax * bax + pay * bay + paz * baz, z = y - l2;
+        const xx = pax * l2 - bax * y, xy = pay * l2 - bay * y, xz = paz * l2 - baz * y;
+        const x2 = xx * xx + xy * xy + xz * xz, y2 = y * y * l2, z2 = z * z * l2;
+        const k = Math.sign(rrd) * rrd * rrd * x2;
+        if (Math.sign(z) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+        if (Math.sign(y) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+        return (Math.sqrt(x2 * a2 * il2) + y * rrd) * il2 - r1;
+    }
+    const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+    const smax = (a, b, k) => -smin(-a, -b, k);
+    const E = (c, r, rz) => ({ t: 'e', c, r, rz: rz || 0 });
+    const RCn = (a, b, r1, r2) => ({ t: 'c', a, b, r1, r2 });
+    const prim = (P, x, y, z) => P.t === 'e' ? sdEll(x, y, z, P.c[0], P.c[1], P.c[2], P.r[0], P.r[1], P.r[2], P.rz) : sdRC(x, y, z, P.a, P.b, P.r1, P.r2);
+    function unionSDF(list, mirror) {
+        return (x, y, z) => {
+            let d = 1e9;
+            for (const [P, k] of list) { const v = prim(P, x, y, z); d = k ? smin(d, v, k) : Math.min(d, v); }
+            if (mirror) { const ax = Math.abs(x); for (const [P, k] of mirror) d = smin(d, prim(P, ax, y, z), k); }
+            return d;
+        };
+    }
+    function surfaceNets(sdf, bmin, bmax, step) {
+        const nx = Math.ceil((bmax[0] - bmin[0]) / step) + 1, ny = Math.ceil((bmax[1] - bmin[1]) / step) + 1, nz = Math.ceil((bmax[2] - bmin[2]) / step) + 1;
+        const F = new Float32Array(nx * ny * nz);
+        const BK = 4, bs = step * BK, gx = Math.ceil((nx - 1) / BK) + 1, gy = Math.ceil((ny - 1) / BK) + 1, gz = Math.ceil((nz - 1) / BK) + 1;
+        const G = new Float32Array(gx * gy * gz);
+        let q = 0;
+        for (let k = 0; k < gz; k++) for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) G[q++] = sdf(bmin[0] + i * bs, bmin[1] + j * bs, bmin[2] + k * bs);
+        const thr = bs * 2.2;
+        q = 0;
+        for (let k = 0; k < nz; k++) {
+            const z = bmin[2] + k * step, ck = Math.min(gz - 1, Math.round(k / BK));
+            for (let j = 0; j < ny; j++) {
+                const y = bmin[1] + j * step, cj = Math.min(gy - 1, Math.round(j / BK));
+                for (let i = 0; i < nx; i++) {
+                    const g = G[Math.min(gx - 1, Math.round(i / BK)) + gx * (cj + gy * ck)];
+                    F[q++] = (g > thr || g < -thr) ? g : sdf(bmin[0] + i * step, y, z);
+                }
+            }
+        }
+        const I = (i, j, k) => i + nx * (j + ny * k);
+        const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+        const cellV = new Int32Array(cx * cy * cz).fill(-1);
+        const C = (i, j, k) => i + cx * (j + cy * k);
+        const pos = [], v = new Float32Array(8);
+        const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        let nv = 0;
+        for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+            let mask = 0;
+            for (let c = 0; c < 8; c++) { v[c] = F[I(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (v[c] < 0) mask |= 1 << c; }
+            if (mask === 0 || mask === 255) continue;
+            let sx = 0, sy = 0, sz = 0, n = 0;
+            for (let e = 0; e < 12; e++) {
+                const a = EDGES[e][0], b = EDGES[e][1];
+                if ((v[a] < 0) === (v[b] < 0)) continue;
+                const t = v[a] / (v[a] - v[b]);
+                const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t; n++;
+            }
+            pos.push(bmin[0] + (i + sx / n) * step, bmin[1] + (j + sy / n) * step, bmin[2] + (k + sz / n) * step);
+            cellV[C(i, j, k)] = nv++;
+        }
+        const idx = [];
+        const quad = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; idx.push(a, b, c, a, c, d); };
+        for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i + 1, j, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i, j - 1, k - 1)], b = cellV[C(i, j, k - 1)], c = cellV[C(i, j, k)], d = cellV[C(i, j - 1, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j + 1, k)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j, k - 1)], b = cellV[C(i - 1, j, k)], c = cellV[C(i, j, k)], d = cellV[C(i, j, k - 1)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+            const v0 = F[I(i, j, k)], v1 = F[I(i, j, k + 1)]; if ((v0 < 0) === (v1 < 0)) continue;
+            const a = cellV[C(i - 1, j - 1, k)], b = cellV[C(i, j - 1, k)], c = cellV[C(i, j, k)], d = cellV[C(i - 1, j, k)];
+            if (v0 < 0) quad(a, b, c, d); else quad(a, d, c, b);
+        }
+        const P = new Float32Array(pos), h = step * 0.25;
+        for (let it = 0; it < 2; it++) for (let s = 0; s < P.length; s += 3) {
+            const x = P[s], y = P[s + 1], z = P[s + 2], d = sdf(x, y, z);
+            const gxx = (sdf(x + h, y, z) - sdf(x - h, y, z)) / (2 * h), gyy = (sdf(x, y + h, z) - sdf(x, y - h, z)) / (2 * h), gzz = (sdf(x, y, z + h) - sdf(x, y, z - h)) / (2 * h);
+            const g2 = gxx * gxx + gyy * gyy + gzz * gzz; if (g2 < 1e-8) continue;
+            const m = clampN(d / g2, -step, step);
+            P[s] -= gxx * m; P[s + 1] -= gyy * m; P[s + 2] -= gzz * m;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+    function canvasTex(w, h, draw, repeat) {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        draw(cv.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (repeat) t.repeat.set(repeat[0], repeat[1]);
+        t.anisotropy = 4;
+        return t;
+    }
+    function sphericalUV(geo, c, ySpan) {
+        const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+            uv[2 * i] = Math.atan2(p.getX(i) - c.x, p.getZ(i) - c.z) / (2 * Math.PI) + 0.5;
+            uv[2 * i + 1] = (p.getY(i) - c.y) / ySpan + 0.5;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return geo;
+    }
+    // 장막 표면의 가는 혈관 무늬 (젖은 장기 느낌)
+    const vesselTex = canvasTex(512, 512, (g, w, h) => {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1800; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(170,60,60,0.06)' : 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(2, 10), 0, 7); g.fill(); }
+        function branch(x, y, a, len, wd, dep) {
+            const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+            g.strokeStyle = 'rgba(150,30,40,' + (0.18 + 0.1 * wd).toFixed(2) + ')'; g.lineWidth = wd;
+            g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + x2) / 2 + rr(-8, 8), (y + y2) / 2 + rr(-8, 8), x2, y2); g.stroke();
+            if (dep < 4) { branch(x2, y2, a + rr(0.3, 0.7), len * 0.7, wd * 0.7, dep + 1); branch(x2, y2, a - rr(0.3, 0.7), len * 0.7, wd * 0.7, dep + 1); }
+        }
+        for (let i = 0; i < 9; i++) branch(rnd() * w, rnd() * h, rnd() * 6.28, rr(40, 70), 2.2, 0);
+    }, [3, 1]);
+    const lobuleTex = canvasTex(256, 256, (g, w, h) => {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 700; i++) { g.fillStyle = 'rgba(120,60,30,' + rr(0.05, 0.16).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(3, 9), 0, 7); g.fill(); }
+    }, [3, 3]);
+
+    // ---- 소화관 경로 (음식물이 지나는 길) : 입 → 인두 → 식도 → 위(왼쪽 위 = 화면 오른쪽) → 십이지장 → 소장 ----
     function intestinePoints() {
         const pts = [];
         const rows = [0.36, -0.14, -0.66, -1.18, -1.7];
@@ -1333,33 +1479,100 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         }
         return pts;
     }
-
     const TRACT_POINTS = [
         new THREE.Vector3(0.0, 3.02, 0.16),    // 입
-        new THREE.Vector3(0.02, 2.62, 0.12),
-        new THREE.Vector3(0.04, 2.1, 0.06),    // 식도
-        new THREE.Vector3(-0.02, 1.72, 0.02),
-        new THREE.Vector3(-0.42, 1.42, 0.0),   // 위 입구
-        new THREE.Vector3(-0.62, 1.12, 0.02),  // 위
-        new THREE.Vector3(-0.46, 0.86, 0.06),
-        new THREE.Vector3(-0.2, 0.74, 0.06),   // 유문
-        new THREE.Vector3(0.06, 0.64, 0.0)     // 십이지장
+        new THREE.Vector3(0.02, 2.62, 0.08),   // 인두
+        new THREE.Vector3(0.04, 2.1, 0.02),    // 식도
+        new THREE.Vector3(0.02, 1.72, 0.0),
+        new THREE.Vector3(0.38, 1.42, 0.0),    // 위 입구(들문)
+        new THREE.Vector3(0.58, 1.12, 0.0),    // 위
+        new THREE.Vector3(0.42, 0.86, 0.04),
+        new THREE.Vector3(0.16, 0.74, 0.04),   // 날문
+        new THREE.Vector3(-0.1, 0.64, 0.0),    // 십이지장
+        new THREE.Vector3(-0.42, 0.5, 0.02)
     ].concat(intestinePoints()).concat([
         new THREE.Vector3(1.02, -2.05, -0.02),   // 회장 → 맹장 연결
         new THREE.Vector3(1.28, -2.32, -0.02)
     ]);
-
     const tractCurve = new THREE.CatmullRomCurve3(TRACT_POINTS, false, 'catmullrom', 0.5);
 
-    const tissueMat = new THREE.MeshStandardMaterial({
-        color: 0xe9968c, roughness: 0.58, metalness: 0.02,
-        transparent: true, opacity: 0.96
-    });
-    const tractMesh = new THREE.Mesh(new THREE.TubeGeometry(tractCurve, 620, 0.13, 12, false), tissueMat);
+    // ---- 위: 들문에서 위바닥(볼록한 윗부분)·위몸통·날문으로 이어지는 J자 주머니 ----
+    const STOMACH = [
+        [E([0.52, 1.56, -0.04], [0.3, 0.27, 0.24]), 0],
+        [RCn([0.5, 1.45, -0.04], [0.62, 1.08, -0.02], 0.31, 0.32), 0.18],
+        [RCn([0.62, 1.08, -0.02], [0.4, 0.82, 0.0], 0.32, 0.25), 0.15],
+        [RCn([0.4, 0.82, 0.0], [0.14, 0.73, 0.02], 0.25, 0.15), 0.12],
+        [RCn([0.14, 0.73, 0.02], [-0.02, 0.68, 0.01], 0.15, 0.09), 0.06],
+        [RCn([0.3, 1.47, 0.0], [0.08, 1.66, 0.0], 0.13, 0.09), 0.08]
+    ];
+    const sdStomach = unionSDF(STOMACH);
+
+    // ---- 꿈틀운동 셰이더: 음식물 덩어리 자리는 부풀고 바로 뒤가 수축해 밀어낸다 ----
+    const gutU = { uB: { value: 0 }, uC: { value: -1 }, uTime: { value: 0 }, uPush: { value: 0 }, uChurn: { value: 0 } };
+    function patchGut(mat, key, body) {
+        mat.onBeforeCompile = (sh) => {
+            Object.assign(sh.uniforms, { uB: gutU.uB, uC: gutU.uC, uTime: gutU.uTime, uPush: gutU.uPush, uChurn: gutU.uChurn });
+            sh.vertexShader = 'attribute float aU; attribute float aR; uniform float uB; uniform float uC; uniform float uTime; uniform float uPush; uniform float uChurn;\n' +
+                sh.vertexShader.replace('#include <begin_vertex>', body);
+        };
+        mat.customProgramCacheKey = () => 'gut-' + key;
+        return mat;
+    }
+    const gutMat = (opts) => new THREE.MeshPhysicalMaterial(Object.assign({
+        color: 0xffffff, vertexColors: true, map: vesselTex, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.25,
+        transparent: true, opacity: 0.86
+    }, opts || {}));
+
+    // 관(식도·소장) 만들기: 고리마다 반지름(aR)과 경로 위치(aU)를 저장해 셰이더에서 움직인다
+    function gutTube(curve, T, R, radiusAt, colorAt) {
+        const g = new THREE.TubeGeometry(curve, T, 1, R, false);
+        const p = g.attributes.position, n = p.count;
+        const aU = new Float32Array(n), aR = new Float32Array(n), col = new Float32Array(n * 3), tc = new THREE.Color(), c = new THREE.Vector3();
+        for (let i = 0; i <= T; i++) {
+            const u = i / T; curve.getPointAt(u, c);
+            const r = radiusAt(u, c); colorAt(u, tc);
+            for (let j = 0; j <= R; j++) {
+                const vi = i * (R + 1) + j;
+                p.setXYZ(vi, c.x + (p.getX(vi) - c.x) * r, c.y + (p.getY(vi) - c.y) * r, c.z + (p.getZ(vi) - c.z) * r);
+                aU[vi] = u; aR[vi] = r; col[vi * 3] = tc.r; col[vi * 3 + 1] = tc.g; col[vi * 3 + 2] = tc.b;
+            }
+        }
+        g.setAttribute('aU', new THREE.BufferAttribute(aU, 1));
+        g.setAttribute('aR', new THREE.BufferAttribute(aR, 1));
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        return g;
+    }
+    const C_ESO = new THREE.Color(0xe6a29a), C_SI = new THREE.Color(0xec9f95), C_DUO = new THREE.Color(0xe9a47e);
+    const tissueMat = patchGut(gutMat(), 'tract', `
+        float du = aU - uB;
+        float bulge = 0.6 * exp(-du * du / 0.00004);
+        float squeeze = 0.5 * uPush * exp(-(du + 0.011) * (du + 0.011) / 0.00003);
+        float seg = 0.07 * sin(aU * 700.0 - uTime * 2.2) * step(0.39, aU);
+        vec3 transformed = position + normal * aR * (bulge - squeeze + seg);`);
+    const tractMesh = new THREE.Mesh(gutTube(tractCurve, LOW_TIER ? 420 : 620, 14, (u, c) => {
+        // 위 안쪽 구간은 관을 감추고(위 주머니가 대신 보인다), 입구·출구는 부드럽게 이어 붙인다
+        const inside = sstep(0.01, -0.05, sdStomach(c.x, c.y, c.z));
+        const r = u < 0.03 ? 0.075 : (u < 0.205 ? 0.072 : (u < 0.42 ? 0.095 : 0.098));
+        return r * (1 - inside);
+    }, (u, out) => { out.copy(u < 0.2 ? C_ESO : (u < 0.42 ? C_DUO : C_SI)); }), tissueMat);
     tractMesh.castShadow = true;
+    tractMesh.frustumCulled = false;
     scene.add(tractMesh);
 
-    // 대장 (테두리 형태)
+    // ---- 위 ----
+    const stomachMat = patchGut(gutMat({ color: 0xf1a99d, opacity: 0.8, vertexColors: false }), 'stomach', `
+        float s = -position.y * 3.0 + position.x * 1.6;
+        float w = sin(s * 6.0 - uTime * 2.4);
+        vec3 transformed = position + normal * (0.008 + 0.03 * uChurn) * w * smoothstep(1.75, 0.95, position.y);`);
+    const stomachGeo = sphericalUV(surfaceNets(sdStomach, [-0.2, 0.45, -0.4], [1.05, 1.92, 0.36], LOW_TIER ? 0.04 : 0.026), V3(0.45, 1.15, 0), 1.6);
+    stomachGeo.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(stomachGeo.attributes.position.count), 1));
+    stomachGeo.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(stomachGeo.attributes.position.count), 1));
+    const stomach = new THREE.Mesh(stomachGeo, stomachMat);
+    stomach.castShadow = true;
+    stomach.renderOrder = 1;
+    scene.add(stomach);
+
+    // ---- 대장: 주머니(팽대) 모양 + 막창자꼬리 + 곧창자 ----
     const COLON_POINTS = [
         new THREE.Vector3(0.55, -2.36, -0.05),
         new THREE.Vector3(1.28, -2.3, -0.02),
@@ -1372,64 +1585,163 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         new THREE.Vector3(-1.22, -0.3, 0.0),
         new THREE.Vector3(-1.24, -1.3, 0.0),
         new THREE.Vector3(-1.1, -2.2, 0.0),
-        new THREE.Vector3(-0.6, -2.6, -0.06)
+        new THREE.Vector3(-0.6, -2.6, -0.06),
+        new THREE.Vector3(-0.32, -2.88, -0.08),
+        new THREE.Vector3(-0.2, -3.08, -0.1)
     ];
     const colonCurve = new THREE.CatmullRomCurve3(COLON_POINTS, false, 'catmullrom', 0.4);
-    const colonMat = new THREE.MeshStandardMaterial({ color: 0xd98a83, roughness: 0.62 });
-    const colonMesh = new THREE.Mesh(new THREE.TubeGeometry(colonCurve, 260, 0.15, 12, false), colonMat);
+    const C_COLON = new THREE.Color(0xd9a08e);
+    const colonMat = patchGut(gutMat({ opacity: 0.84 }), 'colon', `
+        float dc = aU - uC;
+        vec3 transformed = position + normal * aR * (0.05 * sin(aU * 90.0 - uTime * 0.7) + 0.45 * exp(-dc * dc / 0.00015));`);
+    const colonMesh = new THREE.Mesh(gutTube(colonCurve, LOW_TIER ? 220 : 340, 14, (u) => {
+        const haustra = 1 + 0.16 * Math.pow(Math.abs(Math.sin(u * Math.PI * 30)), 0.6);   // 잘록잘록한 팽대
+        return (u > 0.9 ? 0.13 : 0.15) * haustra;
+    }, (u, out) => out.copy(C_COLON)), colonMat);
     colonMesh.castShadow = true;
+    colonMesh.frustumCulled = false;
     scene.add(colonMesh);
 
-    // 위 (주머니)
-    const stomachMat = new THREE.MeshStandardMaterial({
-        color: 0xeda097, roughness: 0.5, metalness: 0.02, transparent: true, opacity: 0.98
-    });
-    const stomach = new THREE.Mesh(new THREE.SphereGeometry(0.52, 32, 24), stomachMat);
-    stomach.scale.set(1.03, 1.18, 0.72);
-    stomach.position.set(-0.5, 1.13, 0.0);
-    stomach.rotation.z = 0.16;
-    stomach.castShadow = true;
-    scene.add(stomach);
+    // ---- 화면 위치 ↔ 소화 진행(%) 맞추기 ----
+    //  안내판의 기관 구간(입 ~1.8%, 식도 ~20%, 위 20~37%, 소장 ~93%, 대장 93~100%)에 맞춰
+    //  음식물이 실제로 그 기관 안을 지나가도록 경로 위치를 구간별로 대응시킨다.
+    const PATH_MAP = (function () {
+        const v = new THREE.Vector3();
+        let enter = 0.08, leave = 0.19, prev = false;
+        for (let i = 0; i <= 800; i++) {
+            const u = i / 800; tractCurve.getPointAt(u, v);
+            const ins = sdStomach(v.x, v.y, v.z) < -0.02;
+            if (ins && !prev && u < 0.5) enter = u;
+            if (!ins && prev && u < 0.5) leave = u;
+            prev = ins;
+        }
+        return [[0, 0], [0.018, 0.012], [0.2, enter], [0.37, leave], [0.93, 1]];
+    })();
+    const COLON_U0 = (function () {   // 대장 경로에서 막창자(소장이 이어지는 곳)의 위치
+        const v = new THREE.Vector3(), target = new THREE.Vector3(1.28, -2.3, -0.02);
+        let best = 0, bd = 1e9;
+        for (let i = 0; i <= 400; i++) { colonCurve.getPointAt(i / 400 * 0.3, v); const d = v.distanceTo(target); if (d < bd) { bd = d; best = i / 400 * 0.3; } }
+        return best;
+    })();
+    function placeOnPath(t, outPos, outTan) {
+        if (t <= 0.93) {
+            let u = 1;
+            for (let i = 1; i < PATH_MAP.length; i++) {
+                const a = PATH_MAP[i - 1], b = PATH_MAP[i];
+                if (t <= b[0]) { u = a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); break; }
+            }
+            u = clampN(u, 0, 0.9999);
+            tractCurve.getPointAt(u, outPos); tractCurve.getTangentAt(u, outTan);
+            return { tract: u, colon: -1 };
+        }
+        const uc = COLON_U0 + (clampN(t, 0.93, 1) - 0.93) / 0.07 * (0.985 - COLON_U0);
+        colonCurve.getPointAt(uc, outPos); colonCurve.getTangentAt(uc, outTan);
+        return { tract: 1.5, colon: uc };
+    }
 
-    // 쓸개 (녹색 주머니)
-    const gallMat = new THREE.MeshStandardMaterial({ color: 0x6fae4a, roughness: 0.45, metalness: 0.05 });
-    const gall = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), gallMat);
-    gall.scale.set(1.5, 0.85, 0.8);
-    gall.position.set(-0.55, 0.62, 0.22);
+    // 장기(간·쓸개·이자 등) 공통 재질 만들기
+    const organMat = (color, opacity, map) => new THREE.MeshPhysicalMaterial({
+        color: color, map: map || lobuleTex, roughness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.22,
+        transparent: opacity < 1, opacity: opacity
+    });
+    const appendix = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(1.3, -2.36, -0.03), V3(1.24, -2.6, 0.0), V3(1.1, -2.72, 0.02)]), 24, 0.034, 8, false), organMat(0xd9a08e, 1));
+    scene.add(appendix);
+
+    // ---- 간 (쓸개즙을 만든다) : 큰 오른엽 + 가는 왼엽 ----
+    const sdLiver = (x, y, z) => {
+        let d = smin(sdEll(x, y, z, -0.72, 1.32, 0.06, 0.78, 0.4, 0.48, -0.12), sdEll(x, y, z, 0.1, 1.5, 0.3, 0.52, 0.18, 0.2, 0.28), 0.25);
+        d = smax(d, 0.95 + 0.18 * (x + 0.7) - y, 0.08);                     // 아랫면은 비스듬히 평평하게
+        return d + 0.006 * Math.sin(x * 17) * Math.sin(z * 13 + y * 7);
+    };
+    const liver = new THREE.Mesh(sphericalUV(surfaceNets(sdLiver, [-1.6, 0.85, -0.5], [0.7, 1.8, 0.6], LOW_TIER ? 0.045 : 0.032), V3(-0.4, 1.3, 0), 1.0), organMat(0x9b3b30, 0.6));
+    liver.renderOrder = 2;
+    scene.add(liver);
+
+    // ---- 쓸개 (서양배 모양) + 쓸개관 ----
+    const gallMat = organMat(0x5f9e3f, 0.9, vesselTex);
+    const gall = new THREE.Mesh(sphericalUV(surfaceNets(unionSDF([[RCn([-0.62, 0.62, 0.22], [-0.46, 0.8, 0.2], 0.12, 0.05), 0]]), [-0.8, 0.45, 0.05], [-0.3, 0.92, 0.38], 0.02), V3(-0.55, 0.7, 0.2), 0.5), gallMat);
     gall.castShadow = true;
     scene.add(gall);
+    const ductMat = organMat(0x4f8f36, 1, vesselTex);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-0.46, 0.8, 0.2), V3(-0.36, 0.7, 0.12), V3(-0.3, 0.58, 0.06), V3(-0.3, 0.53, 0.03)]), 24, 0.018, 8, false), ductMat));
 
-    // 이자
-    const pancreasMat = new THREE.MeshStandardMaterial({ color: 0xe8bd7a, roughness: 0.55 });
-    const pancreas = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), pancreasMat);
-    pancreas.scale.set(2.3, 0.6, 0.7);
-    pancreas.position.set(0.1, 0.42, 0.16);
-    pancreas.rotation.z = -0.16;
+    // ---- 이자 (울퉁불퉁한 머리·몸통·꼬리) + 이자관 ----
+    const sdPancreas = (x, y, z) => {
+        let d = smin(sdRC(x, y, z, [-0.24, 0.42, -0.12], [0.3, 0.52, -0.2], 0.13, 0.1), sdRC(x, y, z, [0.3, 0.52, -0.2], [0.8, 0.68, -0.22], 0.1, 0.06), 0.08);
+        return d + 0.012 * Math.sin(x * 40) * Math.sin(y * 37 + z * 29);
+    };
+    const pancreasMat = organMat(0xe9bd7f, 0.92);
+    const pancreas = new THREE.Mesh(sphericalUV(surfaceNets(sdPancreas, [-0.45, 0.22, -0.4], [0.95, 0.85, 0.05], 0.022), V3(0.2, 0.5, -0.15), 0.6), pancreasMat);
     pancreas.castShadow = true;
     scene.add(pancreas);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0.75, 0.66, -0.18), V3(0.3, 0.53, -0.12), V3(-0.15, 0.45, -0.03), V3(-0.3, 0.52, 0.02)]), 30, 0.014, 8, false), organMat(0xd9a64e, 1)));
 
-    // 입 (입술 + 입 안쪽)
-    const lipsMat = new THREE.MeshStandardMaterial({ color: 0xd9736c, roughness: 0.5 });
-    const lips = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.07, 14, 30), lipsMat);
-    lips.position.set(0, 3.05, 0.2);
-    lips.rotation.x = -0.25;
-    lips.scale.set(1.15, 0.72, 1);
+    // ---- 머리·몸통 윤곽 (반투명 X-ray 피부) ----
+    const HEAD_BODY = unionSDF([
+        [E([0, 3.42, -0.1], [0.36, 0.42, 0.42]), 0],
+        [E([0, 3.06, -0.02], [0.27, 0.2, 0.25]), 0.12],
+        [E([0, 2.93, 0.04], [0.13, 0.09, 0.12]), 0.08],
+        [E([0, 3.24, 0.24], [0.045, 0.08, 0.06]), 0.04],
+        [RCn([0, 3.0, -0.08], [0, 2.3, -0.06], 0.18, 0.21), 0.1],
+        [E([0, 1.35, -0.06], [1.42, 1.05, 0.7]), 0.3],
+        [E([0, -0.55, 0.0], [1.38, 1.55, 0.72]), 0.5],
+        [E([0, -2.35, -0.05], [1.5, 0.85, 0.7]), 0.4]
+    ], [
+        [E([0.17, 3.16, 0.06], [0.13, 0.13, 0.14]), 0.08],
+        [E([0.36, 3.3, -0.12], [0.04, 0.1, 0.06]), 0.03],
+        [RCn([0.2, 2.32, -0.08], [1.35, 2.12, -0.1], 0.26, 0.24), 0.25]
+    ]);
+    const skinMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { uCol: { value: new THREE.Color(0.97, 0.8, 0.7) }, uA: { value: 1 } },
+        vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+        fragmentShader: `uniform vec3 uCol; uniform float uA; varying vec3 vN; varying vec3 vV;
+void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.), 2.2);
+ float dif = max(dot(n, normalize(vec3(0.45, 0.75, 0.6))), 0.) * 0.5 + 0.55;
+ gl_FragColor = vec4(uCol * dif + vec3(1.0, 0.55, 0.42) * f * 0.3, (0.035 + 0.42 * f) * uA); }`
+    });
+    const bodyShell = new THREE.Mesh(surfaceNets(HEAD_BODY, [-1.85, -3.15, -0.82], [1.85, 3.92, 0.82], LOW_TIER ? 0.07 : 0.05), skinMat);
+    bodyShell.renderOrder = 8;
+    scene.add(bodyShell);
+
+    // ---- 입 안: 입술 · 혀 · 이 · 침샘(침 = 아밀레이스) ----
+    const lipsMat = new THREE.MeshPhysicalMaterial({ color: 0xc9605c, roughness: 0.35, clearcoat: 0.8 });
+    const lips = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 14, 36), lipsMat);
+    lips.position.set(0, 3.04, 0.22);
+    lips.rotation.x = -0.15;
+    lips.scale.set(1.2, 0.62, 1);
     lips.castShadow = true;
     scene.add(lips);
-    const mouthHole = new THREE.Mesh(
-        new THREE.CircleGeometry(0.17, 24),
-        new THREE.MeshBasicMaterial({ color: 0x5b2a2a })
-    );
-    mouthHole.position.set(0, 3.05, 0.185);
-    mouthHole.rotation.x = -0.25;
-    mouthHole.scale.set(1.1, 0.66, 1);
+    const mouthHole = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), new THREE.MeshBasicMaterial({ color: 0x5b2a2a }));
+    mouthHole.position.set(0, 3.04, 0.205);
+    mouthHole.rotation.x = -0.15;
+    mouthHole.scale.set(1.15, 0.55, 1);
     scene.add(mouthHole);
+    const tongue = new THREE.Mesh(sphericalUV(surfaceNets(unionSDF([[E([0, 2.99, 0.02], [0.13, 0.05, 0.17]), 0], [E([0, 2.97, -0.12], [0.1, 0.07, 0.08]), 0.06]]), [-0.18, 2.86, -0.25], [0.18, 3.1, 0.22], 0.016), V3(0, 3, 0), 0.3), organMat(0xd8737a, 1, vesselTex));
+    scene.add(tongue);
+    const teethGeo = [], toothMat = new THREE.MeshPhysicalMaterial({ color: 0xf6f1e6, roughness: 0.2, clearcoat: 1 });
+    [[3.085, 1], [2.995, -1]].forEach(([y, up]) => {
+        for (let k = -6; k <= 6; k++) {
+            const a = k / 6 * 1.25, g = new THREE.BoxGeometry(Math.abs(k) < 2 ? 0.03 : 0.036, 0.042, 0.03);
+            g.rotateY(-a); g.translate(Math.sin(a) * 0.15, y - up * 0.006, 0.16 * Math.cos(a) - 0.04);
+            teethGeo.push(g);
+        }
+    });
+    teethGeo.forEach(g => scene.add(new THREE.Mesh(g, toothMat)));
+    const glandMat = organMat(0xe6c27a, 1);
+    [-1, 1].forEach(s => {
+        [[V3(s * 0.27, 3.1, -0.1), [0.08, 0.12, 0.07]], [V3(s * 0.17, 2.9, -0.01), [0.06, 0.045, 0.06]]].forEach(([p, sc]) => {
+            const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), glandMat);
+            m.position.copy(p); m.scale.set(sc[0], sc[1], sc[2]); scene.add(m);
+        });
+    });
 
     /* ---------- 3. 라벨 ---------- */
     function makeLabel(text, color, scale) {
         const cv = document.createElement('canvas');
-        cv.width = 512; cv.height = 128;
+        cv.width = 1024; cv.height = 256;
         const ctx = cv.getContext('2d');
+        ctx.scale(2, 2);
         ctx.fillStyle = 'rgba(255,255,255,0.94)';
         const r = 28;
         ctx.beginPath();
@@ -1443,22 +1755,27 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(text, 256, 66);
         const tex = new THREE.CanvasTexture(cv);
+        tex.anisotropy = 4;
         const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+        spr.renderOrder = 20;
         const sc = scale || 1;
         spr.scale.set(1.35 * sc, 0.337 * sc, 1);
         return spr;
     }
 
     const labelMouth = makeLabel('입', '#e0455c'); labelMouth.position.set(1.2, 2.92, 0.25); scene.add(labelMouth);
-    const labelStomach = makeLabel('위', '#c0392b'); labelStomach.position.set(-1.35, 1.45, 0.1); scene.add(labelStomach);
+    const labelStomach = makeLabel('위', '#c0392b'); labelStomach.position.set(1.42, 1.62, 0.1); scene.add(labelStomach);
+    const labelLiver = makeLabel('간', '#8e2f25', 0.8); labelLiver.position.set(-1.72, 1.55, 0.1); scene.add(labelLiver);
     const labelSmall = makeLabel('소장', '#0a84ff'); labelSmall.position.set(1.6, -1.35, 0.1); scene.add(labelSmall);
     const labelColon = makeLabel('대장', '#8e5a2b'); labelColon.position.set(-1.78, -2.55, 0.1); scene.add(labelColon);
     const labelGall = makeLabel('쓸개즙', '#4e8c33', 0.8); labelGall.position.set(-1.62, 0.32, 0.1); scene.add(labelGall);
     const labelPancreas = makeLabel('이자액', '#b8860b', 0.8); labelPancreas.position.set(1.42, 0.2, 0.1); scene.add(labelPancreas);
 
     /* ---------- 4. 음식물 덩어리 + 분자 ---------- */
-    const bolusMat = new THREE.MeshStandardMaterial({ color: 0xf1d9a9, roughness: 0.6 });
-    const bolus = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), bolusMat);
+    const bolusMat = new THREE.MeshPhysicalMaterial({ color: 0xf1d9a9, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    const bolusGeo = new THREE.IcosahedronGeometry(0.1, 3);
+    (function () { const p = bolusGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = 1 + 0.12 * Math.sin(x * 70 + y * 31) * Math.sin(z * 57 - x * 23); p.setXYZ(i, x * f, y * f, z * f); } bolusGeo.computeVertexNormals(); })();
+    const bolus = new THREE.Mesh(bolusGeo, bolusMat);
     bolus.castShadow = true;
     scene.add(bolus);
 
@@ -1615,18 +1932,35 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     const colorTmp = new THREE.Color();
     const bolusPos = new THREE.Vector3();
     const tangent = new THREE.Vector3();
+    const UP_Y = new THREE.Vector3(0, 1, 0);
+    let stomachMix = 0;
+    const FOOD_COL = { rice: new THREE.Color(0xefe2c0), meat: new THREE.Color(0xa65f45), butter: new THREE.Color(0xf3dd7a), egg: new THREE.Color(0xf0cf7e), kimbap: new THREE.Color(0xa9a978), salad: new THREE.Color(0x93c255) };
+    const CHYME = new THREE.Color(0xd9b46a), FECES = new THREE.Color(0x8a5a2b);
     let lastOrganKey = null;
 
     function updateMolecules(dt) {
-        tractCurve.getPointAt(Math.min(0.9999, Math.max(0, state.t)), bolusPos);
+        const where = placeOnPath(Math.min(1, Math.max(0, state.t)), bolusPos, tangent);
         bolus.position.copy(bolusPos);
-        const pulse = state.playing ? 1 + Math.sin(state.time * 6) * 0.06 : 1;
-        bolus.scale.setScalar(pulse);
+        // 음식물 덩어리: 관을 따라 길쭉하게 늘어나 미끄러지고, 위에서는 죽처럼(유미즙) 퍼진다
+        bolus.quaternion.setFromUnitVectors(UP_Y, tangent);
+        const inStomach = organAt(state.t).key === 'stomach';
+        stomachMix += ((inStomach ? 1 : 0) - stomachMix) * Math.min(1, dt * 3);
+        const wob = state.playing ? Math.sin(state.time * 7) * 0.05 : 0;
+        bolus.scale.set(0.95 + 0.7 * stomachMix + wob, 1.3 + 0.4 * stomachMix - wob, 0.95 + 0.7 * stomachMix + wob);
+        bolusMat.color.copy(FOOD_COL[state.food] || FOOD_COL.rice).lerp(CHYME, clampN((state.t - 0.18) * 2.2, 0, 0.75));
+        if (state.t > 0.93) bolusMat.color.lerp(FECES, clampN((state.t - 0.93) / 0.07, 0, 0.8));
+        // 꿈틀운동·위 운동·분절 운동 셰이더 갱신
+        gutU.uB.value = where.tract;
+        gutU.uC.value = where.colon;
+        gutU.uTime.value = state.time;
+        gutU.uPush.value += ((state.playing ? 1 : 0.35) - gutU.uPush.value) * Math.min(1, dt * 3);
+        gutU.uChurn.value += ((inStomach && state.playing ? 1 : 0.15) - gutU.uChurn.value) * Math.min(1, dt * 2);
+        const molR = 0.55 + 0.45 * stomachMix;
 
         for (let i = 0; i < molecules.length; i++) {
             const m = molecules[i];
             m.ang += dt * (0.8 + m.spin * 0.4);
-            const rad = m.rad * (m.stage === 2 ? 1.35 : 1.0);
+            const rad = m.rad * (m.stage === 2 ? 1.35 : 1.0) * molR;
             const x = bolusPos.x + Math.cos(m.ang + m.phase) * rad;
             const y = bolusPos.y + Math.sin(m.ang * 1.15 + m.phase) * rad * 0.9 + m.vert * 0.5;
             const z = bolusPos.z + Math.sin(m.ang * 0.7 + m.phase) * rad * 0.55;
