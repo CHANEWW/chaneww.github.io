@@ -1,0 +1,680 @@
+/* ============================================================
+   Science Virtual LAB — 사실적 재질 공통 모듈 (SVLReal)
+   ------------------------------------------------------------
+   이미지 파일 없이 코드로 질감을 만들어 용량을 늘리지 않는다.
+   · 환경 반사맵(스튜디오 조명) — 유리 · 금속 · 액체가 실제처럼 반사
+   · 유리 / 액체 / 금속 / 실험대 / 나무 / 종이 / 암석 / 흙 재질
+   · 살아 움직이는 불꽃 (분젠 버너 · 알코올램프 · 양초)
+   · 천체: 태양(쌀알무늬 · 주연감광 · 코로나), 지구 · 달 · 행성 표면, 고리
+   three.js r128 기준. 모든 함수는 window.SVLReal 아래에 있다.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (typeof THREE === 'undefined') return;
+  var R = {};
+
+  /* ---------- 기본 도구 ---------- */
+  function rng(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  R.rng = rng;
+
+  /* 가로·세로 모두 이어지는(타일 가능한) 값 노이즈. octs = [[격자 수, 세기], ...] → 0~1 */
+  function noise(W, H, octs, seed) {
+    var out = new Float32Array(W * H), rnd = rng(seed || 7), tot = 0;
+    for (var o = 0; o < octs.length; o++) {
+      var cx = Math.max(1, Math.round(octs[o][0])), cy = Math.max(1, Math.round(octs[o][0] * H / W)), amp = octs[o][1];
+      tot += amp;
+      var grid = new Float32Array(cx * cy);
+      for (var k = 0; k < grid.length; k++) grid[k] = rnd();
+      for (var y = 0; y < H; y++) {
+        var gy = y / H * cy, iy = Math.floor(gy), fy = gy - iy; fy = fy * fy * (3 - 2 * fy);
+        var y0 = iy % cy, y1 = (iy + 1) % cy;
+        for (var x = 0; x < W; x++) {
+          var gx = x / W * cx, ix = Math.floor(gx), fx = gx - ix; fx = fx * fx * (3 - 2 * fx);
+          var x0 = ix % cx, x1 = (ix + 1) % cx;
+          var a = grid[y0 * cx + x0], b = grid[y0 * cx + x1], c = grid[y1 * cx + x0], d = grid[y1 * cx + x1];
+          out[y * W + x] += amp * ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy);
+        }
+      }
+    }
+    for (var i = 0; i < out.length; i++) out[i] /= tot;
+    return out;
+  }
+  R.noise = noise;
+
+  function canvas(W, H) { var c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
+  R.canvas = canvas;
+  function tex(c, rx, ry) {
+    var t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    if (rx || ry) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || rx || 1); }
+    return t;
+  }
+  R.tex = tex;
+  function hexRGB(h) { if (typeof h === 'string') h = parseInt(h.replace('#', ''), 16); return [(h >> 16) & 255, (h >> 8) & 255, h & 255]; }
+  function clamp(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+  /* 노이즈 필드 → 색 캔버스 (fn(n, x, y) → [r,g,b]) */
+  function paint(W, H, fn) {
+    var c = canvas(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var col = fn(x, y), k = (y * W + x) * 4;
+      d[k] = clamp(col[0]); d[k + 1] = clamp(col[1]); d[k + 2] = clamp(col[2]); d[k + 3] = col.length > 3 ? clamp(col[3]) : 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+  R.paint = paint;
+
+  /* ---------- 환경 반사맵 (밝은 실험실 스튜디오) ---------- */
+  var envTex = null, envWaiting = [], envPending = false;
+  function studioCanvas() {
+    var W = 512, H = 256, c = canvas(W, H), g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, '#fdfdfd'); gr.addColorStop(0.42, '#e6eaef'); gr.addColorStop(0.5, '#c9d0d8');
+    gr.addColorStop(0.56, '#8f98a3'); gr.addColorStop(1, '#5d6570');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // 천장 조명 띠 · 창문
+    g.fillStyle = '#ffffff';
+    for (var i = 0; i < 4; i++) g.fillRect(30 + i * 128, 22, 70, 16);
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.fillRect(200, 70, 110, 46); g.fillStyle = '#b9c3cd'; g.fillRect(253, 70, 4, 46); g.fillRect(200, 92, 110, 3);
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(440, 80, 50, 36);
+    // 바닥 쪽의 어두운 가구 반사
+    g.fillStyle = 'rgba(60,66,74,0.5)'; g.fillRect(0, 140, W, 10);
+    return c;
+  }
+  function buildEnv(renderer) {
+    if (envTex || !renderer) return envTex;
+    try {
+      var pm = new THREE.PMREMGenerator(renderer);
+      var t = new THREE.CanvasTexture(studioCanvas());
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      envTex = pm.fromEquirectangular(t).texture;
+      pm.dispose(); t.dispose();
+    } catch (e) { envTex = null; return null; }
+    envWaiting.forEach(function (m) { m.envMap = envTex; m.needsUpdate = true; });
+    envWaiting.length = 0;
+    return envTex;
+  }
+  /* 실험에서 renderer 를 만든 뒤 한 번 부르면 된다 (안 불러도 첫 렌더 직후 자동으로 붙는다) */
+  R.init = function (renderer) { return buildEnv(renderer); };
+  function useEnv(m, intensity) {
+    m.envMapIntensity = intensity == null ? 1 : intensity;
+    if (envTex) { m.envMap = envTex; return m; }
+    envWaiting.push(m);
+    var prev = m.onBeforeCompile;
+    m.onBeforeCompile = function (shader, renderer) {
+      if (prev) prev.call(this, shader, renderer);
+      if (!envTex && !envPending && renderer) { envPending = true; setTimeout(function () { buildEnv(renderer); }, 0); }
+    };
+    return m;
+  }
+  R.useEnv = useEnv;
+  R.envMap = function () { return envTex; };
+
+  /* 시선과 표면이 비스듬할수록 불투명해지는 프레넬 (유리 가장자리가 진해 보이게). edge = 가장자리 불투명도 배율 */
+  function fresnelAlpha(m, edge, key) {
+    var prev = m.onBeforeCompile;
+    m.onBeforeCompile = function (shader, renderer) {
+      if (prev) prev.call(this, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>',
+        'float svlFr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);\n' +
+        'gl_FragColor.a = mix(gl_FragColor.a, min(0.95, gl_FragColor.a * ' + edge.toFixed(3) + '), svlFr);\n#include <tonemapping_fragment>');
+    };
+    m.customProgramCacheKey = function () { return key + edge.toFixed(3); };
+    return m;
+  }
+
+  /* ---------- 재질 ---------- */
+  /* 유리: 거의 투명 + 환경 반사 + 가장자리 진하게 */
+  R.glass = function (o) {
+    o = o || {};
+    var m = new THREE.MeshPhysicalMaterial({
+      color: o.color != null ? o.color : 0xf4fbff, transparent: true, opacity: o.opacity != null ? o.opacity : 0.14,
+      roughness: o.roughness != null ? o.roughness : 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03,
+      side: o.side != null ? o.side : THREE.DoubleSide, depthWrite: false
+    });
+    useEnv(m, o.env != null ? o.env : 1.3);
+    return fresnelAlpha(m, (o.edge != null ? o.edge : 0.55) / m.opacity, 'svlglass');
+  };
+  /* 액체: 색이 있는 반투명 + 수면 광택 */
+  R.liquid = function (color, opacity, o) {
+    o = o || {};
+    var m = new THREE.MeshPhysicalMaterial({
+      color: color != null ? color : 0x9fd3f5, transparent: true, opacity: opacity != null ? opacity : 0.55,
+      roughness: 0.12, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.08,
+      side: o.side != null ? o.side : THREE.FrontSide, depthWrite: !!o.depthWrite
+    });
+    useEnv(m, o.env != null ? o.env : 0.35);
+    return fresnelAlpha(m, 1.6, 'svlliquid');
+  };
+  /* 금속 (steel · chrome · alu · brass · copper · iron · gold) — 결 무늬가 있는 금속 */
+  var metalCols = { steel: [0xc5cad0, 0.32], chrome: [0xf2f4f6, 0.1], alu: [0xd6dade, 0.38], brass: [0xd8b25a, 0.3], copper: [0xd0805a, 0.32], iron: [0x7e858c, 0.55], gold: [0xf0c552, 0.22], black: [0x2a2d31, 0.45] };
+  var brushedTex = null;
+  function brushed() {
+    if (brushedTex) return brushedTex;
+    var W = 256, H = 256, n = noise(W, H, [[256, 0.6], [64, 0.4]], 3), n2 = noise(W, H, [[4, 1]], 4);
+    var c = paint(W, H, function (x, y) {
+      // 가로 방향으로 길게 늘인 결
+      var v = n[y * W + ((x * 0.05) | 0)] * 0.55 + n[y * W + x] * 0.15 + n2[y * W + x] * 0.3;
+      var k = 180 + v * 75; return [k, k, k];
+    });
+    brushedTex = tex(c, 1, 1);
+    return brushedTex;
+  }
+  R.metal = function (kind, o) {
+    o = o || {};
+    var mc = metalCols[kind] || metalCols.steel;
+    var m = new THREE.MeshStandardMaterial({
+      color: o.color != null ? o.color : mc[0], metalness: kind === 'black' ? 0.6 : 1, roughness: o.roughness != null ? o.roughness : mc[1],
+      roughnessMap: o.brushed === false ? null : brushed()
+    });
+    if (o.brushed !== false) m.roughness = Math.min(1, m.roughness * 1.35);
+    return useEnv(m, o.env != null ? o.env : 1);
+  };
+  /* 플라스틱 / 도자기 등 매끈한 표면 */
+  R.glossy = function (color, o) {
+    o = o || {};
+    var m = new THREE.MeshPhysicalMaterial({ color: color, roughness: o.roughness != null ? o.roughness : 0.35, metalness: 0, clearcoat: o.clearcoat != null ? o.clearcoat : 0.6, clearcoatRoughness: 0.2 });
+    return useEnv(m, o.env != null ? o.env : 0.7);
+  };
+
+  /* 실험대 상판 (dark = 검은 에폭시, light = 밝은 세라믹) */
+  R.benchTexture = function (tone, size) {
+    var W = 512, H = 512, n = noise(W, H, [[6, 0.5], [24, 0.3], [128, 0.2]], tone === 'light' ? 11 : 12), r = rng(5);
+    var base = tone === 'light' ? [214, 218, 222] : [46, 50, 55];
+    var c = paint(W, H, function (x, y) {
+      var v = (n[y * W + x] - 0.5) * (tone === 'light' ? 18 : 22), s = r() < 0.02 ? (tone === 'light' ? -22 : 26) * r() : 0;
+      return [base[0] + v + s, base[1] + v + s, base[2] + v + s + 2];
+    });
+    // 오래 쓴 실험대의 옅은 얼룩·자국
+    var g = c.getContext('2d');
+    for (var i = 0; i < 5; i++) {
+      var x = r() * W, y = r() * H, rad = 30 + r() * 60, gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, tone === 'light' ? 'rgba(150,140,120,0.05)' : 'rgba(255,255,255,0.025)'); gr.addColorStop(0.7, tone === 'light' ? 'rgba(150,140,120,0.03)' : 'rgba(255,255,255,0.015)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 6.29); g.fill();
+    }
+    return tex(c, size ? size[0] : 1, size ? size[1] : 1);
+  };
+  R.bench = function (tone, size) {
+    var t = R.benchTexture(tone || 'dark', size);
+    var m = new THREE.MeshPhysicalMaterial({ map: t, bumpMap: t, bumpScale: 0.002, color: tone === 'light' ? 0xffffff : 0x666a71, roughness: tone === 'light' ? 0.42 : 0.34, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+    return useEnv(m, tone === 'light' ? 0.5 : 0.35);
+  };
+  /* 나무 (결 · 옹이) */
+  R.woodTexture = function (color, o) {
+    o = o || {};
+    var W = 512, H = 256, base = hexRGB(color != null ? color : 0xb5844f), n = noise(W, H, [[8, 0.6], [32, 0.4]], o.seed || 21), f = noise(W, H, [[256, 1]], 22);
+    var rings = o.rings || 26;
+    var c = paint(W, H, function (x, y) {
+      var w = Math.sin((y / H * rings + n[y * W + x] * 4.0) * Math.PI * 2) * 0.5 + 0.5;
+      var k = 1 - 0.22 * Math.pow(w, 3) + (f[y * W + ((x * 0.1) | 0)] - 0.5) * 0.12;
+      return [base[0] * k, base[1] * k, base[2] * k];
+    });
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  R.wood = function (color, o) {
+    var t = R.woodTexture(color, o);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.004, roughness: (o && o.roughness) || 0.62, metalness: 0 });
+  };
+  /* 종이 (거름종이 · 공책) — 섬유 질감 */
+  R.paperTexture = function (color, o) {
+    o = o || {};
+    var W = 512, H = 512, base = hexRGB(color != null ? color : 0xf7f5ee), n = noise(W, H, [[16, 0.5], [96, 0.5]], o.seed || 31);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 16; return [base[0] + v, base[1] + v, base[2] + v * 0.9]; });
+    var g = c.getContext('2d'), r = rng(33);
+    g.lineWidth = 0.7;
+    for (var i = 0; i < 1800; i++) {
+      var x = r() * W, y = r() * H, a = r() * 6.28, l = 4 + r() * 14;
+      g.strokeStyle = 'rgba(' + (r() < 0.5 ? '255,255,255' : '160,150,130') + ',' + (0.08 + r() * 0.12) + ')';
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.5, y + Math.sin(a + 0.5) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  /* 흙 / 모래 */
+  R.soilTexture = function (color, o) {
+    o = o || {};
+    var W = 512, H = 512, base = hexRGB(color != null ? color : 0x6b4a2f), n = noise(W, H, [[12, 0.5], [64, 0.3], [256, 0.2]], o.seed || 41), r = rng(42);
+    var c = paint(W, H, function (x, y) {
+      var v = (n[y * W + x] - 0.5) * 60, s = r() < 0.06 ? (r() - 0.4) * 70 : 0;
+      return [base[0] + v + s, base[1] + v * 0.85 + s, base[2] + v * 0.7 + s * 0.8];
+    });
+    var g = c.getContext('2d');
+    for (var i = 0; i < 260; i++) { // 작은 돌 · 알갱이
+      var x = r() * W, y = r() * H, rad = 1 + r() * 3.5, k = 90 + r() * 90;
+      g.fillStyle = 'rgba(' + (k + 20 | 0) + ',' + (k | 0) + ',' + (k - 20 | 0) + ',0.75)';
+      g.beginPath(); g.ellipse(x, y, rad, rad * (0.6 + r() * 0.4), r() * 3, 0, 6.29); g.fill();
+    }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  /* 암석 질감: sandstone · shale · limestone · conglomerate · mudstone · granite · basalt · coal */
+  R.rockTexture = function (kind, o) {
+    o = o || {};
+    var W = 512, H = 256, r = rng((o.seed || 50) + kind.length * 13), n = noise(W, H, [[8, 0.4], [40, 0.35], [160, 0.25]], (o.seed || 50) + kind.length);
+    var bands = noise(W, H, [[3, 1]], 61);
+    var pal = {
+      sandstone: [[212, 176, 122], 34], shale: [[96, 98, 104], 18], limestone: [[205, 203, 190], 22], conglomerate: [[170, 140, 104], 26],
+      mudstone: [[140, 118, 96], 20], granite: [[200, 192, 188], 30], basalt: [[64, 64, 68], 16], coal: [[34, 33, 35], 12], tuff: [[186, 176, 160], 26]
+    }[kind] || [[160, 150, 140], 24];
+    var base = o.color != null ? hexRGB(o.color) : pal[0], amp = pal[1];
+    var c = paint(W, H, function (x, y) {
+      var v = (n[y * W + x] - 0.5) * amp * 2, lam = 0;
+      if (kind === 'shale' || kind === 'mudstone') lam = Math.sin((y + bands[y * W + x] * 30) * 0.9) * (kind === 'shale' ? 10 : 5);
+      if (kind === 'sandstone') lam = Math.sin((y * 0.35 + x * 0.06 + bands[y * W + x] * 12)) * 7;
+      var s = (kind === 'sandstone' || kind === 'granite' || kind === 'tuff') ? (r() - 0.5) * (kind === 'granite' ? 40 : 26) : (r() - 0.5) * 8;
+      return [base[0] + v + lam + s, base[1] + v + lam + s, base[2] + v * 0.9 + lam + s];
+    });
+    var g = c.getContext('2d'), i, x, y, rad;
+    if (kind === 'granite') for (i = 0; i < 900; i++) { x = r() * W; y = r() * H; rad = 1 + r() * 3; g.fillStyle = r() < 0.5 ? 'rgba(30,30,32,0.8)' : 'rgba(225,180,170,0.6)'; g.fillRect(x, y, rad, rad * (0.5 + r())); }
+    if (kind === 'conglomerate') for (i = 0; i < 170; i++) {
+      x = r() * W; y = r() * H; rad = 3 + r() * 11; var k = 110 + r() * 120;
+      var gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 1, x, y, rad);
+      gr.addColorStop(0, 'rgb(' + (k + 30 | 0) + ',' + (k + 25 | 0) + ',' + (k + 15 | 0) + ')'); gr.addColorStop(1, 'rgb(' + (k * 0.6 | 0) + ',' + (k * 0.55 | 0) + ',' + (k * 0.5 | 0) + ')');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rad, rad * (0.6 + r() * 0.35), r() * 3, 0, 6.29); g.fill();
+    }
+    if (kind === 'limestone') for (i = 0; i < 26; i++) { // 조개 화석 조각
+      x = r() * W; y = r() * H; rad = 3 + r() * 6; g.strokeStyle = 'rgba(120,115,100,0.5)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(x, y, rad, Math.PI, 0); g.stroke();
+      for (var j = -2; j <= 2; j++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + j * rad * 0.4, y - rad * 0.95 + Math.abs(j) * rad * 0.12); g.stroke(); }
+    }
+    if (kind === 'basalt') for (i = 0; i < 140; i++) { x = r() * W; y = r() * H; rad = 0.8 + r() * 2.2; g.fillStyle = 'rgba(15,15,18,0.7)'; g.beginPath(); g.arc(x, y, rad, 0, 6.29); g.fill(); }
+    if (kind === 'coal') for (i = 0; i < 60; i++) { x = r() * W; y = r() * H; g.fillStyle = 'rgba(120,120,130,0.25)'; g.fillRect(x, y, 6 + r() * 18, 1); }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  R.rock = function (kind, o) {
+    var t = R.rockTexture(kind, o);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: (o && o.bump) || 0.02, color: (o && o.tint != null) ? o.tint : 0xffffff, roughness: kind === 'coal' ? 0.55 : 0.92, metalness: 0 });
+  };
+
+  /* 비커 · 메스실린더 눈금 (투명 배경에 흰/검은 인쇄) — 원통 겉면에 덧씌운다 */
+  R.gradTexture = function (o) {
+    o = o || {};
+    var W = 512, H = 512, c = canvas(W, H), g = c.getContext('2d'), n = o.lines || 10, col = o.color || 'rgba(40,50,60,0.85)';
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3; g.font = 'bold 22px sans-serif';
+    var x0 = o.x != null ? o.x : 40, top = o.top != null ? o.top : 0.12, bot = o.bottom != null ? o.bottom : 0.92;
+    for (var i = 0; i <= n * 2; i++) {
+      var y = H * (bot - (bot - top) * i / (n * 2)), major = i % 2 === 0;
+      g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + (major ? 46 : 26), y); g.stroke();
+      if (major && i > 0 && o.labels !== false) g.fillText(String((o.step || 10) * i / 2), x0 + 54, y + 8);
+    }
+    if (o.title) { g.font = 'bold 26px sans-serif'; g.fillText(o.title, x0, H * (top - 0.04)); }
+    var t = tex(c); t.wrapS = THREE.RepeatWrapping;
+    return t;
+  };
+  R.gradMaterial = function (o) {
+    return new THREE.MeshBasicMaterial({ map: R.gradTexture(o), transparent: true, depthWrite: false, side: THREE.FrontSide });
+  };
+
+  /* 둥근 테두리와 두께가 있는 비커(LatheGeometry). r=반지름, h=높이 */
+  R.beakerGeometry = function (r, h, o) {
+    o = o || {};
+    var t = o.wall || r * 0.035, pts = [], seg = o.segments || 48;
+    pts.push(new THREE.Vector2(0, 0));
+    pts.push(new THREE.Vector2(r - r * 0.08, 0));
+    pts.push(new THREE.Vector2(r, r * 0.08));
+    pts.push(new THREE.Vector2(r, h - t));
+    pts.push(new THREE.Vector2(r + t * 1.6, h));            // 입구의 말린 테두리
+    pts.push(new THREE.Vector2(r - t, h + t * 0.3));
+    pts.push(new THREE.Vector2(r - t, r * 0.08 + t));
+    pts.push(new THREE.Vector2(r - r * 0.08 - t, t));
+    pts.push(new THREE.Vector2(0, t));
+    return new THREE.LatheGeometry(pts, seg);
+  };
+
+  /* ---------- 불꽃 ---------- */
+  var flameVS = [
+    'uniform float uTime; uniform float uSeed; varying vec2 vUv; varying float vFace;',
+    'void main(){ vUv = uv; vec3 p = position;',
+    ' float h = clamp(uv.y, 0.0, 1.0);',
+    ' p.x += sin(uTime*9.0 + h*6.0 + uSeed)*0.06*h*h; p.z += cos(uTime*7.3 + h*5.0 + uSeed)*0.05*h*h;',
+    ' p.y *= 1.0 + sin(uTime*13.0 + uSeed)*0.04;',
+    ' vec4 mv = modelViewMatrix*vec4(p,1.0); vec3 n = normalize(normalMatrix*normal); vFace = abs(dot(n, normalize(-mv.xyz)));',
+    ' gl_Position = projectionMatrix*mv; }'
+  ].join('\n');
+  var flameFS = [
+    'uniform vec3 uCol; uniform vec3 uCore; uniform float uTime; uniform float uAlpha; varying vec2 vUv; varying float vFace;',
+    'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} ',
+    'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}',
+    'void main(){ float h = vUv.y;',
+    ' float n = vn(vec2(vUv.x*8.0, h*4.0 - uTime*3.5))*0.6 + vn(vec2(vUv.x*16.0, h*9.0 - uTime*6.0))*0.4;',
+    ' float body = smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.45 + n*0.35, 1.0, h));',
+    ' float soft = pow(vFace, 0.8);',
+    ' vec3 c = mix(uCore, uCol, smoothstep(0.0, 0.35, h)); c = mix(c, vec3(1.0,0.97,0.85), soft*0.35*(1.0-h));',
+    ' float a = body * soft * uAlpha; if(a < 0.01) discard; gl_FragColor = vec4(c, a); }'
+  ].join('\n');
+  function flameGeom(r, h) {
+    var pts = [], N = 18;
+    for (var i = 0; i <= N; i++) {
+      var t = i / N, y = t * h, w = r * Math.sin(Math.PI * Math.pow(t, 0.62)) * (1 - t * 0.35);
+      pts.push(new THREE.Vector2(Math.max(0.0001, w), y));
+    }
+    return new THREE.LatheGeometry(pts, 24);
+  }
+  /* 불꽃 만들기 — 반환 group.setColor(hex), group.setPower(0~1). 흔들림은 자동.
+     o.colorFrom 에 기존 재질을 주면 그 색을 매 프레임 따라간다 (기존 코드의 색 바꾸기 유지) */
+  R.flame = function (o) {
+    o = o || {};
+    var r = o.radius || 0.1, h = o.height || 0.5, grp = new THREE.Group(), seed = Math.random() * 10;
+    function mat(col, core, alpha, add) {
+      return new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uSeed: { value: seed }, uCol: { value: new THREE.Color(col) }, uCore: { value: new THREE.Color(core) }, uAlpha: { value: alpha } },
+        vertexShader: flameVS, fragmentShader: flameFS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: add ? THREE.AdditiveBlending : THREE.NormalBlending
+      });
+    }
+    var add = !!o.additive;
+    var outer = new THREE.Mesh(flameGeom(r, h), mat(o.color != null ? o.color : 0xff9a2e, o.core != null ? o.core : 0x3a7bff, o.alpha != null ? o.alpha : 0.85, add));
+    var inner = new THREE.Mesh(flameGeom(r * 0.5, h * 0.38), mat(o.inner != null ? o.inner : 0x4f86ff, 0x2a55ff, 0.7, add));
+    inner.renderOrder = 2; outer.renderOrder = 3;
+    grp.add(inner); grp.add(outer);
+    var t0 = performance.now();
+    outer.onBeforeRender = function () {
+      var t = (performance.now() - t0) / 1000;
+      outer.material.uniforms.uTime.value = t; inner.material.uniforms.uTime.value = t * 1.1;
+      if (o.colorFrom) outer.material.uniforms.uCol.value.copy(o.colorFrom.color);
+    };
+    grp.outer = outer; grp.inner = inner;
+    grp.setColor = function (hex, core) { outer.material.uniforms.uCol.value.set(hex); if (core != null) outer.material.uniforms.uCore.value.set(core); };
+    grp.setPower = function (p) { grp.scale.set(0.6 + p * 0.4, Math.max(0.05, p), 0.6 + p * 0.4); grp.visible = p > 0.02; };
+    return grp;
+  };
+
+  /* ---------- 빛 번짐 (스프라이트) ---------- */
+  var glowCache = {};
+  R.glowTexture = function (inner, outer) {
+    var key = inner + '|' + outer;
+    if (glowCache[key]) return glowCache[key];
+    var c = canvas(256, 256), g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, inner || 'rgba(255,255,240,1)'); gr.addColorStop(0.22, outer || 'rgba(255,210,120,0.55)');
+    gr.addColorStop(0.55, (outer || 'rgba(255,190,90,0.18)').replace(/[\d.]+\)$/, '0.12)')); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    return (glowCache[key] = tex(c));
+  };
+  R.glow = function (size, inner, outer, additive) {
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: R.glowTexture(inner, outer), transparent: true, depthWrite: false, blending: additive === false ? THREE.NormalBlending : THREE.AdditiveBlending }));
+    s.scale.set(size, size, 1);
+    return s;
+  };
+
+  /* ============================================================
+     천체
+     ============================================================ */
+  /* 태양: 쌀알무늬가 끓어오르고 가장자리가 어두워지는(주연감광) 셰이더 */
+  var sunVS = 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP = position; vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }';
+  var sunFS = [
+    'uniform float uTime; uniform float uScale; uniform vec3 uHot; uniform vec3 uMid; uniform vec3 uCool; uniform float uBright; varying vec3 vP; varying vec3 vN; varying vec3 vV;',
+    'float h3(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }',
+    'float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);',
+    ' return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),',
+    '            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }',
+    'void main(){ vec3 p = normalize(vP)*uScale; float t = uTime*0.12;',
+    ' float g = n3(p*22.0 + vec3(t,t*0.7,-t))*0.45 + n3(p*45.0 - vec3(t*1.3))*0.35 + n3(p*5.0 + vec3(0.0,t*0.5,0.0))*0.2;',
+    ' float spot = smoothstep(0.78, 0.86, n3(p*1.6 + vec3(3.1)));',
+    ' float mu = clamp(dot(vN, vV), 0.0, 1.0); float limb = 0.42 + 0.58*pow(mu, 0.55);',
+    ' vec3 c = mix(uMid, uHot, 0.35 + 0.5*smoothstep(0.3, 0.75, g)); c = mix(c, uCool, (1.0-limb)*0.9);',
+    ' c *= limb * uBright; c *= 1.0 - spot*0.55;',
+    ' gl_FragColor = vec4(c, 1.0); }'
+  ].join('\n');
+  /* o.hot / o.mid / o.cool 로 별의 색(온도)을 바꿀 수 있다 */
+  R.sunMaterial = function (o) {
+    o = o || {};
+    var m = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 }, uScale: { value: o.scale || 1.0 }, uBright: { value: o.bright || 1.15 },
+        uHot: { value: new THREE.Color(o.hot != null ? o.hot : 0xfff6d8) }, uMid: { value: new THREE.Color(o.mid != null ? o.mid : 0xffb733) }, uCool: { value: new THREE.Color(o.cool != null ? o.cool : 0xd2541a) }
+      },
+      vertexShader: sunVS, fragmentShader: sunFS
+    });
+    var t0 = performance.now();
+    m.onBeforeCompile = function () { };
+    m.userData.tick = function () { m.uniforms.uTime.value = (performance.now() - t0) / 1000; };
+    return m;
+  };
+  /* 태양 메시에 붙여 매 프레임 시간이 흐르도록 */
+  R.animateSun = function (mesh) {
+    var m = mesh.material; if (!m || !m.userData || !m.userData.tick) return mesh;
+    var prev = mesh.onBeforeRender;
+    mesh.onBeforeRender = function (a, b, c, d, e, f) { if (prev) prev.call(this, a, b, c, d, e, f); m.userData.tick(); };
+    return mesh;
+  };
+  /* 태양 한 벌: 표면 + 코로나 빛 번짐. radius 기준 */
+  R.makeSun = function (radius, o) {
+    o = o || {};
+    var grp = new THREE.Group();
+    var surf = new THREE.Mesh(new THREE.SphereGeometry(radius, 64, 48), R.sunMaterial(o));
+    R.animateSun(surf);
+    grp.add(surf);
+    if (o.glow !== false) {
+      var gl1 = R.glow(radius * (o.glowSize || 4.2), 'rgba(255,250,225,0.9)', 'rgba(255,200,110,0.45)', o.additive);
+      var gl2 = R.glow(radius * (o.glowSize || 4.2) * 2.1, 'rgba(255,230,170,0.35)', 'rgba(255,170,80,0.12)', o.additive);
+      gl1.renderOrder = -1; gl2.renderOrder = -2;
+      grp.add(gl2); grp.add(gl1);
+      grp.glows = [gl1, gl2];
+    }
+    grp.surface = surf;
+    return grp;
+  };
+
+  /* 지구: 실제 대륙 윤곽(경도·위도) → 숲 · 사막 · 툰드라 · 얼음 · 얕은/깊은 바다 */
+  var LANDS = [
+    // 북아메리카
+    [[-168, 66], [-162, 70], [-140, 70], [-120, 72], [-95, 72], [-80, 73], [-68, 66], [-62, 58], [-56, 52], [-66, 45], [-70, 42], [-76, 35], [-81, 31], [-80, 26], [-82, 28], [-85, 30], [-90, 29.5], [-97, 27], [-97, 22], [-92, 18.5], [-87, 21.5], [-88, 16], [-83, 10], [-79, 9], [-77.5, 8], [-80, 7.3], [-85, 11], [-92, 14.5], [-100, 17], [-106, 23], [-112, 31], [-114, 30], [-110, 23], [-109.5, 23], [-112, 27], [-117, 32.5], [-121, 35], [-124, 40], [-124, 46], [-125, 50], [-132, 55], [-140, 60], [-150, 61], [-158, 57], [-165, 60], [-168, 66]],
+    [[-120, 74], [-80, 74], [-65, 82], [-95, 82], [-120, 77]],           // 캐나다 북극 제도
+    [[-50, 60], [-43, 60], [-22, 70], [-20, 77], [-30, 83], [-60, 82], [-72, 78], [-55, 70]],   // 그린란드
+    [[-85, 22], [-74, 20], [-77, 19.8], [-80, 23]],                       // 쿠바
+    // 남아메리카
+    [[-77.5, 8], [-72, 12], [-62, 11], [-52, 5], [-50, 0], [-35, -5], [-35, -10], [-39, -15], [-41, -22], [-48, -26], [-53, -34], [-58, -38], [-62, -41], [-65, -45], [-68, -50], [-70, -55], [-74, -52], [-74, -46], [-73, -37], [-71, -30], [-70, -18], [-76, -14], [-81, -6], [-80, 0], [-77, 4], [-79, 7.5]],
+    // 유라시아 (아라비아 · 인도 · 인도차이나 · 한반도 포함)
+    [[-10, 36], [-9, 43], [-2, 43.5], [-4.5, 48], [2, 51], [5, 53], [8, 57], [10.5, 57.5], [11, 59], [5, 59], [5, 62], [14, 67], [20, 70], [30, 70], [40, 67], [45, 68], [60, 70], [70, 73], [80, 73], [100, 77], [115, 74], [130, 72], [140, 72], [160, 70], [170, 70], [180, 66], [180, 65], [175, 62], [163, 60], [160, 54], [156, 51], [155, 57], [142, 59], [136, 54], [141, 52], [140, 48], [135, 43], [130.5, 42.5], [129.6, 40.5], [128.5, 38.3], [129.4, 35.5], [127.5, 34.6], [126.3, 34.5], [126.2, 37], [125.2, 37.8], [124.5, 39.8], [121.5, 40.5], [122, 37.5], [119, 37], [120, 35], [122, 31], [121, 28], [117, 23.5], [110, 21], [108, 21.5], [106, 19], [109, 12], [105, 8.6], [104, 10.5], [100, 13], [99, 8], [101, 3], [104, 1.5], [103, 5], [100, 6.5], [98, 9], [98, 16], [94, 18], [92, 22], [88, 22], [86, 20], [80, 15.5], [80, 10], [77, 8], [73, 16], [72.5, 21], [68, 23.5], [62, 25], [57, 26], [56.5, 24], [59.5, 22.5], [55, 17], [52, 16], [45, 13], [43, 12.7], [43, 16], [39, 21], [35, 28], [34.2, 31], [35.5, 36], [30, 36.5], [27, 37], [26.5, 40], [29, 41], [28, 43.5], [24, 40.5], [23.5, 38], [22, 37], [21, 39], [19.5, 41.5], [13.5, 45.5], [12.3, 44.5], [14, 42], [18.5, 40], [16, 38], [15.6, 38], [12, 41.8], [10, 44], [7, 43.7], [3, 43], [0.5, 40.5], [-0.5, 37.6], [-5, 36]],
+    [[-5.5, 50], [1.5, 51], [0, 53], [-2, 56], [-3, 58.6], [-6, 58], [-5, 55], [-3, 54], [-4.5, 52]],   // 영국
+    [[-10, 51.5], [-6, 52], [-6, 55], [-8, 55.2], [-10, 53.5]],          // 아일랜드
+    [[-24, 64], [-14, 64.5], [-15, 66.5], [-22, 66.5]],                   // 아이슬란드
+    // 아프리카
+    [[-17, 21], [-16, 28], [-10, 30], [-6, 35.8], [0, 35.5], [10, 37], [11, 33], [20, 31], [25, 31.5], [32, 31], [34, 28], [37, 22], [39, 15.5], [43, 12], [51, 11.8], [48, 5], [40, -3], [39, -8], [40.5, -15], [35, -21], [33, -26], [30, -31], [25, -34], [18, -34.5], [16, -28], [12, -17], [13, -9], [9, -1], [9, 4], [4, 6], [-4, 5], [-8, 4.5], [-13, 8], [-17, 14]],
+    [[44, -25], [47, -25], [50.5, -15], [49, -12], [44, -17]],            // 마다가스카르
+    [[80, 6], [81.8, 7.5], [80, 9.8]],                                    // 스리랑카
+    // 일본 · 대만 · 동남아 섬
+    [[130, 31], [132, 34], [135, 33.7], [139, 35], [141, 38], [141.5, 41], [140, 40.5], [139.5, 37.5], [136, 36.8], [133, 35.5], [130, 33.6]],
+    [[140, 42], [143.5, 42], [145.5, 43.5], [142, 45.5]],
+    [[120.3, 22.2], [121.9, 25], [121, 25.2], [120, 23.5]],
+    [[95, 5.6], [98, 4], [106, -5.8], [104, -5.8], [100, -1]],
+    [[109, 1.5], [114, 4.3], [117, 7], [119, 5], [117.5, 1], [116, -4], [111, -3], [109, -1]],
+    [[105, -6], [114.5, -7.8], [106, -7.5]],
+    [[131, -1], [141, -2.5], [147, -6], [150, -10.5], [143, -9], [138, -8], [132, -4]],
+    [[119.5, 18.5], [122.5, 18.5], [124, 13], [126, 7], [125.5, 6], [122, 7], [121, 13.5]],
+    // 오세아니아
+    [[114, -22], [122, -18], [130, -12], [137, -12], [136, -15], [141, -12.5], [143, -11], [146, -19], [153, -25], [153, -32], [150, -37], [146, -39], [141, -38], [138, -35], [135, -35], [131, -31.5], [124, -34], [115, -34], [115, -26]],
+    [[145, -41], [148, -41], [147, -43.5]],
+    [[172.5, -34.5], [178, -37.5], [177, -39], [174.5, -41.5], [172, -41], [166.5, -46], [169, -46.5], [174, -41.5]]
+  ];
+  R.earthCanvas = function (W, o) {
+    o = o || {};
+    W = W || 1024; var H = W / 2;
+    var mask = canvas(W, H), mg = mask.getContext('2d');
+    mg.fillStyle = '#000'; mg.fillRect(0, 0, W, H); mg.fillStyle = '#fff';
+    function X(lon) { return (lon + 180) / 360 * W; } function Y(lat) { return (90 - lat) / 180 * H; }
+    LANDS.forEach(function (poly) { mg.beginPath(); poly.forEach(function (p, i) { mg[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1])); }); mg.closePath(); mg.fill(); });
+    mg.fillRect(0, Y(-70), W, H);                            // 남극 대륙
+    var md = mg.getImageData(0, 0, W, H).data;
+    var blur = canvas(W, H), bg = blur.getContext('2d'); bg.filter = 'blur(' + (W / 110) + 'px)'; bg.drawImage(mask, 0, 0);
+    var bd = bg.getImageData(0, 0, W, H).data;
+    var n = noise(W, H, [[16, 0.45], [48, 0.35], [160, 0.2]], 101), dx = noise(W, H, [[40, 0.6], [120, 0.4]], 102), dy = noise(W, H, [[40, 0.6], [120, 0.4]], 103);
+    var j = W / 170;
+    return paint(W, H, function (x, y) {
+      var i = y * W + x, lat = 90 - y / H * 180, al = Math.abs(lat), nn = n[i];
+      var sx = Math.min(W - 1, Math.max(0, Math.round(x + (dx[i] - 0.5) * j))), sy = Math.min(H - 1, Math.max(0, Math.round(y + (dy[i] - 0.5) * j)));
+      var land = md[(sy * W + sx) * 4] > 128;
+      var r, g, b;
+      if (land) {
+        var dry = Math.max(0, 1 - Math.abs(al - 24) / 11) * 0.95 + (nn - 0.5) * 0.7;
+        var lon = x / W * 360 - 180;
+        if (lon > -20 && lon < 60 && lat > 14 && lat < 35) dry += 0.5;         // 사하라 · 아라비아
+        if (lon > 115 && lon < 145 && lat < -18 && lat > -32) dry += 0.45;     // 오스트레일리아 내륙
+        if (lon > 75 && lon < 110 && lat > 36 && lat < 48) dry += 0.35;        // 고비 · 타림
+        if (lon > -120 && lon < -104 && lat > 30 && lat < 42) dry += 0.3;      // 미국 남서부
+        dry = Math.max(0, Math.min(1, dry));
+        var trop = Math.max(0, 1 - al / 18), cold = Math.max(0, (al - 50) / 20);
+        var mtn = Math.max(0, nn - 0.6) * 2.4;
+        r = 58 - 18 * trop + 150 * dry + 60 * cold; g = 98 + 8 * trop + 82 * dry + 40 * cold; b = 48 - 6 * trop + 70 * dry + 40 * cold;
+        r += 70 * mtn; g += 40 * mtn; b += 40 * mtn;
+        var v = (nn - 0.5) * 34; r += v; g += v; b += v * 0.8;
+        if (al > 66 + (nn - 0.5) * 8 || lat < -62) { r = 236; g = 240; b = 246; }
+      } else {
+        var coast = bd[i * 4] / 255;                                            // 해안 가까울수록 얕은 바다
+        r = 10 + 30 * coast + 10 * nn; g = 40 + 70 * coast + 16 * nn; b = 92 + 58 * coast + 20 * nn;
+        if (al > 72 + (nn - 0.5) * 10) { r = 225; g = 232; b = 242; }           // 해빙
+      }
+      return [r, g, b];
+    });
+  };
+  R.earthTexture = function (W) { return tex(R.earthCanvas(W || 1024)); };
+  R.cloudTexture = function (W, o) {
+    o = o || {};
+    W = W || 1024; var H = W / 2, n = noise(W, H, [[14, 0.35], [48, 0.35], [160, 0.3]], o.seed || 111);
+    var c = paint(W, H, function (x, y) {
+      var lat = Math.abs(90 - y / H * 180), band = 0.08 * Math.exp(-lat * lat / 60) + 0.07 * Math.exp(-Math.pow(lat - 55, 2) / 120) - 0.07 * Math.exp(-Math.pow(lat - 25, 2) / 90);
+      var a = Math.max(0, n[y * W + x] + band - (o.cut || 0.55)) * 3.0;
+      return [255, 255, 255, Math.min(235, a * 255)];
+    });
+    return tex(c);
+  };
+  /* 구름까지 붙인 지구 한 벌 (mesh.clouds 를 따로 돌릴 수 있음) */
+  R.earthMaterial = function (o) {
+    o = o || {};
+    var t = R.earthTexture(o.size || 1024);
+    var Ctor = o.lambert ? THREE.MeshLambertMaterial : THREE.MeshPhongMaterial;
+    var p = { map: t };
+    if (!o.lambert) { p.specular = 0x2a3a4a; p.shininess = 16; }
+    return new Ctor(p);
+  };
+  R.cloudMaterial = function (o) {
+    o = o || {};
+    return new THREE.MeshLambertMaterial({ map: R.cloudTexture(o.size || 1024, o), transparent: true, opacity: o.opacity != null ? o.opacity : 0.85, depthWrite: false });
+  };
+
+  /* 달: 바다(어두운 현무암 지대) + 크레이터 + 광조 */
+  R.moonCanvas = function (W, o) {
+    o = o || {};
+    W = W || 1024; var H = W / 2, n = noise(W, H, [[6, 0.5], [24, 0.3], [96, 0.2]], o.seed || 121), m = noise(W, H, [[5, 0.7], [14, 0.3]], (o.seed || 121) + 1);
+    var base = o.base || [190, 188, 182];
+    var c = paint(W, H, function (x, y) {
+      var i = y * W + x, mare = Math.max(0, Math.min(1, (m[i] - (o.mareCut || 0.56)) * 7));
+      if (o.noMaria) mare = 0;
+      var v = (n[i] - 0.5) * 46, k = 1 - mare * 0.38;
+      return [base[0] * k + v, base[1] * k + v, base[2] * k + v * 0.95];
+    });
+    var g = c.getContext('2d'), r = rng((o.seed || 121) + 5), cnt = o.craters || 380;
+    for (var i = 0; i < cnt; i++) {
+      var x = r() * W, y = H * 0.06 + r() * H * 0.88, rad = Math.pow(r(), 3) * W * 0.028 + 1.2;
+      var sq = 1 / Math.max(0.25, Math.cos((y / H - 0.5) * Math.PI));        // 극 쪽은 가로로 늘어남
+      g.save(); g.translate(x, y); g.scale(sq, 1);
+      var gr = g.createRadialGradient(-rad * 0.25, -rad * 0.25, rad * 0.1, 0, 0, rad);
+      gr.addColorStop(0, 'rgba(70,70,68,0.35)'); gr.addColorStop(0.75, 'rgba(110,110,105,0.25)'); gr.addColorStop(0.9, 'rgba(245,245,238,0.45)'); gr.addColorStop(1, 'rgba(245,245,238,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rad, 0, 6.29); g.fill();
+      if (rad > W * 0.018 && o.rays !== false) {                              // 젊은 크레이터의 광조
+        g.strokeStyle = 'rgba(250,250,245,0.10)'; g.lineWidth = 1.5;
+        for (var k = 0; k < 14; k++) { var a = r() * 6.28, l = rad * (2 + r() * 4); g.beginPath(); g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.stroke(); }
+      }
+      g.restore();
+    }
+    return c;
+  };
+  R.moonTexture = function (W, o) { return tex(R.moonCanvas(W, o)); };
+  R.moonMaterial = function (o) {
+    o = o || {};
+    var t = R.moonTexture(o.size || 1024, o);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: o.bump != null ? o.bump : 0.025, roughness: 0.96, metalness: 0 });
+  };
+
+  /* 행성 표면: mercury · venus · mars · jupiter · saturn · uranus · neptune · pluto */
+  R.planetCanvas = function (name, W) {
+    W = W || 512; var H = W / 2, seed = name.length * 31 + name.charCodeAt(0);
+    if (name === 'earth') return R.earthCanvas(W);
+    if (name === 'moon') return R.moonCanvas(W);
+    if (name === 'mercury') return R.moonCanvas(W, { base: [168, 158, 148], noMaria: false, mareCut: 0.66, craters: 520, seed: seed });
+    if (name === 'pluto') return R.moonCanvas(W, { base: [214, 190, 160], mareCut: 0.6, craters: 120, rays: false, seed: seed });
+    var n = noise(W, H, [[8, 0.45], [32, 0.35], [128, 0.2]], seed), t = noise(W, H, [[6, 0.6], [24, 0.4]], seed + 1);
+    var gas = { jupiter: 1, saturn: 1, uranus: 1, neptune: 1 }[name];
+    if (gas) {
+      var pal = {
+        jupiter: [[235, 222, 200], [196, 150, 108], [228, 210, 180], [170, 110, 80], [240, 230, 214], [150, 120, 100]],
+        saturn: [[238, 222, 180], [214, 190, 140], [230, 210, 165], [196, 168, 120], [242, 228, 190]],
+        uranus: [[176, 226, 232], [160, 214, 224], [184, 232, 236]],
+        neptune: [[70, 110, 220], [54, 90, 200], [90, 130, 230], [60, 96, 206]]
+      }[name];
+      var bands = name === 'jupiter' ? 15 : name === 'saturn' ? 18 : 8, turb = name === 'jupiter' ? 0.07 : name === 'saturn' ? 0.03 : 0.015;
+      var c = paint(W, H, function (x, y) {
+        var i = y * W + x, v = y / H + (t[i] - 0.5) * turb * 2 + Math.sin(x / W * 6.283 * 3 + y * 0.05) * turb * 0.3;
+        var f = v * bands, k = Math.floor(f), fr = f - k, a = pal[((k % pal.length) + pal.length) % pal.length], b = pal[(((k + 1) % pal.length) + pal.length) % pal.length];
+        fr = fr * fr * (3 - 2 * fr);
+        var s = (n[i] - 0.5) * (name === 'jupiter' ? 26 : 10);
+        return [a[0] + (b[0] - a[0]) * fr + s, a[1] + (b[1] - a[1]) * fr + s, a[2] + (b[2] - a[2]) * fr + s];
+      });
+      var g = c.getContext('2d');
+      if (name === 'jupiter') {                                               // 대적점
+        var gx = W * 0.62, gy = H * 0.64, gr = g.createRadialGradient(gx, gy, 2, gx, gy, W * 0.045);
+        gr.addColorStop(0, 'rgba(190,90,60,0.95)'); gr.addColorStop(0.7, 'rgba(200,110,75,0.7)'); gr.addColorStop(1, 'rgba(230,200,170,0)');
+        g.save(); g.translate(gx, gy); g.scale(1.6, 1); g.translate(-gx, -gy); g.fillStyle = gr; g.beginPath(); g.arc(gx, gy, W * 0.045, 0, 6.29); g.fill(); g.restore();
+      }
+      if (name === 'neptune') { g.fillStyle = 'rgba(20,40,110,0.55)'; g.beginPath(); g.ellipse(W * 0.4, H * 0.62, W * 0.03, H * 0.035, 0, 0, 6.29); g.fill(); }
+      return c;
+    }
+    if (name === 'venus') {
+      return paint(W, H, function (x, y) {
+        var i = y * W + x, v = Math.sin((y / H * 10 + t[i] * 3 + x / W * 2) * 3.14) * 0.5 + 0.5;
+        var k = 0.82 + v * 0.12 + (n[i] - 0.5) * 0.18; return [236 * k, 206 * k, 150 * k];
+      });
+    }
+    if (name === 'mars') {
+      var cm = paint(W, H, function (x, y) {
+        var i = y * W + x, lat = Math.abs(90 - y / H * 180), dark = Math.max(0, (t[i] - 0.52) * 3.2);
+        var r = 190 - 70 * dark + (n[i] - 0.5) * 40, g = 96 - 34 * dark + (n[i] - 0.5) * 26, b = 58 - 18 * dark + (n[i] - 0.5) * 16;
+        if (lat > 78 + (n[i] - 0.5) * 8) { r = 238; g = 232; b = 226; }
+        return [r, g, b];
+      });
+      return cm;
+    }
+    return R.moonCanvas(W, { seed: seed });
+  };
+  R.planetTexture = function (name, W) { return tex(R.planetCanvas(name, W)); };
+  R.planetMaterial = function (name, o) {
+    o = o || {};
+    var t = R.planetTexture(name, o.size || 512);
+    var rocky = { mercury: 1, mars: 1, moon: 1, pluto: 1 }[name];
+    var m = new THREE.MeshStandardMaterial({ map: t, roughness: rocky ? 0.95 : 0.8, metalness: 0 });
+    if (rocky) { m.bumpMap = t; m.bumpScale = o.bump != null ? o.bump : 0.02; }
+    if (o.emissive) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = t; m.emissiveIntensity = o.emissive; }
+    return m;
+  };
+  /* 토성 고리: RingGeometry 에 바로 쓰는 반지름 방향 띠 텍스처 (카시니 간극 포함) */
+  R.ringTexture = function () {
+    var W = 512, H = 16, n = noise(W, H, [[64, 0.5], [256, 0.5]], 141);
+    var c = paint(W, H, function (x) {
+      var u = x / W, a = 0.25 + n[x] * 0.6;
+      if (u > 0.58 && u < 0.64) a *= 0.08;                                  // 카시니 간극
+      if (u < 0.12) a *= u / 0.12 * 0.5;
+      if (u > 0.9) a *= (1 - u) / 0.1;
+      var k = 0.8 + n[x] * 0.25;
+      return [228 * k, 210 * k, 170 * k, a * 255];
+    });
+    return tex(c);
+  };
+  /* RingGeometry 의 UV 를 반지름 방향(u)으로 바꿔 띠 텍스처가 동심원이 되게 */
+  R.ringGeometry = function (inner, outer, seg) {
+    var geo = new THREE.RingGeometry(inner, outer, seg || 128, 1), pos = geo.attributes.position, uv = geo.attributes.uv, v = new THREE.Vector3();
+    for (var i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); uv.setXY(i, (v.length() - inner) / (outer - inner), 0.5); }
+    return geo;
+  };
+  R.ringMaterial = function () {
+    return new THREE.MeshLambertMaterial({ map: R.ringTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  };
+
+  window.SVLReal = R;
+})();
