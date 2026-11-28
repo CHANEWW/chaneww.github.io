@@ -12,6 +12,7 @@
     <meta name="apple-mobile-web-app-title" content="플랑크 상수 측정 3D">
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -916,6 +917,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
+        SVLReal.init(renderer);
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -928,7 +930,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         dirLight.castShadow = true;
         scene.add(dirLight);
 
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.8 }));
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), SVLReal.planks(0x9c7650, { repeat: [4, 4], tint: 0xb9b1a6 }));
         floor.rotation.x = -Math.PI / 2;
         floor.receiveShadow = true;
         scene.add(floor);
@@ -955,10 +957,26 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         }
 
         // (1) 전원장치 (좌측)
-        const psuMat = new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.6 });
+        const psuMat = SVLReal.glossy(0x8f969e, { roughness: 0.4, clearcoat: 0.3 });   // 실험용 직류 전원장치
         addMesh(new THREE.BoxGeometry(1.2, 0.8, 1.4), psuMat, -2.5, 0.4, 0);
-        addMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1), new THREE.MeshStandardMaterial({ color: 0xff3b30 }), -2.5, 0.85, -0.4); 
-        addMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1), new THREE.MeshStandardMaterial({ color: 0x1c1c1e }), -2.5, 0.85, 0.4);  
+        addMesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 20), SVLReal.glossy(0xd32f2f, { roughness: 0.3 }), -2.5, 0.85, -0.4); 
+        addMesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 20), SVLReal.glossy(0x1c1c1e, { roughness: 0.3 }), -2.5, 0.85, 0.4);  
+        // 앞판: 전압 표시창 · 조절 손잡이 · 통풍구
+        (function () {
+            const cv = document.createElement('canvas'); cv.width = 512; cv.height = 340;
+            const g = cv.getContext('2d');
+            g.fillStyle = '#2b2f35'; g.fillRect(0, 0, 512, 340);
+            g.fillStyle = '#0b1a10'; g.fillRect(40, 40, 260, 100);
+            g.fillStyle = '#3cff7a'; g.font = 'bold 72px monospace'; g.fillText('DC', 60, 118);
+            g.fillStyle = '#cfd3d8'; g.font = 'bold 26px sans-serif'; g.fillText('VOLTAGE', 330, 70); g.fillText('POWER', 60, 300);
+            for (let i = 0; i < 6; i++) { g.fillStyle = '#1a1d21'; g.fillRect(330, 190 + i * 18, 140, 8); }
+            const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.66), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: 0.5 }));
+            panel.position.set(-2.5, 0.4, 0.702);
+            circuitGroup.add(panel);
+            const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.06, 24), SVLReal.glossy(0x1c1c1e, { roughness: 0.4 }));
+            knob.rotation.x = Math.PI / 2; knob.position.set(-2.18, 0.5, 0.73);
+            circuitGroup.add(knob);
+        })();
 
         // (2) 1.2kΩ 저항: 갈색-빨강-빨강-금색 (1,2,x100, ±5%)
         // 원기둥 UV는 v축이 길이 방향이므로, 캔버스에 가로줄(띠)을 그려야 고리 모양 색띠가 됨
@@ -972,10 +990,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             ctx.fillStyle = '#d4af37'; ctx.fillRect(0, 400, 128, 36);  // 금색 (±5%)
             return new THREE.CanvasTexture(cvs);
         }
-        const resMat = new THREE.MeshStandardMaterial({ map: createResistorTexture(), roughness: 0.9 });
+        const resMat = new THREE.MeshPhysicalMaterial({ map: createResistorTexture(), roughness: 0.45, clearcoat: 0.6 });
         const resistor = addMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 24), resMat, 0, 0.2, -1.2);
         resistor.rotation.z = Math.PI / 2;
-        addMesh(new THREE.CylinderGeometry(0.015, 0.015, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x999999, metalness:0.8 }), 0, 0.2, -1.2).rotation.z = Math.PI/2; 
+        addMesh(new THREE.CylinderGeometry(0.015, 0.015, 1.6, 8), SVLReal.metal('steel'), 0, 0.2, -1.2).rotation.z = Math.PI/2; 
 
         // (3) LED (우측) - 리드선 하단 끝을 전선과 연결
         const ledGroup = new THREE.Group();
@@ -992,6 +1010,11 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         ledHead.add(ledDome);
         ledHead.position.y = 0.3;
         ledGroup.add(ledHead);
+        // LED 아래 테두리(플랜지)
+        const ledFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.05, 32), ledHeadMat);
+        ledFlange.position.y = -0.13;
+        ledHead.add(ledFlange);
+        ledHeadMat.clearcoat = 1; ledHeadMat.clearcoatRoughness = 0.05; SVLReal.useEnv(ledHeadMat, 0.8);
         
         const ledLight = new THREE.PointLight(ledParams.red.color, 0, 6.0);
         ledLight.position.y = 0.5;
@@ -1016,7 +1039,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         ledGlow.position.y = 0.5;
         ledGroup.add(ledGlow);
 
-        const metalMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9, roughness: 0.2 });
+        const metalMat = SVLReal.metal('steel');
         // 리드선 위쪽은 LED 머리 바닥(local y=0.15)에 닿고, 아래쪽은 전선 접속점까지 연장
         const anode = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.43), metalMat);
         anode.position.set(-0.08, -0.065, 0); ledGroup.add(anode);   // 월드 x=3.42, 바닥 y=0.12
@@ -1033,7 +1056,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const meterGroup = new THREE.Group();
         meterGroup.position.set(0.5, 0.3, 1.5);
         circuitGroup.add(meterGroup);
-        const meterBody = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 0.4), new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness:0.5 }));
+        const meterBody = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 0.4), SVLReal.glossy(0xb88a05, { roughness: 0.45, clearcoat: 0.3 }));   // 노란 멀티미터 몸체
         meterBody.rotation.x = -Math.PI / 6; 
         meterGroup.add(meterBody);
 
@@ -1142,7 +1165,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             document.body.classList.toggle('dark-mode');
             const isDark = document.body.classList.contains('dark-mode');
             scene.background.setHex(isDark ? 0x121212 : 0xf2f2f7);
-            floor.material.color.setHex(isDark ? 0x1c1c1e : 0xe5e5ea);
+            floor.material.color.setHex(isDark ? 0x55504a : 0xb9b1a6);
         });
 
         window.addEventListener('resize', () => {

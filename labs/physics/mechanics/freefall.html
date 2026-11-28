@@ -13,6 +13,7 @@
     <!-- Three.js 및 OrbitControls 라이브러리 로드 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1181,6 +1182,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
+        SVLReal.init(renderer);
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -1203,12 +1205,38 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const ballRadius = 0.4; // 축구공 반지름 (m)
 
         const floorGeo = new THREE.PlaneGeometry(20, 20);
-        const floorMat = new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.8 });
+        // 지구: 운동장 잔디 · 달: 회색 레골리스와 크레이터
+        const groundEarthTex = SVLReal.grassTexture({ repeat: [6, 6] });
+        const groundMoonTex = SVLReal.regolithTexture({ repeat: [1.6, 1.6] });
+        const floorMat = new THREE.MeshStandardMaterial({ map: groundEarthTex, bumpMap: groundEarthTex, bumpScale: 0.01, color: 0x9fae92, roughness: 0.95 });
+        function setGround(env) {
+            const t = env === 'moon' ? groundMoonTex : groundEarthTex;
+            floorMat.map = t; floorMat.bumpMap = t; floorMat.needsUpdate = true;
+            floorMat.color.setHex(env === 'moon' ? 0xb4b4b4 : 0x9fae92);
+            // 달에는 대기가 없어 하늘이 검다
+            const isDark = document.body.classList.contains('dark-mode');
+            scene.background.setHex(env === 'moon' ? 0x0d0f14 : (isDark ? 0x121212 : 0xf2f2f7));
+        }
         const floor = new THREE.Mesh(floorGeo, floorMat);
         floor.rotation.x = -Math.PI / 2;
         floor.position.y = floorY;
         floor.receiveShadow = true;
         scene.add(floor);
+
+        // 높이를 읽을 수 있는 나무 눈금자 기둥 (1 m 마다 숫자)
+        const rulerH = 6;
+        const ruler = new THREE.Mesh(new THREE.BoxGeometry(0.32, rulerH, 0.06), [
+            SVLReal.wood(0xb98a52, { rings: 4 }), SVLReal.wood(0xb98a52, { rings: 4 }), SVLReal.wood(0xb98a52, { rings: 4 }),
+            SVLReal.wood(0xb98a52, { rings: 4 }), new THREE.MeshStandardMaterial({ map: SVLReal.rulerTexture(rulerH), roughness: 0.7 }),
+            SVLReal.wood(0xb98a52, { rings: 4 })
+        ]);
+        ruler.position.set(-1.1, rulerH / 2, -0.2);
+        ruler.castShadow = true;
+        scene.add(ruler);
+        const rulerFoot = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.6), SVLReal.metal('black'));
+        rulerFoot.position.set(-1.1, 0.04, -0.2);
+        rulerFoot.castShadow = true;
+        scene.add(rulerFoot);
 
         // --- 4. 축구공 3D 메쉬 생성 ---
         function createSoccerBallTexture() {
@@ -1241,9 +1269,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const ballGeo = new THREE.SphereGeometry(ballRadius, 32, 32);
         const ballMat = new THREE.MeshStandardMaterial({
             map: createSoccerBallTexture(),
-            roughness: 0.3,
-            metalness: 0.1
+            roughness: 0.45,
+            metalness: 0.0
         });
+        ballMat.bumpMap = ballMat.map; ballMat.bumpScale = 0.004;
         const ball = new THREE.Mesh(ballGeo, ballMat);
         ball.castShadow = true;
         scene.add(ball);
@@ -1475,6 +1504,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         btnEarth.addEventListener('click', () => {
             currentEnv = 'earth';
             g = 9.80;
+            setGround('earth');
             btnEarth.classList.add('active');
             btnMoon.classList.remove('active');
             resetSimulation();
@@ -1483,6 +1513,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         btnMoon.addEventListener('click', () => {
             currentEnv = 'moon';
             g = 1.63;
+            setGround('moon');
             btnMoon.classList.add('active');
             btnEarth.classList.remove('active');
             resetSimulation();
@@ -1506,7 +1537,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         document.getElementById('theme-toggle').addEventListener('click', () => {
             document.body.classList.toggle('dark-mode');
             const isDark = document.body.classList.contains('dark-mode');
-            scene.background.setHex(isDark ? 0x121212 : 0xf2f2f7);
+            scene.background.setHex(currentEnv === 'moon' ? 0x0d0f14 : (isDark ? 0x121212 : 0xf2f2f7));
             floor.material.color.setHex(isDark ? 0x1c1c1e : 0xe5e5ea);
             renderGraphs();
         });

@@ -224,6 +224,30 @@
     var t = R.woodTexture(color, o);
     return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.004, roughness: (o && o.roughness) || 0.62, metalness: 0 });
   };
+  /* 마루 바닥 (널빤지) */
+  R.planksTexture = function (color, o) {
+    o = o || {};
+    var src = R.woodTexture(color != null ? color : 0xa97e52, { rings: 70, seed: 23 }).image;
+    var W = 1024, H = 1024, rows = o.rows || 8, c = canvas(W, H), g = c.getContext('2d'), r = rng(29), ph = H / rows;
+    for (var i = 0; i < rows; i++) {
+      var off = r() * W, len = W * (0.45 + r() * 0.4);
+      for (var x = -off; x < W; x += len) {
+        g.save(); g.beginPath(); g.rect(x, i * ph, len, ph); g.clip();
+        g.drawImage(src, r() * 200, r() * 100, 300, 60, x, i * ph, len, ph);
+        g.fillStyle = 'rgba(' + (r() < 0.5 ? '0,0,0,' : '255,240,220,') + (r() * 0.12) + ')'; g.fillRect(x, i * ph, len, ph);
+        g.restore();
+        g.fillStyle = 'rgba(40,25,12,0.55)'; g.fillRect(x, i * ph, 2, ph);
+      }
+      g.fillStyle = 'rgba(40,25,12,0.6)'; g.fillRect(0, i * ph, W, 2);
+    }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  R.planks = function (color, o) {
+    var t = R.planksTexture(color, o);
+    var m = new THREE.MeshPhysicalMaterial({ map: t, bumpMap: t, bumpScale: 0.002, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.3, color: (o && o.tint) || 0xd6d0c8 });
+    return useEnv(m, 0.4);
+  };
+
   /* 종이 (거름종이 · 공책) — 섬유 질감 */
   R.paperTexture = function (color, o) {
     o = o || {};
@@ -254,6 +278,47 @@
     }
     return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
   };
+  /* 잔디 (풀잎 결이 보이는) */
+  R.grassTexture = function (o) {
+    o = o || {};
+    var W = 512, H = 512, n = noise(W, H, [[6, 0.5], [24, 0.3], [96, 0.2]], o.seed || 71), r = rng((o.seed || 71) + 1);
+    var base = hexRGB(o.color != null ? o.color : 0x5a8f3a);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 50; return [base[0] + v * 0.7, base[1] + v, base[2] + v * 0.5]; });
+    var g = c.getContext('2d');
+    for (var i = 0; i < 9000; i++) {
+      var x = r() * W, y = r() * H, l = 3 + r() * 7, a = -Math.PI / 2 + (r() - 0.5) * 0.9, k = r();
+      g.strokeStyle = k < 0.5 ? 'rgba(40,80,25,0.5)' : k < 0.85 ? 'rgba(120,170,70,0.45)' : 'rgba(170,160,90,0.4)';
+      g.lineWidth = 0.8 + r() * 0.6;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  R.grass = function (o) {
+    var t = R.grassTexture(o);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.95, metalness: 0 });
+  };
+  /* 달 표면 흙 (레골리스: 회색 가루 + 작은 크레이터) */
+  R.regolithTexture = function (o) {
+    o = o || {};
+    var t = tex(R.moonCanvas(1024, { base: [158, 156, 150], noMaria: true, craters: 260, rays: false, seed: 77 }), o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+    return t;
+  };
+  /* 눈금자 (세로) — 높이 h(m), 1m 마다 숫자, 10cm 마다 눈금 */
+  R.rulerTexture = function (meters, o) {
+    o = o || {};
+    var W = 128, H = 128 * meters, c = canvas(W, Math.min(4096, H)), g = c.getContext('2d'), ppm = c.height / meters;
+    g.fillStyle = o.bg || '#f3e6b8'; g.fillRect(0, 0, W, c.height);
+    g.fillStyle = 'rgba(0,0,0,0.05)'; for (var i = 0; i < 40; i++) g.fillRect(0, Math.random() * c.height, W, 1);
+    g.strokeStyle = '#1f2328'; g.fillStyle = '#1f2328'; g.font = 'bold 34px sans-serif';
+    for (var d = 0; d <= meters * 10; d++) {
+      var y = c.height - d * ppm / 10, major = d % 10 === 0, mid = d % 5 === 0;
+      g.lineWidth = major ? 4 : 2;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(major ? 70 : mid ? 46 : 28, y); g.stroke();
+      if (major && d > 0) g.fillText((d / 10) + 'm', 62, y + 34);
+    }
+    return tex(c);
+  };
+
   /* 암석 질감: sandstone · shale · limestone · conglomerate · mudstone · granite · basalt · coal */
   R.rockTexture = function (kind, o) {
     o = o || {};
@@ -384,6 +449,26 @@
     grp.setColor = function (hex, core) { outer.material.uniforms.uCol.value.set(hex); if (core != null) outer.material.uniforms.uCore.value.set(core); };
     grp.setPower = function (p) { grp.scale.set(0.6 + p * 0.4, Math.max(0.05, p), 0.6 + p * 0.4); grp.visible = p > 0.02; };
     return grp;
+  };
+
+  /* ---------- 전구 ---------- */
+  /* 서양배 모양 전구 유리 (반지름 r, 바닥 y=0 에서 위로) */
+  R.bulbGeometry = function (r) {
+    var pts = [], N = 24;
+    for (var i = 0; i <= N; i++) {
+      var t = i / N, a = Math.PI * t;
+      var y = r * 0.35 + r * (1 - Math.cos(a)) * 0.95, w = Math.sin(a) * r;
+      if (t < 0.5) w = Math.max(r * 0.42, w * (0.55 + t));
+      pts.push(new THREE.Vector2(Math.max(0.0001, w), y));
+    }
+    pts.unshift(new THREE.Vector2(r * 0.42, 0));
+    return new THREE.LatheGeometry(pts, 32);
+  };
+  /* 텅스텐 필라멘트 코일 (가로로 감긴 나선) */
+  R.filamentGeometry = function (len, rad, turns) {
+    var pts = [];
+    for (var i = 0; i <= turns * 16; i++) { var t = i / (turns * 16), a = t * turns * Math.PI * 2; pts.push(new THREE.Vector3((t - 0.5) * len, Math.sin(a) * rad, Math.cos(a) * rad)); }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, rad * 0.22, 6, false);
   };
 
   /* ---------- 빛 번짐 (스프라이트) ---------- */
