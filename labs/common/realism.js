@@ -319,6 +319,34 @@
     var t = R.ropeTexture(color, o);
     return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.95, metalness: 0 });
   };
+  /* 아스팔트 (자갈 알갱이 + 얼룩) */
+  R.asphaltTexture = function (o) {
+    o = o || {};
+    var W = 512, H = 512, n = noise(W, H, [[6, 0.5], [30, 0.3], [128, 0.2]], 131), r = rng(132);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 26 + (r() - 0.5) * 40; return [70 + v, 72 + v, 76 + v]; });
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  /* 잎이 뭉게뭉게 달린 나무 (줄기 + 여러 덩어리 잎) */
+  R.tree = function (o) {
+    o = o || {};
+    var h = o.height || 3, g = new THREE.Group(), r = rng(o.seed || 5);
+    var barkT = R.rockTexture('basalt', { color: 0x5a4430, repeat: [1, 2] });
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.05, h * 0.08, h * 0.55, 10), new THREE.MeshStandardMaterial({ map: barkT, bumpMap: barkT, bumpScale: 0.03, color: 0xb09a86, roughness: 0.95 }));
+    trunk.position.y = h * 0.275; trunk.castShadow = true; g.add(trunk);
+    var leafT = R.grassTexture({ color: o.leaf || 0x4f8f3a, repeat: [2, 2], seed: (o.seed || 5) + 3 });
+    var leafM = new THREE.MeshStandardMaterial({ map: leafT, bumpMap: leafT, bumpScale: 0.05, roughness: 0.9, flatShading: true });
+    for (var i = 0; i < 7; i++) {
+      var gg = new THREE.IcosahedronGeometry(h * (0.2 + r() * 0.12), 1), pp = gg.attributes.position;
+      for (var k = 0; k < pp.count; k++) { var f = 0.85 + r() * 0.3; pp.setXYZ(k, pp.getX(k) * f, pp.getY(k) * f, pp.getZ(k) * f); }
+      gg.computeVertexNormals();
+      var b = new THREE.Mesh(gg, leafM);
+      var a = r() * 6.28, rr = i ? h * (0.12 + r() * 0.12) : 0;
+      b.position.set(Math.cos(a) * rr, h * (0.68 + r() * 0.22), Math.sin(a) * rr);
+      b.castShadow = true; g.add(b);
+    }
+    return g;
+  };
+
   /* 콘크리트 */
   R.concreteTexture = function (o) {
     o = o || {};
