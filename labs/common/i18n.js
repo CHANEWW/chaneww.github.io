@@ -4144,3 +4144,8 @@ Object.assign(window.SVL_I18N_DICT, {
   "손가락 숫자 놀이 · Science Virtual LAB": ["Finger Number Play · Science Virtual LAB", "ゆび数字あそび・Science Virtual LAB", "手指数字游戏 · Science Virtual LAB", "Juego de números con los dedos · Science Virtual LAB"],
   "그림": ["Pictures", "絵", "图案", "Dibujos"]
 });
+
+/* 손가락 숫자 놀이 — 주먹(0) 안내 */
+Object.assign(window.SVL_I18N_DICT, {
+  "하나도 없어요": ["nothing at all", "ひとつもないよ", "一个也没有", "nada de nada"]
+});
