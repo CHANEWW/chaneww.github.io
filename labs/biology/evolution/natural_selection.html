@@ -13,6 +13,7 @@
 <meta name="description" content="숲의 밝기에 따라 나방 개체군의 형질 비율이 세대마다 어떻게 변하는지 직접 사냥하며 확인하는 자연선택 3D 가상실험입니다.">
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
 <style>
 @font-face{font-family:'SeoulNamsan';src:local('SeoulNamsan M'),local('SeoulNamsanM'),local('서울남산체 M'),url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
 :root{
@@ -835,29 +836,43 @@ const ENVS = {
 const state = { env: 'bright', mode: 'auto', speed: 1.6, graph: 'hist', gen: 1, eaten: 0, running: true };
 const HISTORY = [];
 
-const groundMat = new THREE.MeshStandardMaterial({ color: ENVS.bright.ground, roughness: 0.95 });
+const groundMat = new THREE.MeshStandardMaterial({ map: SVLReal.grassTexture({ color: 0xb0b0a0, repeat: [10, 10] }), color: ENVS.bright.ground, roughness: 0.95 });   // 풀과 낙엽이 섞인 숲 바닥
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// 자작나무 무늬 텍스처
+// 자작나무 껍질: 가로로 긴 껍질눈 · 벗겨지는 얇은 껍질 · 가지 떨어진 자리의 검은 무늬 · 잔결
+const _barkCache = {};
 function trunkTexture(base, mark) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 512;
-  const g = c.getContext('2d');
-  g.fillStyle = '#' + base.toString(16).padStart(6, '0');
-  g.fillRect(0, 0, 256, 512);
-  g.fillStyle = '#' + mark.toString(16).padStart(6, '0');
-  for (let i = 0; i < 26; i++) {
-    const w = 20 + Math.random() * 60, h = 3 + Math.random() * 7;
-    g.globalAlpha = 0.25 + Math.random() * 0.45;
-    g.fillRect(Math.random() * 256, Math.random() * 512, w, h);
+  const key = base + '_' + mark;
+  if (_barkCache[key]) return _barkCache[key];
+  const W = 256, H = 512, b = [(base >> 16) & 255, (base >> 8) & 255, base & 255], mk = [(mark >> 16) & 255, (mark >> 8) & 255, mark & 255];
+  const n = SVLReal.noise(W, H, [[4, 0.4], [16, 0.35], [64, 0.25]], 7);
+  const c = SVLReal.paint(W, H, function (x, y) { const v = (n[y * W + x] - 0.5) * 34; return [b[0] + v, b[1] + v, b[2] + v * 0.9]; });
+  const g = c.getContext('2d'), r = SVLReal.rng(11);
+  const css = 'rgb(' + mk[0] + ',' + mk[1] + ',' + mk[2] + ')';
+  for (let i = 0; i < 160; i++) {                       // 껍질눈 (가로로 긴 가는 줄)
+    g.globalAlpha = 0.35 + r() * 0.5; g.fillStyle = css;
+    const w = 6 + r() * 34, h = 1 + r() * 2.2, x = r() * W, y = r() * H;
+    g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 7; i++) {                         // 가지 떨어진 자리의 검은 갈매기 무늬
+    g.globalAlpha = 0.75; g.fillStyle = css;
+    const x = r() * W, y = r() * H, w = 18 + r() * 24;
+    g.beginPath(); g.moveTo(x - w, y - 4); g.quadraticCurveTo(x, y + 14, x + w, y - 4); g.quadraticCurveTo(x, y + 4, x - w, y - 4); g.fill();
+  }
+  for (let i = 0; i < 18; i++) {                        // 살짝 말려 벗겨진 얇은 껍질 (밝은 띠 + 그늘)
+    const x = r() * W, y = r() * H, w = 20 + r() * 50;
+    g.globalAlpha = 0.5; g.fillStyle = 'rgba(255,255,250,0.6)'; g.fillRect(x, y, w, 3);
+    g.globalAlpha = 0.3; g.fillStyle = 'rgba(60,50,40,0.6)'; g.fillRect(x, y + 3, w, 1.5);
   }
   g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1, 1.4);
+  t.anisotropy = 4;
+  _barkCache[key] = t;
   return t;
 }
 
@@ -869,6 +884,7 @@ const TRUNKS = [
 const trunkMeshes = [];
 TRUNKS.forEach((t) => {
   const mat = new THREE.MeshStandardMaterial({ map: trunkTexture(ENVS.bright.trunk, ENVS.bright.mark), roughness: 0.85 });
+  mat.bumpMap = mat.map; mat.bumpScale = 0.02;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(t.r * 0.9, t.r, t.h, 24, 1, false), mat);
   m.position.set(t.x, t.h / 2, t.z);
   m.rotation.z = t.tilt;
@@ -879,27 +895,35 @@ TRUNKS.forEach((t) => {
 
 /* ---------- 나방 ---------- */
 function mothTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  // 회색가지나방: 앉아 쉴 때 삼각형으로 펼친 날개 · 후추를 뿌린 듯한 점무늬 · 물결 모양 가로줄 · 털 많은 몸통
+  const S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
   const g = c.getContext('2d');
-  g.clearRect(0, 0, 128, 128);
-  g.fillStyle = '#ffffff';
-  // 위쪽 두 날개
-  g.beginPath(); g.ellipse(44, 50, 30, 21, -0.38, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(84, 50, 30, 21, 0.38, 0, Math.PI * 2); g.fill();
-  // 아래쪽 두 날개
-  g.beginPath(); g.ellipse(50, 82, 22, 15, 0.28, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(78, 82, 22, 15, -0.28, 0, Math.PI * 2); g.fill();
-  // 몸통
-  g.beginPath(); g.ellipse(64, 66, 7, 28, 0, 0, Math.PI * 2); g.fill();
-  // 더듬이
-  g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(60, 42); g.quadraticCurveTo(46, 22, 36, 16); g.stroke();
-  g.beginPath(); g.moveTo(68, 42); g.quadraticCurveTo(82, 22, 92, 16); g.stroke();
-  // 날개 무늬
-  g.fillStyle = 'rgba(0,0,0,.22)';
-  g.beginPath(); g.ellipse(40, 46, 9, 7, -0.3, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(88, 46, 9, 7, 0.3, 0, Math.PI * 2); g.fill();
+  g.clearRect(0, 0, S, S);
+  function wing(sgn) {
+    g.beginPath();
+    g.moveTo(128, 92);
+    g.bezierCurveTo(128 + sgn * 40, 60, 128 + sgn * 100, 70, 128 + sgn * 120, 96);
+    g.bezierCurveTo(128 + sgn * 112, 130, 128 + sgn * 96, 160, 128 + sgn * 76, 176);
+    g.bezierCurveTo(128 + sgn * 50, 186, 128 + sgn * 22, 182, 128, 170);
+    g.closePath();
+  }
+  g.fillStyle = '#ffffff'; wing(-1); g.fill(); wing(1); g.fill();
+  g.save(); wing(-1); g.clip(); speckle(); g.restore();
+  g.save(); wing(1); g.clip(); speckle(); g.restore();
+  function speckle() {
+    const r = SVLReal.rng(3);
+    for (let i = 0; i < 520; i++) { g.fillStyle = 'rgba(30,26,22,' + (0.25 + r() * 0.5) + ')'; g.beginPath(); g.arc(r() * S, 60 + r() * 130, 0.6 + r() * 1.8, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = 'rgba(30,26,22,0.55)'; g.lineWidth = 2;
+    [108, 140].forEach(function (y0) { g.beginPath(); for (let x = 0; x <= S; x += 8) g.lineTo(x, y0 + Math.sin(x * 0.12) * 5 + (x < 128 ? (128 - x) * 0.15 : (x - 128) * 0.15)); g.stroke(); });
+  }
+  g.fillStyle = '#d8d2c4';                               // 털 많은 몸통
+  g.beginPath(); g.ellipse(128, 128, 10, 44, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(40,34,28,0.5)'; g.lineWidth = 1;
+  for (let i = 0; i < 40; i++) { const y = 90 + i * 2; g.beginPath(); g.moveTo(119, y); g.lineTo(137, y + 1); g.stroke(); }
+  g.strokeStyle = '#cfc8b8'; g.lineWidth = 3; g.lineCap = 'round';       // 깃털 모양 더듬이
+  g.beginPath(); g.moveTo(122, 86); g.quadraticCurveTo(100, 60, 84, 52); g.stroke();
+  g.beginPath(); g.moveTo(134, 86); g.quadraticCurveTo(156, 60, 172, 52); g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   return t;
@@ -910,7 +934,7 @@ const MOTH_DARK = new THREE.Color(0x2e2b25);
 function traitColor(t) { return MOTH_DARK.clone().lerp(MOTH_LIGHT, 1 - t); }
 
 const MOTHS = [];
-const mothGeo = new THREE.PlaneGeometry(0.4, 0.34);
+const mothGeo = new THREE.PlaneGeometry(0.46, 0.46);
 const mothGroup = new THREE.Group();
 scene.add(mothGroup);
 
@@ -1013,6 +1037,7 @@ function updateEnv() {
   groundMat.color.setHex(e.ground);
   trunkMeshes.forEach((m) => {
     m.material.map = trunkTexture(e.trunk, e.mark);
+    m.material.bumpMap = m.material.map;
     m.material.color.setHex(0xffffff);
     m.material.needsUpdate = true;
   });
