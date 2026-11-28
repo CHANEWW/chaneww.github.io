@@ -214,7 +214,7 @@
     var W = 512, H = 256, base = hexRGB(color != null ? color : 0xb5844f), n = noise(W, H, [[8, 0.6], [32, 0.4]], o.seed || 21), f = noise(W, H, [[256, 1]], 22);
     var rings = o.rings || 26;
     var c = paint(W, H, function (x, y) {
-      var w = Math.sin((y / H * rings + n[y * W + x] * 4.0) * Math.PI * 2) * 0.5 + 0.5;
+      var w = Math.sin((y / H * rings + n[y * W + x] * 1.6) * Math.PI * 2) * 0.5 + 0.5;
       var k = 1 - 0.22 * Math.pow(w, 3) + (f[y * W + ((x * 0.1) | 0)] - 0.5) * 0.12;
       return [base[0] * k, base[1] * k, base[2] * k];
     });
@@ -262,6 +262,37 @@
     }
     return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
   };
+  /* 꼬인 밧줄 (TubeGeometry 의 u=길이, v=둘레 방향) */
+  R.ropeTexture = function (color, o) {
+    o = o || {};
+    var W = 128, H = 128, base = hexRGB(color != null ? color : 0xc9a878), n = noise(W, H, [[32, 1]], 81);
+    var c = paint(W, H, function (x, y) {
+      var s1 = (x / W * 3 + y / H) % 1;                                  // 3가닥이 비스듬히 꼬임
+      var ridge = Math.pow(Math.sin(s1 * Math.PI), 0.6);
+      var fib = Math.sin((x * 0.9 - y * 2.2)) * 0.06 + (n[y * W + x] - 0.5) * 0.18;
+      var k = 0.55 + 0.45 * ridge + fib;
+      return [base[0] * k, base[1] * k, base[2] * k];
+    });
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  R.rope = function (color, o) {
+    var t = R.ropeTexture(color, o);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.95, metalness: 0 });
+  };
+  /* 콘크리트 */
+  R.concreteTexture = function (o) {
+    o = o || {};
+    var W = 512, H = 512, n = noise(W, H, [[8, 0.5], [40, 0.3], [200, 0.2]], 91), r = rng(92);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 40 + (r() - 0.5) * 14; return [168 + v, 166 + v, 160 + v]; });
+    var g = c.getContext('2d');
+    for (var i = 0; i < 120; i++) { g.fillStyle = 'rgba(70,70,70,' + (0.2 + r() * 0.3) + ')'; g.beginPath(); g.arc(r() * W, r() * H, 0.6 + r() * 2, 0, 6.29); g.fill(); }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  R.concrete = function (o) {
+    var t = R.concreteTexture(o);
+    return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.95, color: (o && o.tint) || 0xffffff });
+  };
+
   /* 흙 / 모래 */
   R.soilTexture = function (color, o) {
     o = o || {};
@@ -375,6 +406,21 @@
   };
   R.gradMaterial = function (o) {
     return new THREE.MeshBasicMaterial({ map: R.gradTexture(o), transparent: true, depthWrite: false, side: THREE.FrontSide });
+  };
+
+  /* 반원 각도기 (투명 아크릴에 인쇄된 눈금) — 지름 방향이 위쪽(0°가 아래) */
+  R.protractorTexture = function () {
+    var W = 1024, H = 512, c = canvas(W, H), g = c.getContext('2d'), cx = W / 2, cy = 0, R0 = 500;
+    g.fillStyle = 'rgba(235,245,255,0.35)'; g.beginPath(); g.arc(cx, cy, R0, 0, Math.PI); g.fill();
+    g.strokeStyle = 'rgba(20,30,45,0.85)'; g.fillStyle = 'rgba(20,30,45,0.9)'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center';
+    for (var d = 0; d <= 180; d++) {
+      var a = d * Math.PI / 180, l = d % 10 === 0 ? 46 : d % 5 === 0 ? 30 : 16;
+      g.lineWidth = d % 10 === 0 ? 3 : 1.5;
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0); g.lineTo(cx + Math.cos(a) * (R0 - l), cy + Math.sin(a) * (R0 - l)); g.stroke();
+      if (d % 10 === 0) { var lab = Math.abs(90 - d); g.fillText(lab + '°', cx + Math.cos(a) * (R0 - 72), cy + Math.sin(a) * (R0 - 72) + 9); }
+    }
+    g.lineWidth = 2; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, R0); g.stroke();
+    return tex(c);
   };
 
   /* 둥근 테두리와 두께가 있는 비커(LatheGeometry). r=반지름, h=높이 */
