@@ -347,6 +347,30 @@
     return g;
   };
 
+  /* 스펀지 (크고 작은 구멍) */
+  R.spongeTexture = function (color, o) {
+    o = o || {};
+    var W = 512, H = 512, base = hexRGB(color != null ? color : 0xf3cf6b), n = noise(W, H, [[20, 0.6], [80, 0.4]], 141);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 30; return [base[0] + v, base[1] + v, base[2] + v * 0.6]; });
+    var g = c.getContext('2d'), r = rng(142);
+    for (var i = 0; i < 2600; i++) {
+      var x = r() * W, y = r() * H, rad = 0.8 + Math.pow(r(), 3) * 6;
+      g.fillStyle = 'rgba(' + (base[0] * 0.45 | 0) + ',' + (base[1] * 0.4 | 0) + ',' + (base[2] * 0.3 | 0) + ',' + (0.35 + r() * 0.4) + ')';
+      g.beginPath(); g.ellipse(x, y, rad, rad * (0.6 + r() * 0.5), r() * 3, 0, 6.29); g.fill();
+    }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+  /* 붉은 벽돌 (구운 흙 + 작은 구멍 · 모래 알갱이) */
+  R.brickTexture = function (o) {
+    o = o || {};
+    var W = 512, H = 256, n = noise(W, H, [[6, 0.5], [30, 0.3], [120, 0.2]], 151), r = rng(152);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 50, s = (r() - 0.5) * 26; return [172 + v + s, 82 + v * 0.6 + s * 0.6, 58 + v * 0.4 + s * 0.4]; });
+    var g = c.getContext('2d');
+    for (var i = 0; i < 260; i++) { g.fillStyle = 'rgba(60,25,15,' + (0.3 + r() * 0.4) + ')'; g.beginPath(); g.arc(r() * W, r() * H, 0.6 + r() * 2, 0, 6.29); g.fill(); }
+    for (var j = 0; j < 30; j++) { g.fillStyle = 'rgba(230,200,170,0.25)'; g.beginPath(); g.arc(r() * W, r() * H, 3 + r() * 8, 0, 6.29); g.fill(); }
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+
   /* 콘크리트 */
   R.concreteTexture = function (o) {
     o = o || {};
