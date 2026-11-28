@@ -822,11 +822,49 @@
         requestAnimationFrame(animate);
     }
 
+    // 둥근 모서리 상자 (말랑한 세포·한천 조각 느낌)
+    function roundedBox(size, radius, seg) {
+        const g = new THREE.BoxGeometry(size, size, size, seg || 10, seg || 10, seg || 10);
+        const p = g.attributes.position, h = size / 2 - radius, v = new THREE.Vector3(), c = new THREE.Vector3();
+        for (let i = 0; i < p.count; i++) {
+            v.set(p.getX(i), p.getY(i), p.getZ(i));
+            c.set(Math.max(-h, Math.min(h, v.x)), Math.max(-h, Math.min(h, v.y)), Math.max(-h, Math.min(h, v.z)));
+            v.sub(c).normalize().multiplyScalar(radius).add(c);
+            p.setXYZ(i, v.x, v.y, v.z);
+        }
+        g.computeVertexNormals();
+        return g;
+    }
+    const cytoTex = (function () {            // 세포질의 오돌토돌한 알갱이 무늬
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+        const g = cv.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(0,80,60,' + (0.03 + Math.random() * 0.08).toFixed(2) + ')'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 0, 7); g.fill(); }
+        const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    })();
+    function cellMaterial() {
+        return new THREE.MeshPhysicalMaterial({ color: COLOR_CELL_GREEN, map: cytoTex, transparent: true, opacity: 0.45, roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, depthWrite: false });
+    }
+    const coreMat = new THREE.MeshPhysicalMaterial({ color: 0xf2fbf6, transparent: true, opacity: 0.55, roughness: 0.3, clearcoat: 0.6, depthWrite: false });
+    const nucleusMat = new THREE.MeshPhysicalMaterial({ color: 0x7c4dbb, roughness: 0.3, clearcoat: 0.8, transparent: true, opacity: 0.85 });
+    // 물질이 바깥에서 안쪽으로 스며드는 모습: 아직 물질이 닿지 않은 '중심부'가 점점 작아진다
+    function addCore(cellMesh, size) {
+        const core = new THREE.Mesh(roundedBox(size * 0.94, size * 0.12, 6), coreMat);
+        core.renderOrder = 1;
+        cellMesh.add(core);
+        const nuc = new THREE.Mesh(new THREE.SphereGeometry(size * 0.16, 24, 16), nucleusMat);
+        nuc.renderOrder = 0;
+        cellMesh.add(nuc);
+        cellMesh.userData.core = core;
+        cellMesh.renderOrder = 2;
+    }
+
     // 5. 텍스트 스프라이트 라벨 생성 함수
     function makeTextSprite(message, bgColor, textColor) {
         const canvas = document.createElement('canvas');
-        canvas.width = 768; canvas.height = 160;
+        canvas.width = 1536; canvas.height = 320;
         const ctx = canvas.getContext('2d');
+        ctx.scale(2, 2);
 
         ctx.fillStyle = bgColor || 'rgba(15, 23, 42, 0.75)';
         ctx.roundRect(14, 14, 740, 132, 36);
@@ -842,6 +880,7 @@
         ctx.fillText(message, 384, 80);
 
         const texture = new THREE.CanvasTexture(canvas);
+        texture.anisotropy = 4;
         const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
         const sprite = new THREE.Sprite(mat);
         sprite.scale.set(5.2, 1.08, 1);
@@ -857,19 +896,13 @@
         groupLeft.add(boxLine);
 
         // 중앙 세포 1개 (한 변 4.0)
-        const cellGeo = new THREE.BoxGeometry(4.0, 4.0, 4.0);
-        const cellMat = new THREE.MeshStandardMaterial({
-            color: COLOR_CELL_GREEN,
-            transparent: true,
-            opacity: 0.45,
-            roughness: 0.25,
-            metalness: 0.1
-        });
-        cellMeshL = new THREE.Mesh(cellGeo, cellMat);
+        const cellGeo = roundedBox(4.0, 0.32, 12);
+        cellMeshL = new THREE.Mesh(cellGeo, cellMaterial());
         groupLeft.add(cellMeshL);
+        addCore(cellMeshL, 4.0);
 
-        const wireGeo = new THREE.EdgesGeometry(cellGeo);
-        cellWireL = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: COLOR_CELL_EDGE, linewidth: 2 }));
+        const wireGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(4.0, 4.0, 4.0));
+        cellWireL = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: COLOR_CELL_EDGE, transparent: true, opacity: 0.45 }));
         cellMeshL.add(cellWireL);
 
         // 3D 상단 라벨
@@ -904,24 +937,19 @@
         const offset = (subSize + cellGap) / 2;
         const coords = [-offset, offset];
 
-        const cellGeo = new THREE.BoxGeometry(subSize, subSize, subSize);
-        const wireGeo = new THREE.EdgesGeometry(cellGeo);
+        const cellGeo = roundedBox(subSize, 0.18, 8);
+        const wireGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(subSize, subSize, subSize));
 
         for (let x of coords) {
             for (let y of coords) {
                 for (let z of coords) {
-                    const mat = new THREE.MeshStandardMaterial({
-                        color: COLOR_CELL_GREEN,
-                        transparent: true,
-                        opacity: 0.45,
-                        roughness: 0.25,
-                        metalness: 0.1
-                    });
+                    const mat = cellMaterial();
                     const m = new THREE.Mesh(cellGeo, mat);
                     m.position.set(x, y, z);
                     groupRight.add(m);
+                    addCore(m, subSize);
 
-                    const wire = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: COLOR_CELL_EDGE, linewidth: 2 }));
+                    const wire = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: COLOR_CELL_EDGE, transparent: true, opacity: 0.45 }));
                     m.add(wire);
 
                     cellMeshesR.push(m);
@@ -942,24 +970,29 @@
             agGroup.position.set(posX[idx], 0, 0);
 
             const sScale = size * 0.9;
-            const outerGeo = new THREE.BoxGeometry(sScale, sScale, sScale);
-            const outerMat = new THREE.MeshStandardMaterial({
+            const outerGeo = roundedBox(sScale, Math.min(0.12, sScale * 0.08), 8);
+            const outerMat = new THREE.MeshPhysicalMaterial({
                 color: 0xf43f5e, // 페놀프탈레인 반응 분홍색
                 transparent: true,
-                opacity: 0.62,
-                roughness: 0.3
+                opacity: 0.6,
+                roughness: 0.12,
+                clearcoat: 1,
+                clearcoatRoughness: 0.08,
+                depthWrite: false
             });
             const outerMesh = new THREE.Mesh(outerGeo, outerMat);
             agGroup.add(outerMesh);
 
-            const wire = new THREE.LineSegments(new THREE.EdgesGeometry(outerGeo), new THREE.LineBasicMaterial({ color: 0xbe123c }));
+            const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(sScale, sScale, sScale)), new THREE.LineBasicMaterial({ color: 0xbe123c, transparent: true, opacity: 0.35 }));
             outerMesh.add(wire);
 
-            // 미침투 중심부 흰색 큐브
+            // 미침투 중심부 흰색 큐브 (경계가 부드럽게 번지도록 두 겹)
             const innerMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(1, 1, 1),
-                new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 })
+                roundedBox(1, 0.12, 6),
+                new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, roughness: 0.25, clearcoat: 0.5 })
             );
+            const innerHalo = new THREE.Mesh(roundedBox(1.12, 0.2, 6), new THREE.MeshPhysicalMaterial({ color: 0xffe4ea, transparent: true, opacity: 0.45, roughness: 0.3, depthWrite: false }));
+            innerMesh.add(innerHalo);
             outerMesh.add(innerMesh);
 
             // 상단 라벨
@@ -971,6 +1004,18 @@
             groupAgar.add(agGroup);
             agarMeshes.push({ agGroup, outerMesh, innerMesh, size, sScale });
         });
+
+        // 한천 조각이 담긴 유리 접시와 용액
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.0, 0.5, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.25, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
+        dish.position.set(0.3, -2.35, 0);
+        groupAgar.add(dish);
+        const dishBase = new THREE.Mesh(new THREE.CircleGeometry(9.0, 64), new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.35, roughness: 0.05, clearcoat: 1, depthWrite: false }));
+        dishBase.rotation.x = -Math.PI / 2; dishBase.position.set(0.3, -2.58, 0);
+        groupAgar.add(dishBase);
+        const liquid = new THREE.Mesh(new THREE.CircleGeometry(8.95, 64), new THREE.MeshPhysicalMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.3, roughness: 0.02, clearcoat: 1, depthWrite: false }));
+        liquid.rotation.x = -Math.PI / 2; liquid.position.set(0.3, -2.2, 0);
+        groupAgar.add(liquid);
+        agarMeshes.forEach(item => { item.agGroup.position.y = -2.58 + item.sScale / 2; });
 
         updateAgarDiffusion();
     }
@@ -999,15 +1044,17 @@
         const count = particleDensity;
 
         const pCanvas = document.createElement('canvas');
-        pCanvas.width = 32; pCanvas.height = 32;
+        pCanvas.width = 64; pCanvas.height = 64;
         const pCtx = pCanvas.getContext('2d');
-        const pGrad = pCtx.createRadialGradient(16, 16, 2, 16, 16, 16);
-        pGrad.addColorStop(0, '#93c5fd');
-        pGrad.addColorStop(0.5, '#2563eb');
-        pGrad.addColorStop(1, 'rgba(37,99,235,0)');
+        const pGrad = pCtx.createRadialGradient(24, 22, 2, 32, 32, 30);      // 빛을 받은 작은 구슬처럼 보이도록
+        pGrad.addColorStop(0, '#ffffff');
+        pGrad.addColorStop(0.18, '#bfdbfe');
+        pGrad.addColorStop(0.6, '#2563eb');
+        pGrad.addColorStop(0.92, '#1e3a8a');
+        pGrad.addColorStop(1, 'rgba(30,58,138,0)');
         pCtx.fillStyle = pGrad;
         pCtx.beginPath();
-        pCtx.arc(16, 16, 15, 0, Math.PI * 2);
+        pCtx.arc(32, 32, 30, 0, Math.PI * 2);
         pCtx.fill();
         const pTexture = new THREE.CanvasTexture(pCanvas);
 
@@ -1465,6 +1512,7 @@
 
     // 15. 애니메이션 루프
     let lastTime = performance.now();
+    let coreL = 1, coreR = 1, wob = 0;
     function animate(now) {
         requestAnimationFrame(animate);
         const dt = Math.min((now - lastTime) * 0.001, 0.1);
@@ -1475,6 +1523,13 @@
                 updatePhysics(dt);
                 updateData(dt);
             }
+            // 바깥에서부터 물질이 차오르는 모습: 채워진 비율만큼 중심부(아직 안 찬 곳)가 줄어든다
+            const fL = Math.min(1, filledL / MAX_CAPACITY), fR = Math.min(1, filledR / MAX_CAPACITY);
+            coreL += (Math.cbrt(Math.max(0.0001, 1 - fL)) - coreL) * Math.min(1, dt * 4);
+            coreR += (Math.cbrt(Math.max(0.0001, 1 - fR)) - coreR) * Math.min(1, dt * 4);
+            wob += dt;
+            if (cellMeshL && cellMeshL.userData.core) { cellMeshL.userData.core.scale.setScalar(coreL); cellMeshL.userData.core.visible = coreL > 0.03; cellMeshL.scale.setScalar(1 + 0.006 * Math.sin(wob * 1.3)); }
+            cellMeshesR.forEach((m, i) => { if (m.userData.core) { m.userData.core.scale.setScalar(coreR); m.userData.core.visible = coreR > 0.03; } m.scale.setScalar(1 + 0.008 * Math.sin(wob * 1.6 + i)); });
         } else {
             // 한천 조각 천천히 회전
             agarMeshes.forEach(item => {
