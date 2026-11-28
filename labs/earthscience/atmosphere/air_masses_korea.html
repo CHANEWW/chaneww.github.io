@@ -15,6 +15,7 @@
 <script src="../../common/lib/three.min.js"></script>
 <script>if(!window.THREE){document.write('<scr'+'ipt src="../../common/lib/three.min.js"><\/scr'+'ipt>');}</script>
 <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
 <script>if(!(window.THREE&&THREE.OrbitControls)){document.write('<scr'+'ipt src="../../common/lib/OrbitControls.js"><\/scr'+'ipt>');}</script>
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <style>
@@ -331,6 +332,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
 container.appendChild(renderer.domElement);
+SVLReal.init(renderer);
 
 var controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -360,11 +362,13 @@ fill.position.set(-12, 10, -10);
 scene.add(fill);
 
 /* ---------------- 바다 ---------------- */
-var oceanMat = new THREE.MeshStandardMaterial({ color: 0x74b7de, roughness: 0.55, metalness: 0.08 });
+var oceanMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0x2f7fb8, roughness: 0.35, clearcoat: 0.35, clearcoatRoughness: 0.2, normalMap: SVLReal.rippleNormal(), normalScale: new THREE.Vector2(0.4, 0.4) }), 0.12);   // 잔물결 바다
 var ocean = new THREE.Mesh(new THREE.PlaneGeometry(70, 62), oceanMat);
 ocean.rotation.x = -Math.PI / 2;
 ocean.position.y = -0.06;
 ocean.receiveShadow = true;
+SVLReal.rippleNormal().repeat.set(14, 12);
+SVLReal.animateWater(ocean, 0.6);
 scene.add(ocean);
 
 /* 위선·경선 */
@@ -395,7 +399,8 @@ scene.add(landGroup);
     var geo = new THREE.ExtrudeGeometry(sh, {
         depth: 0.55, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2, curveSegments: 2
     });
-    var mat = new THREE.MeshStandardMaterial({ color: 0x63b24a, roughness: 0.9, metalness: 0.02 });
+    var landTex = SVLReal.grassTexture({ color: 0x4f8a35, repeat: [0.35, 0.35] });   // 숲과 들의 질감
+    var mat = new THREE.MeshStandardMaterial({ map: landTex, bumpMap: landTex, bumpScale: 0.02, color: 0xb9c8ad, roughness: 0.92, metalness: 0.0 });
     var mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.y = 0.06;
@@ -405,7 +410,7 @@ scene.add(landGroup);
 
     /* 제주도 */
     var jz = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.4, 24),
-        new THREE.MeshStandardMaterial({ color: 0x63b24a, roughness: 0.9 }));
+        mat);
     jz.position.set(lx(126.55), 0.2, lz(33.4));
     jz.scale.set(1.5, 1, 0.8);
     jz.castShadow = true;
@@ -414,7 +419,7 @@ scene.add(landGroup);
     /* 울릉도 · 독도 */
     [[130.9, 37.5, 0.17], [131.86, 37.24, 0.10]].forEach(function (v) {
         var m = new THREE.Mesh(new THREE.SphereGeometry(v[2], 10, 8),
-            new THREE.MeshStandardMaterial({ color: 0x7bbd5c, roughness: 0.9 }));
+            mat);
         m.position.set(lx(v[0]), 0.22, lz(v[1]));
         landGroup.add(m);
     });
@@ -429,8 +434,18 @@ scene.add(landGroup);
     ];
     peaks.forEach(function (p) {
         var h = p[2];
-        var m = new THREE.Mesh(new THREE.ConeGeometry(p[3], h, 7),
-            new THREE.MeshStandardMaterial({ color: 0x6f9e58, roughness: 0.92 }));
+        // 울퉁불퉁한 능선이 있는 산 (꼭대기는 바위색)
+        var cg = new THREE.ConeGeometry(p[3], h, 14, 5);
+        var cp = cg.attributes.position, cc = new Float32Array(cp.count * 3);
+        for (var vi = 0; vi < cp.count; vi++) {
+            var vy = cp.getY(vi), t = (vy + h / 2) / h, jit = (t < 0.98) ? 1 + (Math.sin(vi * 12.9898) * 0.5) * 0.22 * (1 - t * 0.5) : 1;
+            cp.setX(vi, cp.getX(vi) * jit); cp.setZ(vi, cp.getZ(vi) * jit);
+            var rock = Math.max(0, (t - 0.55) / 0.45);
+            cc[vi * 3] = 0.36 + 0.28 * rock; cc[vi * 3 + 1] = 0.55 - 0.08 * rock; cc[vi * 3 + 2] = 0.3 + 0.24 * rock;
+        }
+        cg.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+        cg.computeVertexNormals();
+        var m = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }));
         m.position.set(lx(p[0]), 0.6 + h / 2, lz(p[1]));
         m.rotation.y = Math.random();
         m.castShadow = true;
@@ -763,7 +778,7 @@ $('#theme-toggle').addEventListener('click', function (e) {
     isDark = !isDark;
     document.body.classList.toggle('dark-mode', isDark);
     e.currentTarget.textContent = isDark ? '☀️' : '🌙';
-    oceanMat.color.setHex(isDark ? 0x1b3a58 : 0x74b7de);
+    oceanMat.color.setHex(isDark ? 0x1b3a58 : 0x2f7fb8);
     hemi.intensity = isDark ? 0.5 : 0.72;
     key.intensity = isDark ? 0.45 : 0.7;
 });
