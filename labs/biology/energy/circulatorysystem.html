@@ -26,6 +26,8 @@
             background-color: #eef2f8; color: #1c1c1e;
             transition: background-color 0.35s ease, color 0.35s ease;
             -webkit-user-select: none; user-select: none;
+            /* 안드로이드 크롬에서 모형을 위로 밀어 올릴 때 페이지 당김 새로고침이 걸리지 않게 */
+            overscroll-behavior: none;
         }
         #canvas-container { position: fixed; inset: 0; z-index: 1; touch-action: none; }
         #canvas-container canvas { display: block; touch-action: none; }
@@ -222,6 +224,49 @@
                 white-space: normal; text-align: center; line-height: 1.15;
             }
         }
+
+        /* ================= 로딩 진행률 · 3D 불가 안내 =================
+           안드로이드 폰에서 3D가 아예 안 뜨거나, 로딩 화면에서 멈춘 채로
+           아무 안내도 없이 남는 일이 없도록 상황을 글로 알려 준다. */
+        #loadingVeil .load-card { flex-direction: column; gap: 11px; min-width: 232px; text-align: center; }
+        #loadingVeil .load-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+        #veilText { font-size: 13px; }
+        #loadBar { width: 186px; height: 5px; border-radius: 3px; background: rgba(20, 30, 50, 0.10); overflow: hidden; }
+        body.dark-mode #loadBar { background: rgba(255, 255, 255, 0.14); }
+        #loadBarFill { height: 100%; width: 6%; border-radius: 3px; background: linear-gradient(90deg, #ff5d68, #e63946); transition: width 0.3s ease; }
+        #loadHint { display: none; font-size: 11.5px; line-height: 1.55; color: #8e8e93; max-width: 226px; }
+        #loadHint.show { display: block; }
+        #loadLight {
+            display: none; margin: 0 auto; padding: 7px 14px; border-radius: 11px; cursor: pointer;
+            border: 1px solid rgba(230, 57, 70, 0.35); background: rgba(230, 57, 70, 0.10);
+            color: #d92b38; font-family: inherit; font-size: 11.5px; font-weight: bold;
+        }
+        #loadLight.show { display: block; }
+
+        #glFallback {
+            position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 95;
+            width: min(342px, calc(100vw - 32px)); padding: 22px 20px 18px; display: none;
+            flex-direction: column; align-items: center; gap: 9px; text-align: center;
+        }
+        #glFallback.show { display: flex; }
+        #glFallback .gfb-emoji { font-size: 30px; line-height: 1; }
+        #glFallback .gfb-title { font-size: 15px; font-weight: bold; color: #1c1c1e; }
+        body.dark-mode #glFallback .gfb-title { color: #f2f2f7; }
+        #glFallback .gfb-text { font-size: 12px; line-height: 1.62; color: #3c4250; }
+        body.dark-mode #glFallback .gfb-text { color: #d5dbe6; }
+        #glFallback .gfb-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 4px; }
+        #glFallback .gfb-btn {
+            display: inline-flex; align-items: center; padding: 9px 15px; border-radius: 12px; cursor: pointer;
+            border: 1px solid rgba(0, 0, 0, 0.08); background: rgba(255, 255, 255, 0.9);
+            color: #2c3e50; font-family: inherit; font-size: 12px; font-weight: bold; text-decoration: none;
+        }
+        #glFallback .gfb-btn.primary { background: linear-gradient(135deg, #ff5d68, #e63946); border-color: #e63946; color: #fff; }
+        #glFallback .gfb-btn[hidden] { display: none; }
+        #glFallback .gfb-note { font-size: 10.5px; line-height: 1.5; color: #8e8e93; margin-top: 2px; }
+        /* 3D를 켜지 못했을 때는 쓰지 않는 조작 UI를 숨긴다 */
+        body.gl-off .side-ctrl-panel, body.gl-off .sub-panel, body.gl-off .data-card,
+        body.gl-off #guide, body.gl-off #boardHelp, body.gl-off .bottom-right-bar,
+        body.gl-off #infoCard { display: none !important; }
     </style>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="../../common/qr-modal.css">
@@ -231,7 +276,27 @@
 <body>
 
     <div id="canvas-container"></div>
-    <div id="loadingVeil"><div class="glass-panel load-card"><span class="beat">🫀</span><span>심장·폐·인체 3D 모형을 만드는 중…</span></div></div>
+    <div id="loadingVeil">
+        <div class="glass-panel load-card">
+            <div class="load-row"><span class="beat">🫀</span><span id="veilText">심장·폐·인체 3D 모형을 만드는 중…</span></div>
+            <div id="loadBar"><div id="loadBarFill"></div></div>
+            <div id="loadHint"></div>
+            <button id="loadLight" type="button">가벼운 모드로 다시 시작</button>
+        </div>
+    </div>
+
+    <!-- 3D(WebGL)를 켤 수 없는 환경 — 앱 안 브라우저·GPU 차단 등 -->
+    <div id="glFallback" class="glass-panel" role="alert">
+        <div class="gfb-emoji">🫀</div>
+        <div class="gfb-title" id="gfbTitle">3D 화면을 열 수 없어요</div>
+        <div class="gfb-text" id="gfbText"></div>
+        <div class="gfb-actions">
+            <a class="gfb-btn primary" id="gfbChrome" href="#" hidden>크롬으로 열기</a>
+            <button class="gfb-btn" id="gfbCopy" type="button">주소 복사</button>
+            <button class="gfb-btn" id="gfbRetry" type="button">다시 시도</button>
+        </div>
+        <div class="gfb-note" id="gfbNote">같은 증상이 계속되면 다른 브라우저에서 열어 보세요.</div>
+    </div>
 
     <div class="top-left-bar">
         <a href="/index.html" class="glass-panel back-btn" onclick="var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin+'/')===0&&/(\/|index(_3d)?\.html)(\?|#|$)/.test(r)){history.back();return false;}"><span>⬅</span> 메인</a>
@@ -323,18 +388,139 @@
 (function(){
 'use strict';
 // =====================================================================
-//  0. 렌더러 · 장면 · 카메라
+//  0. 기기 판별 · 렌더러 · 장면 · 카메라
 // =====================================================================
-const LOW = (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 600;
+/* ---------------------------------------------------------------------
+   안드로이드 호환 모드
+   ---------------------------------------------------------------------
+   안드로이드 폰에서는 다음 세 가지 일이 흔히 생긴다.
+     ① 카카오톡·네이버 같은 '앱 안 브라우저'나 WebGL 차단 기기에서
+        컨텍스트가 아예 만들어지지 않는다 → 흰 화면/멈춘 로딩 화면
+     ② 기기 GPU가 약해 MSAA·고해상도·환경맵·범프맵이 버티지 못한다
+        → 한 프레임에 수백 ms, 결국 컨텍스트 유실
+     ③ SDF·셰이더 계산이 길어 메인 스레드가 몇 초 멈춘다 → '응답 없음'
+   그래서 안드로이드에서만 가볍게 돌리고, PC·아이폰 화면은 지금 그대로 둔다.
+   --------------------------------------------------------------------- */
+const UA = navigator.userAgent || '';
+const IS_ANDROID = /Android/i.test(UA);
+const FORCE_LIGHT = /[?&]light=1(&|$)/.test(location.search);   // '가벼운 모드로 다시 시작'
+const IN_APP = (UA.match(/KAKAOTALK|NAVER\(inapp|Instagram|FBAN\/|FBAV\/|Line\/|DaumApps|everytimeApp|Twitter for|inapp/i) || [''])[0];
+const MEM_GB = navigator.deviceMemory || 0;                       // 크로미움 계열만 제공
+const CORES = navigator.hardwareConcurrency || 8;
+const LOW = CORES <= 4 || Math.min(screen.width, screen.height) < 600;
+const SAFE = IS_ANDROID || FORCE_LIGHT;                            // 안드로이드 안전 모드
+const ULTRA = SAFE && (FORCE_LIGHT || CORES <= 4 || Math.min(screen.width, screen.height) < 360 || (MEM_GB > 0 && MEM_GB <= 4));
+const Q = {
+    antialias: !SAFE,                          // 모바일 MSAA는 GPU 부담이 가장 큰 항목
+    dprMax: ULTRA ? 1 : (SAFE ? 1.25 : (LOW ? 1.25 : 1.75)),
+    stepM: ULTRA ? 1.35 : (SAFE ? 1.18 : 1),   // SDF 격자 간격 배율
+    particleM: ULTRA ? 0.42 : (SAFE ? 0.62 : 1),
+    netM: SAFE ? 0.6 : 1,                      // 모세혈관 그물 밀도
+    gasM: ULTRA ? 0.5 : 1,
+    env: !SAFE,                                // PMREM 환경맵(비용 큼) 생략 여부
+    bump: !ULTRA,
+    coat: !ULTRA,
+    tex: ULTRA ? 256 : 512
+};
+window.__circQ = Q;
+
+const $veil = document.getElementById('loadingVeil');
+const $veilText = document.getElementById('veilText');
+const $barFill = document.getElementById('loadBarFill');
+const $loadHint = document.getElementById('loadHint');
+const $loadLight = document.getElementById('loadLight');
+function veilMsg(txt, pct) {
+    if ($veilText && txt) $veilText.textContent = txt;
+    if ($barFill && pct != null) $barFill.style.width = Math.max(6, Math.min(100, pct)) + '%';
+}
+if ($loadLight) $loadLight.onclick = () => { location.href = location.pathname + (location.search ? location.search + '&' : '?') + 'light=1'; };
+
+/* 3D를 켤 수 없을 때: 멈춘 로딩 화면 대신 이유와 해결 방법을 보여 준다 */
+function glFail(title, text, opts) {
+    opts = opts || {};
+    if ($veil) $veil.classList.add('done');
+    const box = document.getElementById('glFallback');
+    const tt = document.getElementById('gfbTitle'), bd = document.getElementById('gfbText');
+    if (tt) tt.textContent = title;
+    if (bd) bd.textContent = text;
+    const ch = document.getElementById('gfbChrome');
+    if (ch) {
+        if (opts.chrome && location.protocol.indexOf('http') === 0) {
+            ch.hidden = false;
+            ch.setAttribute('href', 'intent://' + location.host + location.pathname + (location.search || '') +
+                '#Intent;scheme=' + location.protocol.replace(':', '') + ';package=com.android.chrome;end');
+        } else ch.hidden = true;
+    }
+    const cp = document.getElementById('gfbCopy');
+    if (cp) cp.onclick = () => {
+        const url = location.href;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
+            else { const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+            cp.textContent = '복사했어요';
+        } catch (e) { cp.textContent = url; }
+    };
+    const rt = document.getElementById('gfbRetry');
+    if (rt) {
+        if (opts.light) {
+            rt.textContent = '가벼운 모드로 다시 시작';
+            rt.onclick = () => { location.href = location.pathname + location.search + (location.search ? '&' : '?') + 'light=1'; };
+        } else {
+            rt.textContent = '다시 시도';
+            rt.onclick = () => location.reload();
+        }
+    }
+    const note = document.getElementById('gfbNote');
+    if (note && opts.note) note.textContent = opts.note;
+    if (box) box.classList.add('show');
+    document.body.classList.add('gl-off');
+    window.__glFail = { title: title, text: text };
+    try { document.getElementById('guide').classList.add('hidden'); } catch (e) {}
+}
+
 const container = document.getElementById('canvas-container');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+let renderer = null;
+if (typeof THREE === 'undefined') {
+    glFail('3D 라이브러리를 불러오지 못했어요',
+        '인터넷 연결이 불안정하면 3D 파일을 받지 못할 수 있어요. 와이파이나 데이터를 확인한 뒤 다시 시도해 주세요.');
+    return;
+}
+try {
+    renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, alpha: true, powerPreference: 'high-performance' });
+} catch (e1) { renderer = null; }
+if (!renderer) {
+    try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true }); } catch (e2) { renderer = null; }
+}
+if (!renderer) {
+    glFail('3D 화면을 열 수 없어요',
+        IN_APP
+            ? '지금은 ' + IN_APP + ' 앱 안의 브라우저예요. 이런 앱 안에서는 3D 그래픽(WebGL)이 막혀 있는 경우가 많아요. 크롬이나 삼성 인터넷에서 열면 정상적으로 보입니다.'
+            : '이 기기·브라우저에서는 3D 그래픽(WebGL)을 켤 수 없어요. Chrome·삼성 인터넷 최신 버전에서 열거나, 브라우저 설정에서 하드웨어 가속을 켜 주세요.',
+        { chrome: IS_ANDROID, note: IN_APP ? '주소를 복사해서 크롬에 붙여 넣으면 바로 열립니다.' : '잠시 뒤 다시 시도하면 대부분 해결됩니다.' });
+    return;
+}
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1.25 : 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.dprMax));
 renderer.localClippingEnabled = true;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 container.appendChild(renderer.domElement);
+
+// 안드로이드에서 GPU 메모리가 부족하면 컨텍스트가 사라진다 → 멈춘 화면 대신 안내 후 다시 불러온다
+let contextLostOnce = false;
+renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+    ev.preventDefault();
+    if (contextLostOnce) return;
+    contextLostOnce = true;
+    glFail('3D 그래픽이 잠시 끊겼어요', '기기 메모리가 부족해 3D 화면이 꺼졌어요. 다시 불러오면 더 가벼운 모드로 이어집니다.');
+    if (!FORCE_LIGHT) {
+        setTimeout(() => {
+            location.href = location.pathname + location.search + (location.search ? '&' : '?') + 'light=1';
+        }, 1400);
+    }
+}, false);
+renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); }, false);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#eef2f8');
@@ -347,6 +533,17 @@ controls.maxDistance = 70;
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LIN = hex => new THREE.Color(hex).convertSRGBToLinear();
+// MeshPhysicalMaterial의 clearcoat·sheen·범프맵은 저사양 GPU에서 비싸다
+// → 안드로이드 저사양(ULTRA)에서는 MeshStandardMaterial로 대신한다 (PC·아이폰은 그대로)
+function physMat(o) {
+    const x = Object.assign({}, o);
+    if (!Q.bump) { delete x.bumpMap; delete x.bumpScale; }
+    if (!Q.coat) {
+        delete x.clearcoat; delete x.clearcoatRoughness; delete x.sheen;
+        return new THREE.MeshStandardMaterial(x);
+    }
+    return new THREE.MeshPhysicalMaterial(x);
+}
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -357,8 +554,17 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x9a8f96, 0.35));
 const key = new THREE.DirectionalLight(0xffffff, 1.25); key.position.set(6, 12, 14); scene.add(key);
 const rim = new THREE.DirectionalLight(0xbfd6ff, 0.55); rim.position.set(-12, 4, -10); scene.add(rim);
 const fill = new THREE.DirectionalLight(0xffe2d6, 0.3); fill.position.set(-6, -8, 10); scene.add(fill);
+// 환경맵을 못 쓰는 GPU(안드로이드·소프트웨어 렌더링)에서 쓰는 조명 보정
+function noEnvLights() {
+    key.intensity = 1.35;
+    renderer.toneMappingExposure = 1.0;
+    const k2 = new THREE.DirectionalLight(0xfff0e8, 0.6); k2.position.set(-4, 9, 12); scene.add(k2);
+    scene.children.forEach(o => { if (o.isHemisphereLight) { o.intensity = 0.45; o.groundColor.set(0x6a5a60); } });
+}
 
 (function buildEnv() {
+    // 안드로이드: PMREM 환경맵 생성·점검(readRenderTargetPixels)을 생략하고 직접광만 쓴다
+    if (!Q.env) { noEnvLights(); return; }
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
         side: THREE.BackSide,
@@ -384,7 +590,7 @@ const fill = new THREE.DirectionalLight(0xffe2d6, 0.3); fill.position.set(-6, -8
         if (!(sum > 30)) { env.dispose(); env = null; }
     }
     scene.environment = env;
-    if (!env) { key.intensity = 1.35; renderer.toneMappingExposure = 1.0; const k2 = new THREE.DirectionalLight(0xfff0e8, 0.6); k2.position.set(-4, 9, 12); scene.add(k2); scene.children.forEach(o => { if (o.isHemisphereLight) { o.intensity = 0.45; o.groundColor.set(0x6a5a60); } }); }
+    if (!env) noEnvLights();
 })();
 
 // =====================================================================
@@ -519,15 +725,16 @@ function canvasTex(w, h, draw, repeat, srgb) {
 // 심근 결: 나선형으로 휘는 근섬유 줄무늬 (가로 이음매 없이 반복)
 function muscleDraw(base, line, light) {
     return (g, w, h) => {
+        const NB = SAFE ? 64 : 160, NS = SAFE ? 300 : 700;
         g.fillStyle = base; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 160; i++) {
+        for (let i = 0; i < NB; i++) {
             const x = rnd() * w, y = rnd() * h, r = rr(18, 60);
             const gr = g.createRadialGradient(x, y, 0, x, y, r);
             gr.addColorStop(0, light); gr.addColorStop(1, 'rgba(0,0,0,0)');
             g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
         }
         g.lineCap = 'round';
-        for (let i = 0; i < 700; i++) {
+        for (let i = 0; i < NS; i++) {
             const x0 = rnd() * w, y0 = rnd() * h, len = rr(30, 110), ang = -0.55 + rr(-0.25, 0.25);
             g.strokeStyle = line; g.lineWidth = rr(0.6, 2.2);
             for (const ox of [-w, 0, w]) {
@@ -538,17 +745,18 @@ function muscleDraw(base, line, light) {
         }
     };
 }
-const muscleTex = canvasTex(512, 512, muscleDraw('#8a2a30', 'rgba(50,0,12,0.16)', 'rgba(190,80,80,0.10)'), [3, 2], true);
-const muscleBump = canvasTex(512, 512, muscleDraw('#808080', 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.10)'), [3, 2], false);
-const lungTex = canvasTex(512, 512, (g, w, h) => {
+const TS = Q.tex;   // 안드로이드 저사양은 256px
+const muscleTex = canvasTex(TS, TS, muscleDraw('#8a2a30', 'rgba(50,0,12,0.16)', 'rgba(190,80,80,0.10)'), [3, 2], true);
+const muscleBump = canvasTex(TS, TS, muscleDraw('#808080', 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.10)'), [3, 2], false);
+const lungTex = canvasTex(TS, TS, (g, w, h) => {
     g.fillStyle = '#d68c8e'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3200; i++) {
+    for (let i = 0; i < (SAFE ? 1100 : 3200); i++) {
         const x = rnd() * w, y = rnd() * h, r = rr(2, 9);
         g.fillStyle = rnd() < 0.55 ? 'rgba(130,45,70,0.22)' : 'rgba(255,215,215,0.26)';
         g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     }
     g.strokeStyle = 'rgba(120,50,70,0.12)'; g.lineWidth = 1;
-    for (let i = 0; i < 90; i++) { g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); }
+    for (let i = 0; i < (SAFE ? 40 : 90); i++) { g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); }
 }, [2, 2], true);
 const ringTex = canvasTex(64, 16, (g, w, h) => { g.fillStyle = '#f2e4d8'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(180,140,120,0.45)'; g.fillRect(0, 0, w * 0.22, h); }, [46, 1], true);
 
@@ -689,18 +897,18 @@ const clipMats = [];
 // 처음부터 클리핑 평면을 달아 둔다 → 단면 버튼을 눌러도 셰이더 재컴파일이 없다
 function clipped(m) { m.clipIntersection = true; m.clippingPlanes = cutPlanes; clipMats.push(m); return m; }
 
-const heartMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({
+const heartMat = clipped(patchHeart(physMat({
     color: 0xffffff, vertexColors: true, map: muscleTex, bumpMap: muscleBump, bumpScale: 0.022,
     roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.22, envMapIntensity: 1.1, side: THREE.DoubleSide
 }), 'outer', true));
 const cavityMat = clipped(patchHeart(new THREE.MeshStandardMaterial({
     color: LIN('#a23842'), map: muscleTex, bumpMap: muscleBump, bumpScale: 0.05, roughness: 0.45, side: THREE.BackSide
 }), 'cavity', false));
-const coroArtMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({ color: LIN('#a8231c'), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }), 'coroA', false));
-const coroVeinMat = clipped(patchHeart(new THREE.MeshPhysicalMaterial({ color: LIN('#4a3270'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }), 'coroV', false));
+const coroArtMat = clipped(patchHeart(physMat({ color: LIN('#a8231c'), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }), 'coroA', false));
+const coroVeinMat = clipped(patchHeart(physMat({ color: LIN('#4a3270'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }), 'coroV', false));
 
 function vesselMat(color, circ) {
-    const m = clipped(new THREE.MeshPhysicalMaterial({
+    const m = clipped(physMat({
         color: color, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08,
         transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2
     }));
@@ -758,7 +966,7 @@ const heartGroup = new THREE.Group(); scene.add(heartGroup);
 const pickables = [];
 
 function buildHeart() {
-    const step = LOW ? 0.05 : 0.034;
+    const step = (LOW ? 0.05 : 0.034) * Q.stepM;
     const geo = surfaceNets(sdOuterJS, [-1.75, -2.05, -0.85], [1.55, 1.5, 1.05], step);
     sphericalUV(geo, 0, -0.3, 0, 3.6);
     const p = geo.attributes.position, n = p.count;
@@ -776,7 +984,7 @@ function buildHeart() {
     const outer = new THREE.Mesh(geo, heartMat);
     outer.userData.pick = 'heart'; heartGroup.add(outer); pickables.push(outer);
 
-    const cg = surfaceNets(sdCavJS, [-1.6, -1.85, -0.75], [1.35, 1.25, 0.95], LOW ? 0.05 : 0.036);
+    const cg = surfaceNets(sdCavJS, [-1.6, -1.85, -0.75], [1.35, 1.25, 0.95], (LOW ? 0.05 : 0.036) * Q.stepM);
     sphericalUV(cg, 0, -0.3, 0, 3.0);
     const cav = new THREE.Mesh(cg, cavityMat);
     cav.visible = false; cav.userData.pick = 'heart';
@@ -891,7 +1099,7 @@ const valveLeafTex = (function () {
     g.fillStyle = grd; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(176,106,82,0.9)'; g.stroke();
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
 })();
-const valveLeafMat = new THREE.MeshPhysicalMaterial({ map: valveLeafTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.35, clearcoat: 0.6 });
+const valveLeafMat = physMat({ map: valveLeafTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.35, clearcoat: 0.6 });
 const valveRingMat = new THREE.MeshStandardMaterial({ color: LIN('#e8c8a8'), roughness: 0.5 });
 const valves = [];
 function buildValve(key, pos, dir, R, count) {
@@ -941,13 +1149,13 @@ function sdLung(x, y, z, side) {
     }
     return d + 0.012 * Math.sin(x * 13 + y * 7) * Math.sin(z * 11 - y * 9);
 }
-const lungMat = new THREE.MeshPhysicalMaterial({
+const lungMat = physMat({
     color: LIN('#f4a7ae'), map: lungTex, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35,
     sheen: LIN('#ffb0b0'), transparent: true, opacity: 0.76, depthWrite: false
 });
 lungMat.userData = { circ: 'pulm', base: 0.76 };
 const bronchMat = new THREE.MeshStandardMaterial({ color: LIN('#efe0d2'), roughness: 0.55 });
-const alvMat = new THREE.MeshPhysicalMaterial({ color: LIN('#f3b3b6'), roughness: 0.4, clearcoat: 0.5, transparent: true, opacity: 0.9 });
+const alvMat = physMat({ color: LIN('#f3b3b6'), roughness: 0.4, clearcoat: 0.5, transparent: true, opacity: 0.9 });
 const netMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
 const lungs = {};
 const LUNG_Y = 4.9, LUNG_X = 1.35, LUNG_Z = -0.3;
@@ -959,7 +1167,7 @@ function buildLung(side) {
     const off = V(side * 0.42, 0.1, 0);                      // SDF 좌표 → 그룹 좌표
     const sdf = (x, y, z) => sdLung(x, y, z, side);
     const inside = p => sdf(p.x - off.x, p.y - off.y, p.z - off.z);
-    const geo = surfaceNets(sdf, [-1.15, -1.85, -1.12], [1.15, 1.85, 1.12], LOW ? 0.07 : 0.048);
+    const geo = surfaceNets(sdf, [-1.15, -1.85, -1.12], [1.15, 1.85, 1.12], (LOW ? 0.07 : 0.048) * Q.stepM);
     geo.translate(off.x, off.y, off.z);
     sphericalUV(geo, off.x, off.y, off.z, 3.6);
     const mesh = new THREE.Mesh(geo, lungMat);
@@ -1003,7 +1211,7 @@ function buildLung(side) {
         // 모세혈관 그물(장식) — 파랑(들어옴) → 보라 → 빨강(나감)
         const pts = [];
         const axis = Tv.clone().sub(T);
-        for (let k = 0; k < (LOW ? 16 : 30); k++) {
+        for (let k = 0; k < Math.round((LOW ? 16 : 30) * Q.netM); k++) {
             const q = T.clone().lerp(Tv, rnd()).add(V(rr(-.3, .3), rr(-.3, .3), rr(-.3, .3)));
             if (inside(q) < -0.02) pts.push(q);
         }
@@ -1066,7 +1274,7 @@ void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); floa
 });
 const body = {};
 function buildBody() {
-    const geo = surfaceNets(sdBody, [-0.43, -0.012, -0.135], [0.43, 1.74, 0.165], LOW ? 0.017 : 0.0115);
+    const geo = surfaceNets(sdBody, [-0.43, -0.012, -0.135], [0.43, 1.74, 0.165], (LOW ? 0.017 : 0.0115) * Q.stepM);
     geo.scale(BS, BS, BS); geo.translate(BO.x, BO.y, BO.z);
     const m = new THREE.Mesh(geo, skinMat);
     m.renderOrder = 4; m.userData.pick = 'body';
@@ -1094,7 +1302,7 @@ function buildBody() {
         scene.add(new THREE.Mesh(tubeGeo(vein, 0.06, { rad: 8, rFn: u => 0.55 + 0.45 * u }), vmVein));
         const center = B(...at), A = B(...Ab), Vv = B(...Vb), axis = Vv.clone().sub(A);
         const pts = [];
-        for (let k = 0; k < (LOW ? 14 : 24); k++) {
+        for (let k = 0; k < Math.round((LOW ? 14 : 24) * Q.netM); k++) {
             const q = V(at[0] + rr(-s, s), at[1] + rr(-s, s) * 1.3, at[2] + rr(-s, s) * 0.8);
             if (sdBody(q.x, q.y, q.z) < -0.004) pts.push(B(q.x, q.y, q.z));
         }
@@ -1136,7 +1344,7 @@ function buildGreatVessels() {
     mk(VES.aorta, 0.22, C_ART, 'sys', 'aorta', u => u < 0.25 ? 1 : 1 - 0.35 * (u - 0.25) / 0.75);
     // 심장에 붙은 큰 혈관 밑동은 실제처럼 불투명한 혈관벽으로 (그 너머는 투명 → 혈액 흐름이 보임)
     const fleshMat = {};
-    const fm = hex => fleshMat[hex] || (fleshMat[hex] = clipped(new THREE.MeshPhysicalMaterial({ color: LIN(hex), map: muscleTex, bumpMap: muscleBump, bumpScale: 0.012, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.2 })));
+    const fm = hex => fleshMat[hex] || (fleshMat[hex] = clipped(physMat({ color: LIN(hex), map: muscleTex, bumpMap: muscleBump, bumpScale: 0.012, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.2 })));
     const stub = (pts, r, hex, from, to, pick, rFn) => {
         const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), L = c.getLength();
         const u0 = from < 0 ? Math.max(0, 1 + from / L) : 0, u1 = to > 0 ? Math.min(1, to / L) : 1;
@@ -1387,13 +1595,24 @@ const INFO = {
 //  12. 조립
 // =====================================================================
 let heart, cap, routes, gasMesh, inst, parts = [], chordae;
-function build() {
+/* 메인 스레드를 잠시 놓아 주어 로딩 화면이 '멈춘 화면'처럼 보이지 않게 한다.
+   (안드로이드에서 긴 계산 동안 브라우저가 '응답 없음'을 띄우던 원인) */
+function breathe(msg, pct) {
+    veilMsg(msg, pct);
+    return new Promise(res => requestAnimationFrame(() => setTimeout(res, 0)));
+}
+
+async function build() {
+    await breathe('심장 모양을 조각하는 중…', 10);
     heart = buildHeart();
     cap = buildCap();
+    await breathe('심장을 덮는 관상혈관을 붙이는 중…', 32);
     const ladMid = buildCoronary();
     buildLung(-1); buildLung(1);
+    await breathe('폐와 기관지를 만드는 중…', 52);
     buildBody();
     buildGreatVessels();
+    await breathe('큰 혈관을 잇는 중…', 68);
 
     buildValve('tri', V(-0.92, 0.32, 0.18), V(0.3, -1.2, 0.07), 0.29, 3);
     buildValve('mit', V(0.43, 0.47, -0.12), V(-0.05, -1.28, 0.18), 0.3, 2);
@@ -1402,7 +1621,7 @@ function build() {
 
     // 단면 앞쪽에 있는 우심실 유출로·폐동맥판이 보이도록 반투명 윤곽
     const ghost = new THREE.Mesh(tubeGeo([V(-0.5, -0.1, 0.42), V(-0.15, 0.45, 0.5), V(0.15, 0.95, 0.55), V(0.3, 1.45, 0.55)], 0.22, { rad: 18 }),
-        new THREE.MeshPhysicalMaterial({ color: LIN('#c9606a'), transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.3, clearcoat: 1, side: THREE.DoubleSide }));
+        physMat({ color: LIN('#c9606a'), transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.3, clearcoat: 1, side: THREE.DoubleSide }));
     ghost.userData.cutOnly = true; ghost.visible = false; heartGroup.add(ghost);
     // 유두근 + 건삭(힘줄끈)
     const papMat = clipped(patchHeart(new THREE.MeshStandardMaterial({ color: LIN('#b04650'), map: muscleTex, roughness: 0.45 }), 'pap', false));
@@ -1412,16 +1631,18 @@ function build() {
     chordae = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xf4e6dc }));
     chordae.userData.paps = paps; chordae.visible = false; heartGroup.add(chordae);
 
+    await breathe('판막과 심장 속을 만드는 중…', 78);
     routes = buildRoutes();
     gasMesh = buildGas();
+    await breathe('혈액과 기체 교환을 배치하는 중…', 88);
 
     // 적혈구: 가운데가 오목한 원반(양면 오목)
     const prof = [];
     for (let i = 0; i <= 12; i++) { const r = i / 12; prof.push(new THREE.Vector2(r, 0.5 * Math.sqrt(Math.max(0, 1 - r * r)) * (0.24 + 0.9 * r * r))); }
     for (let i = 12; i >= 0; i--) { const r = i / 12; prof.push(new THREE.Vector2(r, -0.5 * Math.sqrt(Math.max(0, 1 - r * r)) * (0.24 + 0.9 * r * r) - 0.0001)); }
     const rbcGeo = new THREE.LatheGeometry(prof, 14); rbcGeo.computeVertexNormals();
-    const NP = LOW ? 300 : 760;
-    inst = new THREE.InstancedMesh(rbcGeo, clipped(new THREE.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2 })), NP);
+    const NP = Math.round((LOW ? 300 : 760) * Q.particleM);
+    inst = new THREE.InstancedMesh(rbcGeo, clipped(physMat({ roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2 })), NP);
     inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3);
     inst.frustumCulled = false;
     scene.add(inst);
@@ -1432,6 +1653,7 @@ function build() {
     }
 
     // 라벨
+    await breathe('이름표를 붙이는 중…', 94);
     addLabel('우심방', V(-1.42, 0.85, 0.35), V(-2.75, 1.4, 0.5), { zoomOnly: true });
     addLabel('우심실', V(-0.75, -0.75, 0.75), V(-2.5, -1.3, 0.9), { zoomOnly: true });
     addLabel('좌심방', V(1.2, 0.82, -0.25), V(2.75, 0.6, 0.1), { zoomOnly: true });
@@ -1725,10 +1947,22 @@ document.getElementById('theme-toggle').onclick = () => {
     scene.background = new THREE.Color(document.body.classList.contains('dark-mode') ? '#0f1218' : '#eef2f8');
 };
 (function fullscreen() {
+    // 삼성 인터넷·구형 WebView는 webkit 접두사를 쓴다
     const btn = document.getElementById('fullscreenBtn');
-    const sync = () => { const on = !!document.fullscreenElement; document.getElementById('fullscreenText').textContent = on ? '창 모드' : '전체화면'; };
-    btn.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+    const sync = () => { const on = !!fsEl(); document.getElementById('fullscreenText').textContent = on ? '창 모드' : '전체화면'; };
+    btn.onclick = () => {
+        if (fsEl()) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) { const r = exit.call(document); if (r && r.catch) r.catch(() => {}); }
+            return;
+        }
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) { const r = req.call(el); if (r && r.catch) r.catch(() => {}); }
+    };
     document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
 })();
 
 // 부위를 누르면 설명 카드
@@ -1774,6 +2008,15 @@ function cycleState(tc, T) {
 // =====================================================================
 //  15. 애니메이션 루프
 // =====================================================================
+let rafId = 0, frameErrs = 0;
+// 프레임 도중 오류가 반복되면 루프를 멈추고 안내한다 (멈춘 화면에 갇히지 않게)
+window.addEventListener('error', () => {
+    if (!window.__lab) return;            // 아직 만드는 중이면 start()의 try/catch가 처리
+    if (++frameErrs === 3) {
+        cancelAnimationFrame(rafId);
+        glFail('3D 화면이 멈췄어요', '그래픽 처리 중 문제가 생겼어요. 다시 불러오면 이어서 볼 수 있습니다.', { light: !FORCE_LIGHT });
+    }
+});
 let t = 0, tc = 0, breath = 0, last = performance.now(), soundFlash = 0, soundText = '', lastTc = 0;
 const dummy = new THREE.Object3D(), tmpC = new THREE.Color(), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), qSpin = new THREE.Quaternion();
 const phaseEl = document.getElementById('val-phase');
@@ -1800,7 +2043,7 @@ function segPoint(s, f, out) {
 }
 
 function animate(now) {
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
     const dt = Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now;
     const T = 60 / (72 * speed);
     if (playing) { t += dt; tc = (tc + dt) % T; breath += dt; }
@@ -1931,26 +2174,58 @@ if (document.fonts && document.fonts.load) {
 }
 
 // 무거운 모형 생성은 로딩 화면을 먼저 그린 뒤에
-requestAnimationFrame(() => setTimeout(() => {
+let ready = false, slowTimer = 0;
+function armSlowWatch() {
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => {
+        if (ready) return;
+        veilMsg('3D 모형을 만드는 중이에요. 기기가 느리면 조금 더 걸릴 수 있어요.', null);
+        if ($loadHint) {
+            $loadHint.textContent = '계속 안 뜨면 아래 버튼을 눌러 더 가벼운 화면으로 다시 시작해 보세요.';
+            $loadHint.classList.add('show');
+        }
+        if ($loadLight && !FORCE_LIGHT) $loadLight.classList.add('show');
+    }, SAFE ? 20000 : 14000);
+}
+
+async function start() {
+    armSlowWatch();
     const t0 = performance.now();
-    build();
-    window.__buildMs = Math.round(performance.now() - t0);
-    applyMode(); frameMode('all', true);
-    // 단면 전용 메시·셰이더를 로딩 화면이 걷히기 전에 'all' 화면 상태로 두 프레임 그려 미리 컴파일한다 (첫 전환 끊김 0회)
-    const tWarm = performance.now();
-    cutPlanes[0].constant = CUT_D;
-    [heart.cav, cap, chordae, ...valves.map(v => v.g)].concat(
-        heartGroup.children.filter(o => o.userData.isPap || o.userData.cutOnly)
-    ).forEach(o => { o.visible = true; });
-    renderer.render(scene, camera);
-    renderer.render(scene, camera);
-    window.__warmMs = Math.round(performance.now() - tWarm);
-    applyCross();
-    document.getElementById('loadingVeil').classList.add('done');
-    setTimeout(() => { document.getElementById('guide').classList.add('hidden'); scheduleLabelLayout(); }, 5000);
-    window.__lab = { scene, renderer, LABELS, layoutLabels, frameFor, frameMode, setMode: m => document.querySelector('[data-mode="' + m + '"]').click(), cut: on => { cross = on; applyCross(); }, camera, controls, valves, routes };
-    requestAnimationFrame(animate);
-}, 30));
+    try {
+        await build();
+        window.__buildMs = Math.round(performance.now() - t0);
+        applyMode(); frameMode('all', true);
+        // 단면 전용 메시·셰이더를 로딩 화면이 걷히기 전에 'all' 화면 상태로 두 프레임 그려 미리 컴파일한다 (첫 전환 끊김 0회)
+        veilMsg('화면을 준비하는 중…', 98);
+        await breathe(null, 99);
+        const tWarm = performance.now();
+        cutPlanes[0].constant = CUT_D;
+        [heart.cav, cap, chordae, ...valves.map(v => v.g)].concat(
+            heartGroup.children.filter(o => o.userData.isPap || o.userData.cutOnly)
+        ).forEach(o => { o.visible = true; });
+        renderer.render(scene, camera);
+        renderer.render(scene, camera);
+        window.__warmMs = Math.round(performance.now() - tWarm);
+        applyCross();
+        ready = true;
+        clearTimeout(slowTimer);
+        veilMsg('완료', 100);
+        document.getElementById('loadingVeil').classList.add('done');
+        setTimeout(() => { document.getElementById('guide').classList.add('hidden'); scheduleLabelLayout(); }, 5000);
+        window.__lab = { scene, renderer, LABELS, layoutLabels, frameFor, frameMode, setMode: m => document.querySelector('[data-mode="' + m + '"]').click(), cut: on => { cross = on; applyCross(); }, camera, controls, valves, routes, Q: Q };
+        requestAnimationFrame(animate);
+    } catch (err) {
+        // 3D 메모리가 부족하거나 셰이더가 컴파일에 실패한 경우 → 멈춘 화면 대신 안내
+        ready = true;
+        clearTimeout(slowTimer);
+        window.__initError = String(err && err.message || err);
+        glFail('3D 화면을 만들지 못했어요',
+            '이 기기에서 3D 메모리가 모자랐거나 그래픽 기능이 제한되어 있어요. 가벼운 모드로 다시 시도하거나, Chrome·삼성 인터넷에서 열어 주세요.',
+            { light: !FORCE_LIGHT, chrome: IS_ANDROID });
+    }
+}
+window.__circStart = start;
+requestAnimationFrame(() => setTimeout(start, 30));
 })();
 </script>
 <script src="../../common/feedback.js" defer></script>
