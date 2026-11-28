@@ -713,7 +713,60 @@ window.SVL = (function () {
     g.fillRect(0, 0, 1024, 26); g.fillRect(0, 486, 1024, 26);
     return new THREE.CanvasTexture(cv);
   }
-  var earthMat = new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.82, metalness: 0.04 });
+  // 사실적인 지구: 깊이에 따른 바다색 · 해안 얕은 바다 · 대륙의 숲·사막·산맥 · 극지 얼음 (밝기 노이즈로 질감)
+  function noiseField(W, H, oct) {
+    var out = new Float32Array(W * H);
+    for (var o = 0; o < oct.length; o++) {
+      var f = oct[o][0], amp = oct[o][1], gw = Math.ceil(W / f) + 2, gh = Math.ceil(H / f) + 2, grid = new Float32Array(gw * gh);
+      for (var k = 0; k < grid.length; k++) grid[k] = Math.random();
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var gx = x / f, gy = y / f, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+        var i0 = (ix % (gw - 1)) + gw * iy, a = grid[i0], b = grid[i0 + 1], c = grid[i0 + gw], d = grid[i0 + gw + 1];
+        out[y * W + x] += amp * ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy);
+      }
+    }
+    return out;
+  }
+  function realisticEarth(base) {
+    var W = 1024, H = 512;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    g.drawImage(base, 0, 0);
+    var src = g.getImageData(0, 0, W, H), img = g.createImageData(W, H);
+    var n = noiseField(W, H, [[96, 0.5], [32, 0.3], [10, 0.2]]);
+    var nc = noiseField(W, H, [[40, 0.6], [12, 0.4]]), nd = noiseField(W, H, [[40, 0.6], [12, 0.4]]);
+    function isLand(x, y) {                                       // 해안선을 들쭉날쭉하게 흔들어 본다
+      var i = y * W + x, sx = Math.round(x + (nc[i] - 0.5) * 46), sy = Math.round(y + (nd[i] - 0.5) * 46);
+      sx = ((sx % W) + W) % W; sy = Math.min(H - 1, Math.max(0, sy));
+      var kk = (sy * W + sx) * 4; return src.data[kk + 1] > src.data[kk + 2];
+    }
+    for (var y = 0; y < H; y++) {
+      var lat = Math.abs(y / H - 0.5) * 2;
+      for (var x = 0; x < W; x++) {
+        var k = (y * W + x) * 4, nn = n[y * W + x];
+        var land = isLand(x, y);                                       // 원래 그림의 초록(대륙) 부분
+        var r, gg2, b;
+        if (land) {
+          var dry = Math.max(0, 1 - Math.abs(lat - 0.32) * 4.5) * 0.8 + (nn - 0.5) * 0.5;     // 위도 30° 부근은 사막
+          var mtn = Math.max(0, nn - 0.62) * 2.6;
+          r = 70 + 120 * dry + 70 * mtn; gg2 = 110 + 60 * dry - 30 * mtn + 40 * (nn - 0.5); b = 55 + 50 * dry + 40 * mtn;
+        } else {
+          // 해안 근처는 얕은 청록, 먼 바다는 깊은 남색
+          var coast = 0;
+          for (var dx = -8; dx <= 8; dx += 8) for (var dy = -8; dy <= 8; dy += 8) { var xx = (x + dx + W) % W, yy = Math.min(H - 1, Math.max(0, y + dy)); if (isLand(xx, yy)) coast = 1; }
+          r = 12 + 20 * coast + 18 * nn; gg2 = 48 + 60 * coast + 26 * nn; b = 105 + 50 * coast + 30 * nn;
+        }
+        if (lat > 0.86 + (nn - 0.5) * 0.08) { r = gg2 = 240; b = 250; }                         // 극지 얼음
+        img.data[k] = r; img.data[k + 1] = gg2; img.data[k + 2] = b; img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
+  var earthBaseCv = (function () { var t = earthTexture(); return t.image; })();
+  var earthMap = realisticEarth(earthBaseCv);
+  var earthMat = new THREE.MeshPhongMaterial({ map: earthMap, specular: 0x334455, shininess: 18 });
   var earth = new THREE.Mesh(new THREE.SphereGeometry(R_EARTH, 64, 48), earthMat);
   earth.castShadow = false;
   scene.add(earth);
@@ -736,14 +789,35 @@ window.SVL = (function () {
     new THREE.MeshBasicMaterial({ color: 0x6fb6ee, transparent: true, opacity: 0.14, side: THREE.BackSide, depthWrite: false })
   );
   scene.add(atmo);
+  // 구름층: 지구보다 조금 크고 천천히 따로 움직인다
+  var cloudCv = document.createElement('canvas'); cloudCv.width = 1024; cloudCv.height = 512;
+  (function () {
+    var g = cloudCv.getContext('2d'), img = g.createImageData(1024, 512), n = noiseField(1024, 512, [[64, 0.55], [20, 0.3], [7, 0.15]]);
+    for (var i = 0; i < 1024 * 512; i++) { var a = Math.max(0, n[i] - 0.52) * 3.2; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = Math.min(220, a * 255); }
+    g.putImageData(img, 0, 0);
+  })();
+  var clouds = new THREE.Mesh(new THREE.SphereGeometry(R_EARTH * 1.012, 64, 48), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cloudCv), transparent: true, opacity: 0.8, depthWrite: false }));
+  scene.add(clouds);
 
   /* ---------- 바닷물 껍질 (조석 타원체) ---------- */
   var OC = new THREE.SphereGeometry(R_EARTH * 1.055, 64, 42);
   var ocPos = OC.attributes.position;
   var ocCol = new Float32Array(ocPos.count * 3);
   OC.setAttribute('color', new THREE.BufferAttribute(ocCol, 3));
-  var ocMat = new THREE.MeshStandardMaterial({
-    vertexColors: true, transparent: true, opacity: 0.58, roughness: 0.18, metalness: 0.2,
+  var ocNormal = (function () {
+    var N = 256, cv2 = document.createElement('canvas'); cv2.width = cv2.height = N;
+    var g = cv2.getContext('2d'), img = g.createImageData(N, N), h = new Float32Array(N * N);
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var u = x / N * 6.283, v = y / N * 6.283; h[y * N + x] = Math.sin(u * 5 + Math.sin(v * 3)) * 0.5 + Math.sin(v * 7 - u * 2) * 0.3 + Math.sin(u * 11 + v * 9) * 0.2; }
+    for (var y2 = 0; y2 < N; y2++) for (var x2 = 0; x2 < N; x2++) {
+      var nx = (h[y2 * N + (x2 + N - 1) % N] - h[y2 * N + (x2 + 1) % N]) * 1.5, ny = (h[((y2 + N - 1) % N) * N + x2] - h[((y2 + 1) % N) * N + x2]) * 1.5, l = Math.sqrt(nx * nx + ny * ny + 1), k = (y2 * N + x2) * 4;
+      img.data[k] = (nx / l * 0.5 + 0.5) * 255; img.data[k + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[k + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    var t = new THREE.CanvasTexture(cv2); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 3); return t;
+  })();
+  var ocMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, transparent: true, opacity: 0.52, roughness: 0.1, metalness: 0.0,
+    clearcoat: 1, clearcoatRoughness: 0.08, normalMap: ocNormal, normalScale: new THREE.Vector2(0.35, 0.35),
     side: THREE.DoubleSide, depthWrite: false
   });
   var ocean = new THREE.Mesh(OC, ocMat);
@@ -776,7 +850,7 @@ window.SVL = (function () {
   }
   var moon = new THREE.Mesh(
     new THREE.SphereGeometry(0.62, 40, 28),
-    new THREE.MeshStandardMaterial({ map: moonTexture(), roughness: 0.95, metalness: 0.0 })
+    (function () { var mt = moonTexture(); return new THREE.MeshStandardMaterial({ map: mt, bumpMap: mt, bumpScale: 0.03, roughness: 0.95, metalness: 0.0 }); })()
   );
   scene.add(moon);
 
@@ -824,7 +898,7 @@ window.SVL = (function () {
   var seaBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 1.5), new THREE.MeshStandardMaterial({ color: 0x2a6f9e, roughness: 0.5 }));
   seaBase.position.y = 0.05;
   pierGroup.add(seaBase);
-  var waterMat = new THREE.MeshStandardMaterial({ color: 0x3498d4, transparent: true, opacity: 0.82, roughness: 0.2, metalness: 0.15 });
+  var waterMat = new THREE.MeshPhysicalMaterial({ color: 0x2f8fcf, transparent: true, opacity: 0.8, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.06 });
   var waterCol = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1, 1.5), waterMat);
   pierGroup.add(waterCol);
 
@@ -1082,6 +1156,13 @@ window.SVL = (function () {
   S.setReset(function () {
     state.day = 0; state.hour = 6; state.playing = true;
     updateUI(); drawGraph(); positionBodies(); fitFn();
+  });
+
+  /* 구름 · 바다 물결 · 부두 수면 흔들림 */
+  S.onFrame(function (dt) {
+    clouds.rotation.y = earth.rotation.y + performance.now() * 0.00002;
+    ocNormal.offset.x += dt * 0.01; ocNormal.offset.y += dt * 0.004;
+    if (typeof waterCol !== 'undefined') { var tt = performance.now() * 0.002; boat.rotation.z = Math.sin(tt * 1.1 + 1) * 0.08; boat.rotation.x = Math.sin(tt * 0.8) * 0.05; }
   });
 
   /* ---------- 애니메이션 ---------- */
