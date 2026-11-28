@@ -13,6 +13,7 @@
     <!-- Three.js 및 OrbitControls 로컬 라이브러리 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -666,6 +667,7 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.shadowMap.enabled = true;
         container.appendChild(renderer.domElement);
+        SVLReal.init(renderer);
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -695,7 +697,7 @@
 
         // 절개 구체 생성 헬퍼 (0 ~ 1.5 PI로 1/4 절개)
         function makeLayer(r, color, opacity = 1.0, emissive = 0x000000) {
-            const geo = new THREE.SphereGeometry(r, 48, 36, 0, Math.PI * 1.5, 0, Math.PI);
+            const geo = new THREE.SphereGeometry(r, 64, 48, Math.PI, Math.PI * 1.5, 0, Math.PI);   // 앞쪽(+x,+z) 1/4 을 잘라 속이 보이게
             const mat = new THREE.MeshStandardMaterial({
                 color: color,
                 roughness: 0.45,
@@ -724,6 +726,45 @@
         // 4. 지각 (바다/대륙 표면)
         const crust = makeLayer(8.2, 0x1d4ed8, 0.92);
         earthGroup.add(crust);
+
+        /* ---------- 사실적 표현: 표면 · 층별 질감 · 절단면 ---------- */
+        crust.material.map = SVLReal.earthTexture(1024); crust.material.color.setHex(0xffffff); crust.material.roughness = 0.8; crust.material.opacity = 0.97;
+        crust.material.needsUpdate = true;
+        (function () {
+            // 층마다 질감: 맨틀은 대류하는 암석, 외핵은 녹은 철, 내핵은 뜨거운 고체 철
+            function layerTex(c1, c2, seed) {
+                const W = 512, H = 256, n = SVLReal.noise(W, H, [[6, 0.5], [18, 0.3], [60, 0.2]], seed);
+                return SVLReal.tex(SVLReal.paint(W, H, function (x, y) { const k = n[y * W + x]; return [c1[0] + (c2[0] - c1[0]) * k, c1[1] + (c2[1] - c1[1]) * k, c1[2] + (c2[2] - c1[2]) * k]; }));
+            }
+            mantle.material.map = layerTex([120, 40, 18], [214, 110, 40], 5); mantle.material.color.setHex(0xffffff); mantle.material.needsUpdate = true;
+            outerCore.material.map = layerTex([230, 90, 20], [255, 190, 60], 6); outerCore.material.color.setHex(0xffffff); outerCore.material.needsUpdate = true;
+            innerCore.material.map = layerTex([255, 220, 120], [255, 250, 220], 7); innerCore.material.color.setHex(0xffffff); innerCore.material.needsUpdate = true;
+            // 절단면: 지각 · 맨틀(위로 갈수록 식음) · 외핵 · 내핵이 동심원으로 보인다
+            const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
+            const g = cv.getContext('2d'), c = N / 2, k = c / 8.2;
+            const noiseImg = SVLReal.paint(N, N, (function () { const nz = SVLReal.noise(N, N, [[16, 0.5], [48, 0.3], [160, 0.2]], 9); return function (x, y) { const v = nz[y * N + x] * 255; return [v, v, v]; }; })());
+            function ring(r0, r1, inner, outer) {
+                const gr = g.createRadialGradient(c, c, r0 * k, c, c, r1 * k);
+                gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+                g.fillStyle = gr; g.beginPath(); g.arc(c, c, r1 * k, 0, Math.PI * 2); g.arc(c, c, r0 * k, 0, Math.PI * 2, true); g.fill();
+            }
+            ring(8.0, 8.2, '#7a6a58', '#4a5a3a');
+            ring(4.2, 8.0, '#e2641e', '#7a2f14');
+            ring(1.8, 4.2, '#ffd166', '#f2711c');
+            ring(0, 1.8, '#fffbe6', '#ffe08a');
+            g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.35; g.drawImage(noiseImg, 0, 0);
+            g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+            g.strokeStyle = 'rgba(30,20,10,0.5)'; g.lineWidth = 3;
+            [1.8, 4.2, 8.0, 8.2].forEach(function (r) { g.beginPath(); g.arc(c, c, r * k, 0, Math.PI * 2); g.stroke(); });
+            const cutMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: 0.85, side: THREE.DoubleSide, emissive: 0x401000, emissiveIntensity: 0.25 });
+            const faceA = new THREE.Mesh(new THREE.CircleGeometry(8.2, 96, -Math.PI / 2, Math.PI), cutMat);   // x>0 반원 (z=0 평면)
+            faceA.position.z = -0.02;
+            earthGroup.add(faceA);
+            const faceB = new THREE.Mesh(new THREE.CircleGeometry(8.2, 96, -Math.PI / 2, Math.PI), cutMat);   // z>0 반원 (x=0 평면)
+            faceB.rotation.y = -Math.PI / 2;
+            faceB.position.x = -0.02;
+            earthGroup.add(faceB);
+        })();
 
         /* ---------- 3D 텍스트 라벨 빌더 ---------- */
         function makeTextSprite(text, color = '#f8fafc', bgColor = 'rgba(15,23,42,0.85)') {
