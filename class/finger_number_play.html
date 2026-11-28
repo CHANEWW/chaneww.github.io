@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><script src="../labs/common/i18n.js"></script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>손가락 숫자 놀이 · Science Virtual LAB</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/class/finger_number_play.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="손가락 숫자">
+<meta name="theme-color" content="#fff4f8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="손가락 숫자 놀이 — 카메라에 손가락을 보여 주면 0부터 10까지 숫자가 짠! 나타나고, 그림 스티커가 그 수만큼 튀어나오는 아기 숫자 놀이 (Science Virtual LAB)">
+<link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="../labs/common/work-tool.css">
+<link rel="stylesheet" href="../labs/common/feedback.css">
+<style>
+/* ============================================================
+   손가락 숫자 놀이 — 아기(해진이) 눈높이 파스텔 숫자 카드 + MediaPipe 손 인식
+   ------------------------------------------------------------
+   · 위쪽은 사이트 공통 업무 도구 상단 바(wt-bar)를 그대로 쓴다.
+   · 가운데: 큰 숫자 카드(왼쪽) + 카메라(오른쪽)
+   · 아래: 카메라 없이 눌러 보는 0~10 숫자 판 + 읽기·그림·소리 설정
+   ============================================================ */
+body.fp{
+  --ink:#42375c; --ink2:#6f6486; --ink3:#9c93b0;
+  --bg:#fff7fb; --card:#ffffff; --line:#f1e6f0;
+  --pink:#ff8fb1; --pink-soft:#ffe4ee; --mint:#5fd3b4; --mint-soft:#d9f7ee;
+  --sun:#ffc94d; --sky:#8fc6ff; --lilac:#b8a5ff;
+  --shadow:0 14px 34px rgba(126,96,150,.10);
+  --shadow-sm:0 6px 16px rgba(126,96,150,.08);
+  display:flex; flex-direction:column; min-height:100dvh;
+  background:
+    radial-gradient(1100px 560px at 8% -8%, #ffe9f3 0%, rgba(255,233,243,0) 62%),
+    radial-gradient(900px 520px at 102% 0%, #e7f6ff 0%, rgba(231,246,255,0) 58%),
+    radial-gradient(900px 620px at 50% 118%, #e8fbf2 0%, rgba(232,251,242,0) 60%),
+    var(--bg);
+  color:var(--ink);
+}
+body.fp.dark{
+  --ink:#f3eefb; --ink2:#c6bddb; --ink3:#948bab;
+  --bg:#161226; --card:#221c34; --line:#332b4b;
+  --pink-soft:#3a2433; --mint-soft:#1e3a34;
+  --shadow:0 16px 36px rgba(0,0,0,.42);
+  --shadow-sm:0 8px 18px rgba(0,0,0,.32);
+  background:
+    radial-gradient(1000px 520px at 8% -8%, #2b1c33 0%, rgba(43,28,51,0) 62%),
+    radial-gradient(880px 500px at 102% 0%, #16283a 0%, rgba(22,40,58,0) 58%),
+    radial-gradient(900px 600px at 50% 118%, #142e28 0%, rgba(20,46,40,0) 60%),
+    var(--bg);
+}
+body.fp.dark .wt-bar{background:rgba(22,18,38,.9); border-bottom-color:#2e2744}
+body.fp.dark .wt-pill{background:#2a2340;border-color:#3b3258;color:#efe9fb}
+body.fp.dark .wt-brand,body.fp.dark .wt-brand b{color:#f3eefb}
+body.fp.dark .wt-brand .wt-logo{background:#4b3f78}
+
+.fp-main{
+  flex:1 1 auto; width:100%; max-width:1180px; margin:0 auto;
+  padding:14px 20px 20px; display:flex; flex-direction:column; gap:12px; min-height:0;
+}
+
+/* ---------- 제목 ---------- */
+.fp-head h1{font-size:clamp(19px,2.4vw,26px);font-weight:900;letter-spacing:-.8px;margin:0 0 5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fp-os{font-size:9.5px;font-weight:900;letter-spacing:.5px;padding:3px 8px;border-radius:999px;background:#eef1fb;color:#5f6b8f;border:1px solid #e2e7f5;text-transform:none}
+body.fp.dark .fp-os{background:#2b2a45;color:#b9c2e0;border-color:#3a3960}
+.fp-head p{margin:0;font-size:13px;line-height:1.6;color:var(--ink2);word-break:keep-all}
+
+/* ---------- 모드 ---------- */
+.fp-modes{align-self:flex-start;display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.fp-mode{border:none;background:transparent;font-family:inherit;font-size:14px;font-weight:900;color:var(--ink2);padding:9px 17px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .15s ease,color .15s ease,transform .12s ease}
+.fp-mode:active{transform:scale(.97)}
+.fp-mode.on{background:var(--pink);color:#fff;box-shadow:0 8px 18px rgba(255,143,177,.36)}
+.fp-mode.on[data-mode="quiz"]{background:var(--lilac);box-shadow:0 8px 18px rgba(184,165,255,.36)}
+
+/* ---------- 무대: 숫자 카드 + 카메라 ---------- */
+.fp-stage{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);gap:14px}
+.fp-card{
+  position:relative; overflow:hidden; min-height:250px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  padding:18px 18px 14px; border-radius:30px; border:1px solid var(--line);
+  background:linear-gradient(168deg,#ffffff 0%,#fff9fc 48%,#f5fbff 100%);
+  box-shadow:var(--shadow); transition:box-shadow .3s ease;
+}
+body.fp.dark .fp-card{background:linear-gradient(168deg,#251f38 0%,#241d34 55%,#1d2436 100%)}
+.fp-card.win{box-shadow:0 0 0 5px rgba(255,201,77,.55), 0 18px 44px rgba(255,143,177,.28)}
+.fp-card.shake{animation:cardShake .5s ease}
+@keyframes cardShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+
+.fp-big{
+  font-size:clamp(118px,30vmin,290px); line-height:.92; font-weight:900; letter-spacing:-.05em;
+  font-variant-numeric:tabular-nums;
+  background:linear-gradient(158deg,#ff8fb1 0%,#b895ff 58%,#7fb6ff 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  -webkit-text-fill-color:transparent;
+  will-change:transform;
+}
+.fp-big.blank{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif;font-weight:800}
+.fp-big.pop{animation:numPop .52s cubic-bezier(.2,1.5,.42,1)}
+@keyframes numPop{0%{transform:scale(.5) rotate(-7deg);opacity:.15}62%{transform:scale(1.13) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
+.fp-word{font-size:clamp(16px,2.5vmin,23px);font-weight:900;color:var(--ink2);letter-spacing:-.2px;margin-top:2px;text-align:center;word-break:keep-all}
+
+.fp-stickers{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;max-width:100%;margin-top:8px;min-height:42px}
+.fp-stickers span{font-size:clamp(24px,4.2vmin,38px);line-height:1;animation:stickerIn .44s cubic-bezier(.2,1.7,.4,1) both}
+@keyframes stickerIn{0%{transform:scale(.1) translateY(12px);opacity:0}72%{transform:scale(1.2)}100%{transform:scale(1) translateY(0);opacity:1}}
+
+.fp-hands{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}
+.fp-hb{font-size:11.5px;font-weight:900;padding:4px 10px;border-radius:999px;background:#fff0f5;color:#c25f86;border:1px solid #ffdbe7;white-space:nowrap}
+.fp-hb.b{background:#e8faf4;color:#1f8f76;border-color:#c9f0e3}
+.fp-hb.total{background:#f2eefe;color:#6d55c9;border-color:#e2daff}
+body.fp.dark .fp-hb{background:#3a2435;color:#ffb6cd;border-color:#553149}
+body.fp.dark .fp-hb.b{background:#1f3a34;color:#8ce6cf;border-color:#2c4f47}
+body.fp.dark .fp-hb.total{background:#2c2646;color:#c9baff;border-color:#3d3462}
+.fp-hb b{font-weight:900;font-size:13px}
+
+.fp-hint{margin-top:6px;min-height:17px;font-size:12px;font-weight:900;color:var(--ink3);text-align:center;word-break:keep-all}
+
+/* 짠! 팝업 */
+.fp-ta-da{position:absolute;left:50%;top:43%;z-index:6;pointer-events:none;opacity:0;
+  font-size:clamp(34px,7vmin,62px);font-weight:900;letter-spacing:-1.5px;color:#ff5c8d;
+  text-shadow:0 2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 -2px 0 #fff,2px 2px 0 #fff,-2px 2px 0 #fff,2px -2px 0 #fff,-2px -2px 0 #fff,0 12px 24px rgba(255,92,141,.35);
+  transform:translate(-50%,-50%) scale(.4) rotate(-8deg)}
+.fp-ta-da.go{animation:taDa .74s ease-out}
+@keyframes taDa{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-8deg)}
+  24%{opacity:1;transform:translate(-50%,-50%) scale(1.2) rotate(3deg)}
+  68%{opacity:1;transform:translate(-50%,-56%) scale(1) rotate(0)}
+  100%{opacity:0;transform:translate(-50%,-78%) scale(.9)}
+}
+
+/* 퀴즈 */
+.fp-quiz{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;margin-bottom:4px}
+.fp-q{margin:0;font-size:clamp(14px,2.1vmin,18px);font-weight:900;line-height:1.4;text-align:center;color:var(--ink);word-break:keep-all}
+.fp-q-group{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px;font-size:clamp(19px,3vmin,26px);line-height:1}
+.fp-q-group span{animation:stickerIn .38s cubic-bezier(.2,1.7,.4,1) both}
+.fp-q-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.fp-q-score{font-size:12.5px;font-weight:900;color:#b8860b;background:#fff8e2;border:1px solid #ffe6a8;border-radius:999px;padding:3px 11px;white-space:nowrap}
+body.fp.dark .fp-q-score{background:#3a3320;color:#ffd98a;border-color:#574a26}
+.fp-mini{font-family:inherit;font-size:12px;font-weight:900;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer}
+.fp-mini:hover{color:var(--pink)}
+body.mode-quiz .fp-big{font-size:clamp(74px,17vmin,150px)}
+body.mode-quiz .fp-stickers{display:none}
+
+/* ---------- 카메라 ---------- */
+.fp-cam{position:relative;overflow:hidden;border-radius:26px;min-height:210px;background:#241d33;
+  border:1px solid rgba(255,255,255,.55); box-shadow:var(--shadow); display:flex;align-items:center;justify-content:center}
+body.fp.dark .fp-cam{border-color:#3a3252}
+.fp-cam video,.fp-cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.fp-cam canvas{pointer-events:none;z-index:2}
+.fp-cam.has-cam{border-color:rgba(255,143,177,.55)}
+.fp-cam-msg{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:16px;text-align:center;color:#f6eefb;
+  background:linear-gradient(180deg,rgba(24,18,38,.30) 0%,rgba(24,18,38,.66) 100%)}
+.fp-cam-msg .ico{font-size:34px;line-height:1}
+.fp-cam-msg p{margin:0;font-size:12.5px;font-weight:800;line-height:1.55;color:#efe6f7;word-break:keep-all;max-width:270px}
+.fp-cam-msg p.sub{font-size:11px;color:#c8bcd9;font-weight:700}
+.fp-cam-btn{font-family:inherit;font-size:13.5px;font-weight:900;padding:10px 18px;border-radius:999px;border:none;cursor:pointer;
+  background:linear-gradient(135deg,#ffa3c0,#ff87ae);color:#fff;box-shadow:0 8px 20px rgba(255,135,174,.4);transition:transform .12s ease}
+.fp-cam-btn:active{transform:scale(.96)}
+.fp-cam-btn.ghost{background:#3b3050;color:#ede5fa;box-shadow:none}
+.fp-live{position:absolute;left:11px;top:11px;z-index:4;display:none;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+  background:rgba(24,18,38,.62);color:#fff;font-size:10px;font-weight:900;letter-spacing:.6px;backdrop-filter:blur(6px)}
+.fp-cam.has-cam .fp-live{display:inline-flex}
+.fp-live i{width:6px;height:6px;border-radius:50%;background:#5ff3c0;box-shadow:0 0 0 0 rgba(95,243,192,.6);animation:livePulse 1.6s infinite}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(95,243,192,.55)}70%{box-shadow:0 0 0 7px rgba(95,243,192,0)}100%{box-shadow:0 0 0 0 rgba(95,243,192,0)}}
+.fp-cam-tools{position:absolute;right:9px;top:9px;z-index:5;display:flex;flex-direction:column;gap:6px}
+.fp-ctool{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(28,22,44,.55);color:#fff;
+  font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.fp-ctool[aria-pressed="true"]{background:rgba(255,143,177,.85);border-color:#ffd0de}
+.fp-cam-tip{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:4;margin:0;font-size:11px;font-weight:900;color:#fff;
+  background:rgba(24,18,38,.55);padding:5px 11px;border-radius:999px;backdrop-filter:blur(6px);display:none;white-space:nowrap;max-width:calc(100% - 16px)}
+.fp-cam.has-cam .fp-cam-tip.on{display:block}
+
+/* ---------- 숫자 판 ---------- */
+.fp-pad{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:20px;
+  background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.fp-pad-lbl{font-size:11.5px;font-weight:900;color:var(--ink3);white-space:nowrap}
+.fp-pad-btns{flex:1 1 320px;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px}
+.fp-pad-btns button{height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);
+  font-family:inherit;font-size:17px;font-weight:900;cursor:pointer;transition:transform .1s ease,background .15s ease,border-color .15s ease}
+.fp-pad-btns button:hover{border-color:#ffc9db;background:#fff6fa}
+.fp-pad-btns button:active{transform:scale(.94);background:var(--pink-soft)}
+body.fp.dark .fp-pad-btns button{background:#2a2340;border-color:#3b3258;color:#f3eefb}
+body.fp.dark .fp-pad-btns button:hover{background:#332a4d}
+
+/* ---------- 설정 ---------- */
+.fp-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fp-ctl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:4px 6px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid var(--line)}
+body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
+.fp-ctl-lbl{font-size:11px;font-weight:900;color:var(--ink3);padding:0 4px;white-space:nowrap}
+.fp-chip{font-family:inherit;font-size:12px;font-weight:900;padding:7px 11px;border-radius:999px;border:1px solid transparent;background:transparent;
+  color:var(--ink2);cursor:pointer;white-space:nowrap;transition:background .15s ease,color .15s ease,transform .1s ease}
+.fp-chip:hover{background:rgba(255,143,177,.12)}
+.fp-chip:active{transform:scale(.96)}
+.fp-chip.on{background:var(--pink);color:#fff;box-shadow:0 4px 12px rgba(255,143,177,.32)}
+.fp-chip[data-sticker]{font-size:15px;padding:6px 9px}
+.fp-chip.on[data-sticker]{background:#fff0f6;color:#c25f86;box-shadow:inset 0 0 0 2px var(--pink)}
+.fp-chip.fp-wide{padding:8px 14px;background:var(--card);border:1px solid var(--line)}
+
+/* ---------- 컨페티 ---------- */
+#confetti{position:fixed;inset:0;z-index:90;pointer-events:none;display:none}
+#confetti.on{display:block}
+
+/* ---------- 반응 높이/폭 ---------- */
+@media (max-width:900px){
+  .fp-stage{display:flex;flex-direction:column;gap:9px;min-height:0;flex:1 0 auto}
+  .fp-card{flex:1 1 auto;min-height:238px;border-radius:26px;padding:12px 12px 10px}
+  .fp-cam{flex:0 0 auto;height:clamp(168px,22vh,230px);min-height:168px;border-radius:22px}
+  .fp-big{font-size:clamp(88px,20vmin,170px)}
+  body.mode-quiz .fp-big{font-size:clamp(62px,13vmin,118px)}
+}
+@media (max-width:640px){
+  .fp-main{padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:7px}
+  .fp-head h1{font-size:18px;margin-bottom:3px}
+  .fp-head p{font-size:11.5px;line-height:1.45}
+  .fp-modes{align-self:stretch;display:flex}
+  .fp-mode{flex:1 1 auto;text-align:center;padding:9px 10px;font-size:13px}
+  .fp-card{min-height:222px}
+  .fp-pad{padding:6px 9px;gap:6px}
+  .fp-pad-lbl{flex:1 0 100%;font-size:11px}
+  .fp-pad-btns{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;flex:1 1 100%}
+  .fp-pad-btns button{height:33px;font-size:15px;border-radius:10px}
+  .fp-ctl{padding:3px 4px;min-width:0;max-width:100%}
+  .fp-controls{gap:6px}
+  .fp-chip{padding:6px 9px;font-size:11.5px}
+  .fp-chip[data-sticker]{padding:5px 7px;font-size:14px}
+  .fp-hint{font-size:11px}
+}
+/* 화면 높이가 짧은 기기(아이폰 SE 등) — 안내문을 접고 카드·카메라를 줄여 겹침을 막는다 */
+@media (max-width:900px) and (max-height:740px){
+  .fp-head p{display:none}
+  .fp-head h1{font-size:17px;margin-bottom:0}
+  .fp-main{gap:8px;padding-top:8px}
+  .fp-card{min-height:200px;padding:10px 10px 8px}
+  .fp-cam{height:152px;min-height:152px}
+  .fp-cam-msg{gap:7px;padding:10px}
+  .fp-cam-msg .ico{font-size:26px}
+  .fp-cam-msg p.sub{display:none}
+  .fp-cam-btn{padding:8px 15px;font-size:12.5px}
+  .fp-pad-btns button{height:31px;font-size:14px}
+  .fp-chip{padding:5px 8px}
+  .fp-big{font-size:clamp(74px,16vmin,136px)}
+  body.mode-quiz .fp-big{font-size:clamp(54px,11vmin,96px)}
+}
+@media (max-height:620px) and (min-width:901px){
+  .fp-head p{display:none}
+  .fp-big{font-size:clamp(84px,18vmin,150px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .fp-big.pop,.fp-stickers span,.fp-q-group span,.fp-ta-da.go,.fp-card.shake,.fp-live i{animation:none !important}
+}
+</style>
+</head>
+<body class="wt fp">
+
+<header class="wt-bar" data-svl-nofit>
+  <a class="wt-brand" href="../work.html">
+    <span class="wt-logo" aria-hidden="true">🖐️</span>
+    <span class="wt-name"><span class="wt-site">Science Virtual LAB <span class="wt-sep">·</span> </span><b>손가락 숫자 놀이</b></span>
+  </a>
+  <div class="wt-acts">
+    <a class="wt-pill" id="navWork" href="../work.html"><span aria-hidden="true">←</span> <span class="lbl">업무</span></a>
+    <a class="wt-pill" id="navHome" href="../index.html"><span aria-hidden="true">🏠</span> <span class="lbl">메인</span></a>
+    <div class="top-right-bar"><div class="tr-util">
+      <button class="wt-pill" id="lockBtn" type="button"><span aria-hidden="true">🔒</span> <span class="lbl">잠금</span></button>
+      <button class="wt-pill" id="theme-toggle" type="button" aria-label="주간/야간 모드 전환" title="주간/야간 모드 전환">🌙</button>
+    </div></div>
+  </div>
+</header>
+
+<main class="fp-main" id="app" data-svl-nofit>
+
+  <div class="fp-head">
+    <h1><span aria-hidden="true">🖐️</span> 손가락 숫자 놀이 <span class="fp-os">visionOS</span></h1>
+    <p>손가락을 펴서 카메라에 보여 주면 숫자가 짠! 나타나요. 두 손을 모으면 10까지, 주먹은 0이에요.</p>
+  </div>
+
+  <div class="fp-modes" role="tablist" aria-label="놀이 모드">
+    <button type="button" class="fp-mode on" id="modeFree" data-mode="free" role="tab" aria-selected="true">🎨 자유 놀이</button>
+    <button type="button" class="fp-mode" id="modeQuiz" data-mode="quiz" role="tab" aria-selected="false">🎯 숫자 퀴즈</button>
+  </div>
+
+  <section class="fp-stage">
+
+    <!-- ================= 큰 숫자 카드 ================= -->
+    <div class="fp-card" id="numCard" data-svl-nofit>
+      <div class="fp-ta-da" id="taDa" aria-hidden="true">짠!</div>
+
+      <div class="fp-quiz" id="quizPanel" hidden>
+        <p class="fp-q" id="quizQ">손가락으로 만들어 볼까?</p>
+        <div class="fp-q-group" id="quizGroup" aria-hidden="true"></div>
+        <div class="fp-q-bar">
+          <span class="fp-q-score" id="quizScore">⭐ 0</span>
+          <button class="fp-mini" id="quizSkip" type="button">다음 문제 →</button>
+        </div>
+      </div>
+
+      <div class="fp-big" id="bigNum" aria-live="polite" aria-atomic="true">?</div>
+      <div class="fp-word" id="bigWord">손을 보여 주세요</div>
+      <div class="fp-stickers" id="stickers" aria-hidden="true"></div>
+      <div class="fp-hands" id="handBadges" hidden></div>
+      <div class="fp-hint" id="hintLine" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- ================= 카메라 ================= -->
+    <div class="fp-cam" id="camWrap">
+      <video id="cam" playsinline muted autoplay></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <span class="fp-live"><i></i>LIVE</span>
+      <div class="fp-cam-tools">
+        <button class="fp-ctool" id="skelBtn" type="button" aria-pressed="true" title="손 점 보기" aria-label="손 점 보기">✋</button>
+        <button class="fp-ctool" id="camStop" type="button" title="카메라 끄기" aria-label="카메라 끄기" hidden>⏹</button>
+      </div>
+      <div class="fp-cam-msg" id="camMsg">
+        <div class="ico" id="camIco">📷</div>
+        <p id="camTitle">카메라를 켜면 손가락을 읽어요</p>
+        <p class="sub" id="camSub">영상은 이 기기 안에서만 쓰고 어디에도 보내지 않아요</p>
+        <button class="fp-cam-btn" id="camBtn" type="button">📷 카메라 켜기</button>
+      </div>
+      <p class="fp-cam-tip" id="camTip">손바닥을 카메라에 보여 주세요</p>
+    </div>
+  </section>
+
+  <!-- ================= 카메라 없이 누르기 ================= -->
+  <div class="fp-pad">
+    <span class="fp-pad-lbl">카메라 없이 눌러 보기</span>
+    <div class="fp-pad-btns" id="pad"></div>
+  </div>
+
+  <!-- ================= 설정 ================= -->
+  <div class="fp-controls">
+    <div class="fp-ctl" id="voiceChips" role="group" aria-label="숫자 읽기">
+      <span class="fp-ctl-lbl">🔈 읽기</span>
+      <button class="fp-chip on" type="button" data-voice="native">하나·둘·셋</button>
+      <button class="fp-chip" type="button" data-voice="sino">일·이·삼</button>
+      <button class="fp-chip" type="button" data-voice="en">One·Two</button>
+    </div>
+    <div class="fp-ctl" id="stickerChips" role="group" aria-label="그림">
+      <span class="fp-ctl-lbl">🧸 그림</span>
+      <button class="fp-chip on" type="button" data-sticker="berry" aria-label="딸기">🍓</button>
+      <button class="fp-chip" type="button" data-sticker="star" aria-label="별">⭐</button>
+      <button class="fp-chip" type="button" data-sticker="chick" aria-label="병아리">🐥</button>
+      <button class="fp-chip" type="button" data-sticker="dino" aria-label="공룡">🦕</button>
+      <button class="fp-chip" type="button" data-sticker="auto" aria-label="그림 자동 바꾸기">🔄</button>
+    </div>
+    <div class="fp-ctl" id="rangeChips" role="group" aria-label="퀴즈 범위" hidden>
+      <span class="fp-ctl-lbl">🎯 범위</span>
+      <button class="fp-chip on" type="button" data-range="5">1~5</button>
+      <button class="fp-chip" type="button" data-range="10">1~10</button>
+    </div>
+    <button class="fp-chip fp-wide" id="soundBtn" type="button" aria-pressed="true">🔊 소리 켬</button>
+    <button class="fp-chip fp-wide" id="resetBtn" type="button">↺ 처음부터</button>
+  </div>
+
+</main>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="../labs/common/work-tool.js?v=20261128"></script>
+<script src="../labs/common/feedback.js" defer></script>
+<script>
+(function () {
+    'use strict';
+    if (window.__fingerPlayReady) return;
+    window.__fingerPlayReady = true;
+
+    var $ = function (s, r) { return (r || document).querySelector(s); };
+    var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+    function tr() {
+        if (window.SVL_I18N && window.SVL_I18N.tr) return window.SVL_I18N.tr.apply(null, arguments);
+        var k = arguments[0], a = Array.prototype.slice.call(arguments, 1);
+        return String(k).replace(/\{(\d+)\}/g, function (m, i) { return a[i] == null ? m : a[i]; });
+    }
+    function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+
+    /* ==========================================================
+       1. 상태
+       ========================================================== */
+    var S = {
+        mode: ls('svl_fp_mode', 'free') === 'quiz' ? 'quiz' : 'free',
+        voice: ls('svl_fp_voice', 'native'),
+        sound: ls('svl_fp_sound', '1') === '1',
+        sticker: ls('svl_fp_sticker', 'berry'),
+        auto: ls('svl_fp_auto', '0') === '1',
+        skel: ls('svl_fp_skel', '1') === '1',
+        dark: ls('svl_fp_dark', '0') === '1',
+        num: null,              /* 확정된 숫자 (null = 아직 없음) */
+        cand: null, candSince: 0,
+        hands: [], lastSeen: 0,
+        camOn: false, starting: false, camState: 'idle',
+        quiz: {
+            target: 0, sticker: 'berry', score: 0, tries: 0, answered: true,
+            range: parseInt(ls('svl_fp_range', '5'), 10) === 10 ? 10 : 5
+        }
+    };
+    function STICKER_KEYS() { return ['berry', 'star', 'chick', 'dino']; }
+    if (['native', 'sino', 'en'].indexOf(S.voice) < 0) S.voice = 'native';
+    if (STICKER_KEYS().indexOf(S.sticker) < 0) S.sticker = 'berry';
+    if (['berry', 'star', 'chick', 'dino'].indexOf(S.quiz.sticker) < 0) S.quiz.sticker = 'berry';
+
+    var STABLE_MS = 340;        /* 이만큼 같은 숫자가 유지되면 확정 */
+    var WORDS = {
+        native: ['영', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'],
+        sino: ['영', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'],
+        en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+    };
+    var SAY_LANG = { native: 'ko-KR', sino: 'ko-KR', en: 'en-US' };
+    var STICKERS = { berry: '🍓', star: '⭐', chick: '🐥', dino: '🦕' };
+    var UNIT_KEY = {
+        berry: '{0} 딸기 {1}개를 손가락으로 만들어 볼까?',
+        star: '{0} 별 {1}개를 손가락으로 만들어 볼까?',
+        chick: '{0} 병아리 {1}마리를 손가락으로 만들어 볼까?',
+        dino: '{0} 공룡 {1}마리를 손가락으로 만들어 볼까?'
+    };
+
+    /* ==========================================================
+       2. 손가락 판별 (회전·크기에 강한 기하 판정)
+       ----------------------------------------------------------
+       · 네 손가락: 손목에서 (PIP 보다) TIP 이 더 멀고, PIP 관절이 펴져 있으면 폄
+       · 엄지: IP 관절이 펴져 있고 + 중지 MCP 에서 멀어져 있으면 폄
+       · 거리는 영상의 가로/세로 비율을 맞춰 계산해 각도 왜곡을 없앤다
+       ========================================================== */
+    var FINGERS = [
+        { key: 'index', mcp: 5, pip: 6, tip: 8 },
+        { key: 'middle', mcp: 9, pip: 10, tip: 12 },
+        { key: 'ring', mcp: 13, pip: 14, tip: 16 },
+        { key: 'pinky', mcp: 17, pip: 18, tip: 20 }
+    ];
+
+    function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+    function angleAt(a, b, c) {
+        var v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
+        var d = Math.sqrt(v1x * v1x + v1y * v1y) * Math.sqrt(v2x * v2x + v2y * v2y);
+        if (!d) return 0;
+        var cos = (v1x * v2x + v1y * v2y) / d;
+        if (cos > 1) cos = 1; else if (cos < -1) cos = -1;
+        return Math.acos(cos) * 180 / Math.PI;
+    }
+    function fingersOf(lm, aspect) {
+        var out = { thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0 };
+        if (!lm || lm.length < 21) return out;
+        var a = (aspect && aspect > 0) ? aspect : 4 / 3;
+        var p = [], i;
+        for (i = 0; i < 21; i++) {
+            if (!lm[i] || typeof lm[i].x !== 'number' || typeof lm[i].y !== 'number') return out;
+            p.push({ x: lm[i].x * a, y: lm[i].y });
+        }
+        var wrist = p[0];
+        var scale = dist(wrist, p[9]) || 1e-6;
+        for (i = 0; i < FINGERS.length; i++) {
+            var F = FINGERS[i];
+            var straight = angleAt(p[F.mcp], p[F.pip], p[F.tip]);
+            var reach = dist(p[F.tip], wrist) / (dist(p[F.pip], wrist) || 1e-6);
+            out[F.key] = ((straight > 150 && reach > 1.05) || (straight > 132 && reach > 1.20)) ? 1 : 0;
+        }
+        /* 엄지: IP 관절이 편각 + 중지 MCP 에서 떨어진 정도 */
+        var tStraight = angleAt(p[2], p[3], p[4]);
+        var toMid = dist(p[4], p[9]) / scale;
+        var toWrist = dist(p[4], wrist) / scale;
+        out.thumb = ((tStraight > 142 && toMid > 0.74) || toMid > 1.0 || (tStraight > 156 && toWrist > 0.96)) ? 1 : 0;
+        return out;
+    }
+    function countOf(f) { return f.thumb + f.index + f.middle + f.ring + f.pinky; }
+    /* MediaPipe 의 손 구분은 '거울로 본 셀피 영상' 기준이라, 반전 없이 넣은 전면 카메라
+       영상에서는 실제 손과 반대로 나온다. 그래서 뒤집어 실제 손으로 맞춘다. */
+    function realHand(label) {
+        if (label === 'Left') return 'right';
+        if (label === 'Right') return 'left';
+        return '';
+    }
+
+    /* ==========================================================
+       3. 화면 그리기
+       ========================================================== */
+    var bigEl, wordEl, stickersEl, badgeEl, hintEl, cardEl, taDaEl, quizPanel, quizQ, quizGroup, quizScore, camWrap, video, canvas, ctx;
+
+    function paintNumber(pop) {
+        var n = S.num;
+        bigEl.textContent = (n == null) ? '?' : String(n);
+        bigEl.classList.toggle('blank', n == null);
+        if (pop && n != null) {
+            bigEl.classList.remove('pop');
+            void bigEl.offsetWidth;
+            bigEl.classList.add('pop');
+            taDaEl.classList.remove('go');
+            void taDaEl.offsetWidth;
+            taDaEl.classList.add('go');
+        }
+    }
+    function paintWord() {
+        var n = S.num;
+        if (n == null) {
+            wordEl.textContent = (S.mode === 'quiz') ? tr('손가락으로 만들어 봐!') : tr('손을 보여 주세요');
+            return;
+        }
+        var w = WORDS[S.voice][n] || String(n);
+        if (S.voice === 'en') w = w.charAt(0).toUpperCase() + w.slice(1);
+        wordEl.textContent = w;
+    }
+    function paintStickers() {
+        if (S.mode === 'quiz') { stickersEl.innerHTML = ''; return; }
+        var n = S.num, html = '', i;
+        if (n == null) { stickersEl.innerHTML = ''; return; }
+        if (n === 0) {
+            stickersEl.innerHTML = '<span style="animation-delay:0ms">🧺</span>';
+            return;
+        }
+        for (i = 0; i < n; i++) {
+            html += '<span style="animation-delay:' + (i * 55) + 'ms">' + STICKERS[S.sticker] + '</span>';
+        }
+        stickersEl.innerHTML = html;
+    }
+    function paintHands() {
+        var hands = S.hands, html = '', i;
+        if (!hands.length) { badgeEl.hidden = true; badgeEl.innerHTML = ''; return; }
+        for (i = 0; i < hands.length; i++) {
+            var lab = hands[i].label === 'left' ? tr('왼손') : (hands[i].label === 'right' ? tr('오른손') : tr('손'));
+            html += '<span class="fp-hb' + (i === 1 ? ' b' : '') + '">' + lab + ' <b>' + hands[i].count + '</b></span>';
+        }
+        if (hands.length > 1) {
+            html += '<span class="fp-hb total">= <b>' + (hands[0].count + hands[1].count) + '</b></span>';
+        }
+        badgeEl.innerHTML = html;
+        badgeEl.hidden = false;
+    }
+    function setHint(key) {
+        var text = '';
+        var tip = $('#camTip');
+        /* 카메라가 켜져 있으면 카메라 위 안내 칩으로만 보여 준다(카드 안 중복 금지) */
+        if (key === 'showHand') {
+            text = S.camOn ? '' : tr('손바닥을 카메라에 보여 주세요');
+        }
+        if (hintEl.textContent !== text) hintEl.textContent = text;
+        if (tip) tip.classList.toggle('on', key === 'showHand');
+    }
+    function paintQuiz() {
+        var q = S.quiz;
+        quizPanel.hidden = (S.mode !== 'quiz');
+        if (S.mode !== 'quiz') return;
+        quizQ.textContent = tr(UNIT_KEY[q.sticker], STICKERS[q.sticker], q.target);
+        var html = '', i;
+        for (i = 0; i < q.target; i++) {
+            html += '<span style="animation-delay:' + (i * 65) + 'ms">' + STICKERS[q.sticker] + '</span>';
+        }
+        quizGroup.innerHTML = html;
+        quizScore.textContent = '⭐ ' + q.score;
+    }
+    function paintSound() {
+        var b = $('#soundBtn');
+        b.textContent = S.sound ? '🔊 소리 켬' : '🔇 소리 끔';
+        b.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
+    }
+    function paintChips() {
+        $$('#voiceChips .fp-chip').forEach(function (b) {
+            b.classList.toggle('on', b.getAttribute('data-voice') === S.voice);
+        });
+        $$('#stickerChips .fp-chip').forEach(function (b) {
+            var v = b.getAttribute('data-sticker');
+            b.classList.toggle('on', v === 'auto' ? S.auto : (!S.auto && v === S.sticker));
+        });
+        $$('#rangeChips .fp-chip').forEach(function (b) {
+            b.classList.toggle('on', parseInt(b.getAttribute('data-range'), 10) === S.quiz.range);
+        });
+    }
+    function paintAll() {
+        paintNumber(false);
+        paintWord();
+        paintStickers();
+        paintQuiz();
+        paintChips();
+        paintSound();
+        paintHands();
+    }
+
+    /* ==========================================================
+       4. 소리 · 목소리
+       ========================================================== */
+    var AC = null;
+    function actx() {
+        var C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        if (!AC) { try { AC = new C(); } catch (e) { return null; } }
+        if (AC.state === 'suspended') { try { AC.resume(); } catch (e) { } }
+        return AC;
+    }
+    function beep(freq, when, dur, type, vol, slideTo) {
+        var c = AC; if (!c) return;
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, when);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(vol || 0.14, when + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(when); o.stop(when + dur + 0.03);
+    }
+    function sfxChime() {
+        if (!S.sound) return;
+        var c = actx(); if (!c) return;
+        var t = c.currentTime + 0.01;
+        beep(988, t, 0.10, 'triangle', 0.16);
+        beep(1319, t + 0.09, 0.16, 'triangle', 0.14);
+        beep(1976, t + 0.19, 0.24, 'sine', 0.09);
+    }
+    function sfxTap() {
+        if (!S.sound) return;
+        var c = actx(); if (!c) return;
+        beep(720, c.currentTime + 0.005, 0.07, 'triangle', 0.10);
+    }
+    function sfxNope() {
+        if (!S.sound) return;
+        var c = actx(); if (!c) return;
+        beep(392, c.currentTime + 0.01, 0.14, 'sine', 0.11, 330);
+    }
+    function sfxFanfare() {
+        if (!S.sound) return;
+        var c = actx(); if (!c) return;
+        var t = c.currentTime + 0.02;
+        [523, 659, 784, 1046].forEach(function (f, i) { beep(f, t + i * 0.1, 0.22, 'triangle', 0.15); });
+        beep(1568, t + 0.44, 0.34, 'sine', 0.09);
+        beep(2093, t + 0.52, 0.3, 'sine', 0.06);
+    }
+    var ttsOK = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+    var voices = [];
+    function loadVoices() {
+        if (!ttsOK) return;
+        try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+    }
+    if (ttsOK) {
+        loadVoices();
+        try { window.speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) { window.speechSynthesis.onvoiceschanged = loadVoices; }
+    }
+    function pickVoice(lang) {
+        if (!voices.length) loadVoices();
+        var want = String(lang || 'ko-KR').toLowerCase();
+        var best = null, i;
+        for (i = 0; i < voices.length; i++) {
+            var v = voices[i], vl = (v.lang || '').toLowerCase().replace('_', '-');
+            if (vl !== want) continue;
+            if (!best) best = v;
+            if (/yuna|sora|nara|goun|google|여성|female/i.test(v.name || '')) return v;
+        }
+        return best;
+    }
+    function speak(text, lang, rate, pitch) {
+        if (!S.sound || !ttsOK || !text) return;
+        try {
+            var u = new SpeechSynthesisUtterance(text);
+            u.lang = lang || 'ko-KR';
+            u.rate = rate || 0.94;
+            u.pitch = pitch || 1.18;
+            u.volume = 1;
+            var v = pickVoice(u.lang);
+            if (v) u.voice = v;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(u);
+        } catch (e) { }
+    }
+    function sayNumber(n) {
+        var w = WORDS[S.voice][n] || String(n);
+        if (S.voice === 'en') w = w.charAt(0).toUpperCase() + w.slice(1);
+        speak(w + '!', SAY_LANG[S.voice], 0.9, 1.2);
+    }
+    function praiseText() {
+        var ko = ['정답이야! 정말 잘했어!', '와, 대단해!', '최고야! 하나 더 해 볼까?'];
+        var en = ['Yes! Well done!', 'Wow, great job!', 'Awesome! Let\'s do another one.'];
+        var arr = (S.voice === 'en') ? en : ko;
+        return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    /* ==========================================================
+       5. 확정 흐름
+       ========================================================== */
+    function confirmed(n) {
+        if (S.mode === 'quiz' && S.quiz.answered) return;
+        S.num = n;
+        if (S.auto && S.mode !== 'quiz') {
+            var keys = STICKER_KEYS();
+            S.sticker = keys[(keys.indexOf(S.sticker) + 1) % keys.length];
+            lsSet('svl_fp_sticker', S.sticker);
+            paintChips();
+        }
+        paintNumber(true);
+        paintWord();
+        paintStickers();
+        if (S.mode === 'quiz') { quizAnswer(n); return; }
+        hintEl.textContent = '';
+        sfxChime();
+        sayNumber(n);
+    }
+
+    function ingest(dets, now) {
+        var hands = [], i;
+        var aspect = (video && video.videoWidth) ? (video.videoWidth / video.videoHeight) : 4 / 3;
+        for (i = 0; i < (dets || []).length; i++) {
+            var d = dets[i];
+            if (!d || !d.landmarks || d.landmarks.length < 21) continue;
+            var f = fingersOf(d.landmarks, aspect);
+            hands.push({ lm: d.landmarks, label: realHand(d.handed), fingers: f, count: countOf(f) });
+        }
+        S.hands = hands;
+        if (hands.length) S.lastSeen = now;
+        paintHands();
+
+        if (!hands.length) {
+            S.cand = null;
+            if (now - S.lastSeen > 260) setHint('showHand');
+            return;
+        }
+        setHint('');
+        var total = 0;
+        for (i = 0; i < hands.length; i++) total += hands[i].count;
+
+        if (S.cand === null || total !== S.cand) { S.cand = total; S.candSince = now; return; }
+        if (now - S.candSince >= STABLE_MS && total !== S.num) confirmed(total);
+    }
+
+    /* ==========================================================
+       6. 퀴즈
+       ========================================================== */
+    function newQuestion(force) {
+        var q = S.quiz, max = q.range, target = 0, guard = 0;
+        do {
+            target = 1 + Math.floor(Math.random() * max);
+            guard++;
+        } while (guard < 20 && max > 1 && target === q.target);
+        q.target = target;
+        var keys = STICKER_KEYS();
+        var pick = keys[Math.floor(Math.random() * keys.length)];
+        if (pick === q.sticker && keys.length > 1) pick = keys[(keys.indexOf(pick) + 1) % keys.length];
+        q.sticker = pick;
+        q.tries = 0;
+        q.answered = false;
+        S.num = null;
+        S.cand = null;
+        hintEl.textContent = '';
+        paintNumber(false);
+        paintWord();
+        paintQuiz();
+        if (force) { sfxTap(); speak(tr('새 문제!'), SAY_LANG[S.voice], 0.95, 1.2); }
+    }
+    function quizAnswer(n) {
+        var q = S.quiz;
+        if (q.answered) return;
+        if (n === q.target) { quizSuccess(); return; }
+        q.tries++;
+        if (q.tries === 1) {
+            hintEl.textContent = tr('조금 더! 다시 해 볼까?');
+            sfxNope();
+            cardEl.classList.remove('shake'); void cardEl.offsetWidth; cardEl.classList.add('shake');
+        } else if (q.tries === 2) {
+            hintEl.textContent = tr('같이 세어 볼까?');
+            speak(tr('{0}! 다시 한 번!', WORDS[S.voice][q.target]), SAY_LANG[S.voice], 0.9, 1.2);
+            sfxNope();
+        } else {
+            hintEl.textContent = tr('천천히, 다시 해 봐!');
+        }
+    }
+    function quizSuccess() {
+        var q = S.quiz;
+        q.answered = true;
+        q.score++;
+        paintQuiz();
+        hintEl.textContent = tr('정답! 🎉');
+        cardEl.classList.add('win');
+        setTimeout(function () { cardEl.classList.remove('win'); }, 1300);
+        sfxFanfare();
+        confettiBurst();
+        speak(praiseText(), SAY_LANG[S.voice], 0.95, 1.25);
+        setTimeout(function () { if (S.mode === 'quiz') newQuestion(false); }, 2600);
+    }
+
+    /* ==========================================================
+       7. 카메라 · MediaPipe
+       ========================================================== */
+    var stream = null, landmarker = null, loading = null, lastDetect = 0, lastDraw = 0;
+    var detFrames = 0, detErrors = 0;
+    var CDN = [
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+        'https://unpkg.com/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'
+    ];
+    var WASM = [
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+        'https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm'
+    ];
+    var MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+    function setCam(state) {
+        S.camState = state;
+        var msg = $('#camMsg'), ico = $('#camIco'), title = $('#camTitle'), sub = $('#camSub'), btn = $('#camBtn');
+        var stopBtn = $('#camStop');
+        var conf = {
+            idle: { ico: '📷', t: '카메라를 켜면 손가락을 읽어요', s: '영상은 이 기기 안에서만 쓰고 어디에도 보내지 않아요', b: '📷 카메라 켜기', show: true },
+            request: { ico: '📷', t: '카메라를 여는 중…', s: '잠시만 기다려 주세요', b: '', show: true },
+            loading: { ico: '😊', t: '손 인식 모델을 불러오는 중…', s: '처음 한 번만 받아 오면 다음부터는 빨라요', b: '', show: true },
+            live: { show: false },
+            denied: { ico: '🙈', t: '카메라 권한이 꺼져 있어요', s: '주소창의 카메라 아이콘에서 허용한 뒤 다시 시도해 주세요', b: '↻ 다시 시도', show: true },
+            busy: { ico: '🙈', t: '다른 앱이 카메라를 쓰고 있어요', s: '그 앱을 닫고 다시 시도해 주세요', b: '↻ 다시 시도', show: true },
+            nocam: { ico: '🎈', t: '이 기기에는 쓸 수 있는 카메라가 없어요', s: '아래 숫자를 눌러도 똑같이 놀 수 있어요', b: '', show: true },
+            modelerr: { ico: '🎈', t: '손 인식 모델을 불러오지 못했어요', s: '인터넷을 확인하거나, 아래 숫자를 눌러 놀아 주세요', b: '↻ 다시 시도', show: true },
+            error: { ico: '🎈', t: '카메라를 시작하지 못했어요', s: '잠시 뒤 다시 시도해 주세요', b: '↻ 다시 시도', show: true }
+        };
+        var c = conf[state] || conf.idle;
+        camWrap.classList.toggle('has-cam', state === 'live' || state === 'loading');
+        msg.hidden = !c.show;
+        if (c.show) {
+            ico.textContent = c.ico;
+            title.textContent = tr(c.t);
+            sub.textContent = c.s ? tr(c.s) : '';
+            btn.textContent = c.b;
+            btn.hidden = !c.b;
+        }
+        stopBtn.hidden = !(state === 'live' || state === 'modelerr');
+        if (state === 'live') setHint('showHand');
+    }
+
+    function explainCam(err) {
+        var n = (err && err.name) || '';
+        if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'denied';
+        if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'nocam';
+        if (n === 'NotReadableError' || n === 'TrackStartError') return 'busy';
+        return 'error';
+    }
+
+    function getLandmarker() {
+        if (landmarker) return Promise.resolve(landmarker);
+        if (loading) return loading;
+        loading = (async function () {
+            var mod = null, fileset = null, lastErr = null, i;
+            for (i = 0; i < CDN.length; i++) {
+                try { mod = await import(CDN[i]); break; } catch (e) { lastErr = e; }
+            }
+            if (!mod) throw (lastErr || new Error('mediapipe load failed'));
+            for (i = 0; i < WASM.length; i++) {
+                try { fileset = await mod.FilesetResolver.forVisionTasks(WASM[i]); break; } catch (e2) { lastErr = e2; }
+            }
+            if (!fileset) throw (lastErr || new Error('wasm load failed'));
+            var opt = {
+                baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
+                runningMode: 'VIDEO',
+                numHands: 2,
+                minHandDetectionConfidence: 0.3,
+                minHandPresenceConfidence: 0.3,
+                minTrackingConfidence: 0.35
+            };
+            try {
+                landmarker = await mod.HandLandmarker.createFromOptions(fileset, opt);
+            } catch (e3) {
+                opt.baseOptions.delegate = 'CPU';
+                landmarker = await mod.HandLandmarker.createFromOptions(fileset, opt);
+            }
+            return landmarker;
+        })().catch(function (err) {
+            loading = null;
+            throw err;
+        });
+        return loading;
+    }
+
+    async function startCamera() {
+        if (S.camOn || S.starting) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setCam('nocam'); return; }
+        S.starting = true;
+        setCam('request');
+        var st = null;
+        try {
+            st = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+                audio: false
+            });
+        } catch (err) {
+            S.starting = false;
+            setCam(explainCam(err));
+            return;
+        }
+        stream = st;
+        try { video.srcObject = st; } catch (e) { }
+        try { await video.play(); } catch (e) { }
+        video.muted = true;
+        S.camOn = true;
+        S.starting = false;
+        lsSet('svl_fp_cam', '1');
+        sizeCanvas();
+        setCam(landmarker ? 'live' : 'loading');
+        try {
+            await getLandmarker();
+            if (S.camOn) setCam('live');
+        } catch (err) {
+            if (S.camOn) setCam('modelerr');
+        }
+    }
+    function stopCamera() {
+        if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } }
+        stream = null;
+        try { video.srcObject = null; } catch (e) { }
+        S.camOn = false;
+        S.hands = [];
+        S.cand = null;
+        paintHands();
+        lsSet('svl_fp_cam', '0');
+        clearOverlay();
+        setCam('idle');
+        setHint('');
+    }
+
+    /* ==========================================================
+       8. 카메라 화면 위 랜드마크
+       ========================================================== */
+    var HAND_CONN = [
+        [0, 1], [1, 2], [2, 3], [3, 4],
+        [0, 5], [5, 6], [6, 7], [7, 8],
+        [5, 9], [9, 10], [10, 11], [11, 12],
+        [9, 13], [13, 14], [14, 15], [15, 16],
+        [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]
+    ];
+    var HAND_COLOR = ['#ff9fbe', '#6fe0c6'];
+
+    function sizeCanvas() {
+        if (!canvas) return;
+        var r = canvas.getBoundingClientRect();
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.max(1, Math.round((r.width || 320) * dpr));
+        canvas.height = Math.max(1, Math.round((r.height || 240) * dpr));
+        ctx = canvas.getContext('2d');
+    }
+    function clearOverlay() {
+        if (!ctx) return;
+        try { ctx.clearRect(0, 0, canvas.width, canvas.height); } catch (e) { }
+    }
+    function coverMap(W, H, vw, vh) {
+        if (!vw || !vh) return { ox: 0, oy: 0, dw: W, dh: H };
+        var s = Math.max(W / vw, H / vh);
+        var dw = vw * s, dh = vh * s;
+        return { ox: (W - dw) / 2, oy: (H - dh) / 2, dw: dw, dh: dh };
+    }
+    function drawOverlay() {
+        if (!ctx) return;
+        clearOverlay();
+        if (!S.camOn || !S.skel || !S.hands.length) return;
+        var m = coverMap(canvas.width, canvas.height, video.videoWidth, video.videoHeight);
+        var lw = Math.max(2, Math.round(canvas.width / 150));
+        for (var h = 0; h < S.hands.length; h++) {
+            var lm = S.hands[h].lm, col = HAND_COLOR[h % HAND_COLOR.length], i;
+            var pts = [];
+            for (i = 0; i < 21 && i < lm.length; i++) {
+                pts.push({ x: m.ox + lm[i].x * m.dw, y: m.oy + lm[i].y * m.dh });
+            }
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = lw;
+            ctx.globalAlpha = 0.92;
+            for (i = 0; i < HAND_CONN.length; i++) {
+                var a = pts[HAND_CONN[i][0]], b = pts[HAND_CONN[i][1]];
+                if (!a || !b) continue;
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            }
+            for (i = 0; i < pts.length; i++) {
+                var tip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = tip ? '#ffffff' : col;
+                ctx.beginPath();
+                ctx.arc(pts[i].x, pts[i].y, tip ? lw * 1.5 : lw * 1.05, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    /* ==========================================================
+       9. 컨페티
+       ========================================================== */
+    var ccv, ccx, parts = [], confRaf = 0;
+    var CONF_COLORS = ['#ff8fb1', '#ffc94d', '#6fe0c6', '#8fc6ff', '#b8a5ff', '#ffb38a'];
+    function confettiBurst() {
+        if (!ccv) return;
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        ccv.width = Math.round(window.innerWidth * dpr);
+        ccv.height = Math.round(window.innerHeight * dpr);
+        ccx = ccv.getContext('2d');
+        ccv.classList.add('on');
+        var cx = ccv.width / 2, cy = ccv.height * 0.34;
+        var n = window.innerWidth < 500 ? 70 : 110;
+        for (var i = 0; i < n; i++) {
+            var ang = (-Math.PI / 2) + (Math.random() - 0.5) * 2.5;
+            var sp = (0.35 + Math.random() * 0.75) * (ccv.width / 620);
+            parts.push({
+                x: cx + (Math.random() - 0.5) * ccv.width * 0.2,
+                y: cy,
+                vx: Math.cos(ang) * sp * 2.4,
+                vy: Math.sin(ang) * sp * 2.4 - 1.2,
+                r: (3 + Math.random() * 5) * dpr,
+                rot: Math.random() * Math.PI,
+                vr: (Math.random() - 0.5) * 0.28,
+                c: CONF_COLORS[(Math.random() * CONF_COLORS.length) | 0],
+                life: 0, max: 110 + Math.random() * 70,
+                star: Math.random() < 0.28
+            });
+        }
+        if (!confRaf) confRaf = requestAnimationFrame(confStep);
+    }
+    function confStep() {
+        confRaf = 0;
+        if (!ccx) return;
+        ccx.clearRect(0, 0, ccv.width, ccv.height);
+        var alive = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            p.life++;
+            p.vy += 0.12 * dpr;
+            p.vx *= 0.995;
+            p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+            if (p.life < p.max && p.y < ccv.height + 40) alive++;
+            ccx.save();
+            ccx.translate(p.x, p.y);
+            ccx.rotate(p.rot);
+            ccx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+            ccx.fillStyle = p.c;
+            if (p.star) {
+                ccx.beginPath();
+                for (var k = 0; k < 5; k++) {
+                    var a1 = (k * 4 * Math.PI) / 5 - Math.PI / 2;
+                    var a2 = a1 + (2 * Math.PI) / 5;
+                    ccx.lineTo(Math.cos(a1) * p.r * 1.7, Math.sin(a1) * p.r * 1.7);
+                    ccx.lineTo(Math.cos(a2) * p.r * 0.8, Math.sin(a2) * p.r * 0.8);
+                }
+                ccx.closePath(); ccx.fill();
+            } else {
+                ccx.fillRect(-p.r, -p.r * 0.55, p.r * 2, p.r * 1.1);
+            }
+            ccx.restore();
+        }
+        parts = parts.filter(function (p) { return p.life < p.max && p.y < ccv.height + 60; });
+        if (parts.length && alive) confRaf = requestAnimationFrame(confStep);
+        else { parts = []; ccv.classList.remove('on'); ccx.clearRect(0, 0, ccv.width, ccv.height); }
+    }
+
+    /* ==========================================================
+       10. 메인 루프
+       ========================================================== */
+    function detect(ts) {
+        var res = null;
+        detFrames++;
+        try { res = landmarker.detectForVideo(video, ts); } catch (e) { res = null; detErrors++; }
+        var dets = [], i;
+        if (res && res.landmarks) {
+            for (i = 0; i < res.landmarks.length; i++) {
+                var label = '';
+                try { label = (res.handednesses && res.handednesses[i] && res.handednesses[i][0] && res.handednesses[i][0].categoryName) || ''; } catch (e) { }
+                dets.push({ landmarks: res.landmarks[i], handed: label });
+            }
+        }
+        ingest(dets, ts);
+    }
+    function loop(ts) {
+        requestAnimationFrame(loop);
+        if (S.camOn && landmarker && !video.paused && video.readyState >= 2) {
+            if (ts - lastDetect > 33) { lastDetect = ts; detect(ts); }
+        }
+        if (ts - lastDraw > 66) { lastDraw = ts; drawOverlay(); if (S.camOn) sizeCanvasIfNeeded(); }
+        else if (!S.camOn) { /* 카메라 꺼짐: 그릴 것 없음 */ }
+    }
+    var lastCv = { w: 0, h: 0 };
+    function sizeCanvasIfNeeded() {
+        var r = canvas.getBoundingClientRect();
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var w = Math.round((r.width || 0) * dpr), h = Math.round((r.height || 0) * dpr);
+        if (w !== lastCv.w || h !== lastCv.h) { lastCv = { w: w, h: h }; sizeCanvas(); }
+    }
+
+    /* ==========================================================
+       11. 조작
+       ========================================================== */
+    function setMode(m) {
+        S.mode = (m === 'quiz') ? 'quiz' : 'free';
+        lsSet('svl_fp_mode', S.mode);
+        document.body.classList.toggle('mode-quiz', S.mode === 'quiz');
+        $('#modeFree').classList.toggle('on', S.mode === 'free');
+        $('#modeQuiz').classList.toggle('on', S.mode === 'quiz');
+        $('#modeFree').setAttribute('aria-selected', S.mode === 'free' ? 'true' : 'false');
+        $('#modeQuiz').setAttribute('aria-selected', S.mode === 'quiz' ? 'true' : 'false');
+        $('#rangeChips').hidden = (S.mode !== 'quiz');
+        S.num = null;
+        S.cand = null;
+        S.hands = [];
+        paintHands();
+        hintEl.textContent = '';
+        if (S.mode === 'quiz') newQuestion(false);
+        else { paintNumber(false); paintWord(); paintStickers(); paintQuiz(); }
+        sfxTap();
+    }
+    function padPress(n) {
+        if (S.mode === 'quiz' && S.quiz.answered) return;
+        S.cand = null;
+        S.num = n;
+        paintNumber(true);
+        paintWord();
+        paintStickers();
+        if (S.mode === 'quiz') { quizAnswer(n); return; }
+        sfxChime();
+        sayNumber(n);
+    }
+    function rotateSticker() {
+        var keys = STICKER_KEYS();
+        S.sticker = keys[(keys.indexOf(S.sticker) + 1) % keys.length];
+        lsSet('svl_fp_sticker', S.sticker);
+        paintChips();
+        paintStickers();
+    }
+    function applyDark() {
+        document.body.classList.toggle('dark', S.dark);
+        document.body.classList.toggle('dark-mode', S.dark);
+        var b = $('#theme-toggle');
+        if (b) { b.textContent = S.dark ? '☀️' : '🌙'; b.setAttribute('aria-pressed', S.dark ? 'true' : 'false'); }
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', S.dark ? '#161226' : '#fff4f8');
+        lsSet('svl_fp_dark', S.dark ? '1' : '0');
+    }
+
+    function bind() {
+        /* 모드 */
+        $('#modeFree').addEventListener('click', function () { setMode('free'); });
+        $('#modeQuiz').addEventListener('click', function () { setMode('quiz'); });
+        $('#quizSkip').addEventListener('click', function () { newQuestion(true); });
+
+        /* 숫자 판 */
+        var pad = $('#pad'), html = '';
+        for (var i = 0; i <= 10; i++) html += '<button type="button" data-n="' + i + '" aria-label="' + i + '">' + i + '</button>';
+        pad.innerHTML = html;
+        pad.addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-n]');
+            if (!b) return;
+            padPress(parseInt(b.getAttribute('data-n'), 10));
+        });
+
+        /* 카메라 */
+        $('#camBtn').addEventListener('click', function () { actx(); startCamera(); });
+        $('#camStop').addEventListener('click', stopCamera);
+        $('#skelBtn').addEventListener('click', function () {
+            S.skel = !S.skel;
+            this.setAttribute('aria-pressed', S.skel ? 'true' : 'false');
+            lsSet('svl_fp_skel', S.skel ? '1' : '0');
+            drawOverlay();
+        });
+
+        /* 읽기 */
+        $('#voiceChips').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-voice]');
+            if (!b) return;
+            S.voice = b.getAttribute('data-voice');
+            lsSet('svl_fp_voice', S.voice);
+            paintChips(); paintWord();
+            actx(); sfxTap();
+            if (S.num != null) sayNumber(S.num);
+        });
+        /* 그림 */
+        $('#stickerChips').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-sticker]');
+            if (!b) return;
+            var v = b.getAttribute('data-sticker');
+            if (v === 'auto') { S.auto = !S.auto; lsSet('svl_fp_auto', S.auto ? '1' : '0'); }
+            else { S.auto = false; lsSet('svl_fp_auto', '0'); S.sticker = v; lsSet('svl_fp_sticker', v); }
+            paintChips(); paintStickers();
+            sfxTap();
+        });
+        /* 퀴즈 범위 */
+        $('#rangeChips').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-range]');
+            if (!b) return;
+            S.quiz.range = parseInt(b.getAttribute('data-range'), 10) === 10 ? 10 : 5;
+            lsSet('svl_fp_range', String(S.quiz.range));
+            paintChips();
+            if (S.mode === 'quiz') newQuestion(true);
+        });
+        /* 소리 */
+        $('#soundBtn').addEventListener('click', function () {
+            S.sound = !S.sound;
+            lsSet('svl_fp_sound', S.sound ? '1' : '0');
+            paintSound();
+            if (S.sound) { actx(); sfxTap(); if (S.num != null) sayNumber(S.num); }
+            else if (ttsOK) { try { window.speechSynthesis.cancel(); } catch (e) { } }
+        });
+        /* 처음부터 */
+        $('#resetBtn').addEventListener('click', function () {
+            S.quiz.score = 0;
+            S.num = null;
+            S.cand = null;
+            hintEl.textContent = '';
+            if (S.mode === 'quiz') newQuestion(true);
+            else { paintNumber(false); paintWord(); paintStickers(); }
+            paintQuiz();
+            sfxTap();
+        });
+        /* 야간 모드 */
+        $('#theme-toggle').addEventListener('click', function () { S.dark = !S.dark; applyDark(); });
+
+        /* 언어가 바뀌면 화면의 동적 문구를 다시 칠한다 */
+        document.addEventListener('svl:lang', function () { paintAll(); setCam(S.camState); });
+        window.addEventListener('resize', function () { sizeCanvas(); });
+        window.addEventListener('orientationchange', function () { setTimeout(sizeCanvas, 320); });
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) { S.cand = null; }
+            else { lastDetect = 0; sizeCanvas(); }
+        });
+    }
+
+    /* ==========================================================
+       12. 시작
+       ========================================================== */
+    function boot() {
+        bigEl = $('#bigNum'); wordEl = $('#bigWord'); stickersEl = $('#stickers');
+        badgeEl = $('#handBadges'); hintEl = $('#hintLine'); cardEl = $('#numCard'); taDaEl = $('#taDa');
+        quizPanel = $('#quizPanel'); quizQ = $('#quizQ'); quizGroup = $('#quizGroup'); quizScore = $('#quizScore');
+        camWrap = $('#camWrap'); video = $('#cam'); canvas = $('#overlay'); ccv = $('#confetti');
+        canvas.width = 1; canvas.height = 1;
+        ctx = canvas.getContext('2d');
+
+        bind();
+        applyDark();
+        $('#skelBtn').setAttribute('aria-pressed', S.skel ? 'true' : 'false');
+        paintAll();
+        setCam('idle');
+        if (S.mode === 'quiz') {
+            document.body.classList.add('mode-quiz');
+            $('#modeFree').classList.remove('on'); $('#modeQuiz').classList.add('on');
+            $('#modeFree').setAttribute('aria-selected', 'false'); $('#modeQuiz').setAttribute('aria-selected', 'true');
+            $('#rangeChips').hidden = false;
+            newQuestion(false);
+        }
+        sizeCanvas();
+        requestAnimationFrame(loop);
+        if (ls('svl_fp_cam', '0') === '1') setTimeout(function () { startCamera(); }, 500);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+
+    /* ==========================================================
+       13. 실측·점검용 (화면에는 보이지 않음)
+       ========================================================== */
+    window.__fingerPlay = {
+        fingersOf: fingersOf,
+        countHand: function (lm, aspect) { return countOf(fingersOf(lm, aspect)); },
+        feed: function (dets, ts) { ingest(dets || [], ts || performance.now()); },
+        tap: function (n) { padPress(n); },
+        setMode: setMode,
+        newQuestion: function () { newQuestion(false); },
+        stop: stopCamera,
+        state: function () {
+            return {
+                mode: S.mode, num: S.num, cand: S.cand, voice: S.voice, sound: S.sound,
+                sticker: S.sticker, quiz: { target: S.quiz.target, score: S.quiz.score, tries: S.quiz.tries, answered: S.quiz.answered, range: S.quiz.range },
+                hands: S.hands.map(function (h) { return { label: h.label, count: h.count, fingers: h.fingers }; }),
+                camState: S.camState, camOn: S.camOn, big: bigEl ? bigEl.textContent : '',
+                model: !!landmarker, detFrames: detFrames, detErrors: detErrors,
+                word: wordEl ? wordEl.textContent : '', hint: hintEl ? hintEl.textContent : '',
+                question: quizQ ? quizQ.textContent : '',
+                stickers: stickersEl ? stickersEl.children.length : 0,
+                lang: (window.SVL_I18N && SVL_I18N.lang) ? SVL_I18N.lang() : 'ko'
+            };
+        }
+    };
+})();
+</script>
+</body>
+</html>

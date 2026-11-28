@@ -4080,3 +4080,67 @@ Object.assign(window.SVL_I18N_DICT, {
   "예시 1 · 3D 가상실험": ["Example 1 · 3D virtual lab", "例1・3D仮想実験", "示例 1 · 3D 虚拟实验", "Ejemplo 1 · laboratorio 3D"],
   "예시 2 · 교실·업무 웹앱": ["Example 2 · classroom web app", "例2・教室・業務Webアプリ", "示例 2 · 教室网页应用", "Ejemplo 2 · web de aula"]
 });
+
+/* 손가락 숫자 놀이(class/finger_number_play.html) — 아이 숫자 학습 · 손가락 인식 */
+Object.assign(window.SVL_I18N_DICT, {
+  "손가락 숫자 놀이": ["Finger Number Play", "ゆび数字あそび", "手指数字游戏", "Juego de números con los dedos"],
+  "손가락을 펴서 카메라에 보여 주면 숫자가 짠! 나타나요. 두 손을 모으면 10까지, 주먹은 0이에요.": ["Show your fingers to the camera and the number pops up — ta-da! Two hands count up to 10, and a fist is 0.", "指を広げてカメラに見せると、数字がじゃーん！と出ます。両手で10まで、ぐーは0です。", "把手指伸给相机看，数字就会“当！”地出现。两只手能数到10，握拳是0。", "Muestra los dedos a la cámara y el número aparece ¡tachán! Con las dos manos llegas a 10, y el puño es 0."],
+  "🎨 자유 놀이": ["🎨 Free play", "🎨 じゆうあそび", "🎨 自由玩", "🎨 Juego libre"],
+  "🎯 숫자 퀴즈": ["🎯 Number quiz", "🎯 数字クイズ", "🎯 数字问答", "🎯 Quiz de números"],
+  "짠!": ["Ta-da!", "じゃーん！", "当！", "¡Tachán!"],
+  "손가락으로 만들어 볼까?": ["Can you make it with your fingers?", "指でつくってみよう？", "用手指比一比吧？", "¿Lo haces con los dedos?"],
+  "손가락으로 만들어 봐!": ["Make it with your fingers!", "指でつくってみて！", "用手指比出来吧！", "¡Hazlo con los dedos!"],
+  "카메라를 켜면 손가락을 읽어요": ["Turn on the camera to read your fingers", "カメラをオンにすると指を読み取ります", "打开相机就能读取手指", "Enciende la cámara para leer los dedos"],
+  "영상은 이 기기 안에서만 쓰고 어디에도 보내지 않아요": ["The video stays on this device — it is never sent anywhere", "映像はこの端末内だけで使い、どこにも送りません", "影像只在这台设备内使用，不会发送到任何地方", "El vídeo se queda en este dispositivo y no se envía a ninguna parte"],
+  "📷 카메라 켜기": ["📷 Turn on camera", "📷 カメラをオン", "📷 打开相机", "📷 Encender cámara"],
+  "카메라를 여는 중…": ["Opening the camera…", "カメラを開いています…", "正在打开相机…", "Abriendo la cámara…"],
+  "손 인식 모델을 불러오는 중…": ["Loading the hand model…", "手の認識モデルを読み込み中…", "正在加载手部识别模型…", "Cargando el modelo de manos…"],
+  "처음 한 번만 받아 오면 다음부터는 빨라요": ["It downloads once, then it is quick", "最初の一度だけ読み込めば、次からは速いです", "只需第一次下载，之后会很快", "Solo se descarga una vez y luego va rápido"],
+  "카메라 권한이 꺼져 있어요": ["Camera permission is off", "カメラの許可がオフです", "相机权限已关闭", "El permiso de cámara está desactivado"],
+  "주소창의 카메라 아이콘에서 허용한 뒤 다시 시도해 주세요": ["Allow it from the camera icon in the address bar, then try again", "アドレスバーのカメラアイコンで許可してから再度お試しください", "请在地址栏的相机图标中允许后重试", "Permítelo desde el icono de la cámara y vuelve a intentarlo"],
+  "↻ 다시 시도": ["↻ Try again", "↻ もう一度", "↻ 重试", "↻ Reintentar"],
+  "다른 앱이 카메라를 쓰고 있어요": ["Another app is using the camera", "他のアプリがカメラを使っています", "其他应用正在使用相机", "Otra aplicación está usando la cámara"],
+  "그 앱을 닫고 다시 시도해 주세요": ["Close that app and try again", "そのアプリを閉じて再度お試しください", "请关闭该应用后重试", "Cierra esa aplicación y vuelve a intentarlo"],
+  "이 기기에는 쓸 수 있는 카메라가 없어요": ["This device has no usable camera", "この端末には使えるカメラがありません", "这台设备没有可用的相机", "Este dispositivo no tiene cámara utilizable"],
+  "아래 숫자를 눌러도 똑같이 놀 수 있어요": ["Tap the numbers below to play anyway", "下の数字を押しても同じように遊べます", "点下面的数字也能一样玩", "Toca los números de abajo y juega igual"],
+  "손 인식 모델을 불러오지 못했어요": ["Could not load the hand model", "手の認識モデルを読み込めませんでした", "无法加载手部识别模型", "No se pudo cargar el modelo de manos"],
+  "인터넷을 확인하거나, 아래 숫자를 눌러 놀아 주세요": ["Check your connection, or tap the numbers below", "インターネットを確認するか、下の数字で遊んでください", "请检查网络，或点下面的数字来玩", "Revisa la conexión o toca los números de abajo"],
+  "카메라를 시작하지 못했어요": ["Could not start the camera", "カメラを起動できませんでした", "无法启动相机", "No se pudo iniciar la cámara"],
+  "잠시 뒤 다시 시도해 주세요": ["Please try again in a moment", "しばらくしてから再度お試しください", "请稍后再试", "Inténtalo de nuevo en un momento"],
+  "손바닥을 카메라에 보여 주세요": ["Show your palm to the camera", "手のひらをカメラに見せてね", "把手掌给相机看", "Muestra la palma a la cámara"],
+  "손 점 보기": ["Show hand points", "手の点を表示", "显示手部点", "Mostrar puntos de la mano"],
+  "카메라 끄기": ["Turn off camera", "カメラをオフ", "关闭相机", "Apagar cámara"],
+  "카메라 없이 눌러 보기": ["Tap instead of using the camera", "カメラなしで押して遊ぶ", "不用相机，点着玩", "Toca sin cámara"],
+  "놀이 모드": ["Play mode", "あそびモード", "玩法模式", "Modo de juego"],
+  "숫자 읽기": ["Read numbers", "数字の読み方", "数字读法", "Lectura de números"],
+  "🔈 읽기": ["🔈 Read", "🔈 読み", "🔈 读法", "🔈 Leer"],
+  "하나·둘·셋": ["hana·dul·set", "ハナ・ドゥル・セッ", "hana·dul·set", "hana·dul·set"],
+  "일·이·삼": ["il·i·sam", "イル・イ・サム", "il·i·sam", "il·i·sam"],
+  "🧸 그림": ["🧸 Pictures", "🧸 絵", "🧸 图案", "🧸 Dibujos"],
+  "그림 자동 바꾸기": ["Change the picture automatically", "絵を自動で切り替え", "自动更换图案", "Cambiar el dibujo automáticamente"],
+  "퀴즈 범위": ["Quiz range", "クイズの範囲", "问答范围", "Rango del quiz"],
+  "🎯 범위": ["🎯 Range", "🎯 範囲", "🎯 范围", "🎯 Rango"],
+  "🔊 소리 켬": ["🔊 Sound on", "🔊 音オン", "🔊 声音开", "🔊 Sonido on"],
+  "🔇 소리 끔": ["🔇 Sound off", "🔇 音オフ", "🔇 声音关", "🔇 Sonido off"],
+  "왼손": ["Left hand", "左手", "左手", "Mano izquierda"],
+  "손": ["Hand", "手", "手", "Mano"],
+  "새 문제!": ["New question!", "新しい問題！", "新题目！", "¡Nueva pregunta!"],
+  "조금 더! 다시 해 볼까?": ["Almost! Try again?", "もう少し！もう一度やってみよう？", "差一点！再试一次？", "¡Casi! ¿Lo intentas otra vez?"],
+  "같이 세어 볼까?": ["Let's count together", "いっしょに数えてみよう", "一起数一数吧", "¿Contamos juntos?"],
+  "{0}! 다시 한 번!": ["{0}! One more time!", "{0}！もう一度！", "{0}！再来一次！", "¡{0}! ¡Otra vez!"],
+  "천천히, 다시 해 봐!": ["Slowly, try again!", "ゆっくり、もう一度！", "慢慢来，再试一次！", "Despacio, ¡inténtalo otra vez!"],
+  "정답! 🎉": ["Correct! 🎉", "正解！🎉", "答对了！🎉", "¡Correcto! 🎉"],
+  "{0} 딸기 {1}개를 손가락으로 만들어 볼까?": ["{0} Can you make {1} with your fingers?", "{0} 指で{1}つくれる？", "{0} 用小手比出 {1} 个吧？", "{0} ¿Puedes hacer {1} con los dedos?"],
+  "{0} 별 {1}개를 손가락으로 만들어 볼까?": ["{0} Can you make {1} with your fingers?", "{0} 指で{1}つくれる？", "{0} 用小手比出 {1} 个吧？", "{0} ¿Puedes hacer {1} con los dedos?"],
+  "{0} 병아리 {1}마리를 손가락으로 만들어 볼까?": ["{0} Can you make {1} with your fingers?", "{0} 指で{1}つくれる？", "{0} 用小手比出 {1} 个吧？", "{0} ¿Puedes hacer {1} con los dedos?"],
+  "{0} 공룡 {1}마리를 손가락으로 만들어 볼까?": ["{0} Can you make {1} with your fingers?", "{0} 指で{1}つくれる？", "{0} 用小手比出 {1} 个吧？", "{0} ¿Puedes hacer {1} con los dedos?"],
+  "딸기": ["Strawberry", "いちご", "草莓", "Fresa"],
+  "병아리": ["Chick", "ひよこ", "小鸡", "Pollito"],
+  "공룡": ["Dinosaur", "きょうりゅう", "恐龙", "Dinosaurio"]
+});
+
+/* 손가락 숫자 놀이 — 제목·그림 묶음 이름 */
+Object.assign(window.SVL_I18N_DICT, {
+  "손가락 숫자 놀이 · Science Virtual LAB": ["Finger Number Play · Science Virtual LAB", "ゆび数字あそび・Science Virtual LAB", "手指数字游戏 · Science Virtual LAB", "Juego de números con los dedos · Science Virtual LAB"],
+  "그림": ["Pictures", "絵", "图案", "Dibujos"]
+});
