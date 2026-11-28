@@ -14,6 +14,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
 <style>
 /* ============================================================
    Science Virtual LAB — 공통 기반 스타일 (base.css)
@@ -935,6 +936,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    SVLReal.init(renderer);
 
     var controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -980,8 +982,38 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     scene.add(groupLeaf);
 
     var LEAF_RX = 3.1, LEAF_RY = 0.52, LEAF_RZ = 2.1;
-    var leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8f56, roughness: 0.8, metalness: 0.0 });
-    var leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 36), leafMat);
+    var STOMA_POS = [[-0.95, 0.15], [0.35, -0.62], [1.15, 0.55]];
+    /* 현미경으로 본 잎 표피: 직소 퍼즐처럼 물결치는 세포벽 (공변세포 자리는 비워 둔다) */
+    function epidermisTexture() {
+        var N = 512, PTS = 70, pts = [], r = SVLReal.rng(17), i;
+        while (pts.length < PTS) {
+            var px = r() * N, pz = r() * N, ok = true;
+            for (i = 0; i < STOMA_POS.length; i++) {
+                var sx = (STOMA_POS[i][0] / LEAF_RX + 1) / 2 * N, sz = (STOMA_POS[i][1] / LEAF_RZ + 1) / 2 * N;
+                if ((px - sx) * (px - sx) + (pz - sz) * (pz - sz) < 30 * 30) ok = false;
+            }
+            if (ok) pts.push([px, pz]);
+        }
+        var nz = SVLReal.noise(N, N, [[24, 0.6], [64, 0.4]], 18);
+        return SVLReal.paint(N, N, function (x, y) {
+            var wx = x + Math.sin(y * 0.11) * 4 + Math.sin(y * 0.29 + 1) * 2, wy = y + Math.sin(x * 0.13) * 4 + Math.sin(x * 0.31 + 2) * 2;   // 물결치는 세포벽
+            var d1 = 1e9, d2 = 1e9;
+            for (var k = 0; k < pts.length; k++) { var dx = wx - pts[k][0], dy = wy - pts[k][1], d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+            var edge = Math.sqrt(d2) - Math.sqrt(d1), n = nz[y * N + x];
+            var wall = edge < 2.2 ? 1 : edge < 4 ? (4 - edge) / 1.8 : 0;
+            var cell = 0.9 + 0.1 * Math.min(1, edge / 18);                       // 세포 가운데가 살짝 볼록
+            var rr = (118 + n * 20) * cell, gg = (176 + n * 18) * cell, bb = (112 + n * 14) * cell;
+            return [rr * (1 - wall * 0.45), gg * (1 - wall * 0.35), bb * (1 - wall * 0.45)];
+        });
+    }
+    var epiTex = SVLReal.tex(epidermisTexture());
+    var leafMat = new THREE.MeshPhysicalMaterial({ map: epiTex, bumpMap: epiTex, bumpScale: 0.02, color: 0xaebfa6, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.35, metalness: 0.0 });   // 큐티클층 광택
+    var leafGeo = new THREE.SphereGeometry(1, 56, 36);
+    (function planarUV() {                                                   // 위에서 내려다본 평면 투영 UV
+        var pos = leafGeo.attributes.position, uv = leafGeo.attributes.uv;
+        for (var i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 1) / 2, 1 - (pos.getZ(i) + 1) / 2);
+    })();
+    var leaf = new THREE.Mesh(leafGeo, leafMat);
     leaf.scale.set(LEAF_RX, LEAF_RY, LEAF_RZ);
     leaf.position.y = 0.0;
     leaf.castShadow = true;
@@ -997,9 +1029,9 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     /* 표피 세포(볼록한 세포) */
     var cellMat = new THREE.MeshStandardMaterial({ color: 0x469a60, roughness: 0.88, metalness: 0.0 });
     var cellGeo = new THREE.SphereGeometry(1, 14, 10);
-    var STOMA_POS = [[-0.95, 0.15], [0.35, -0.62], [1.15, 0.55]];
 
     (function buildEpidermis() {
+        return;   // 표피 세포는 이제 잎 표면 질감(직소 퍼즐 모양 세포벽)으로 보여 준다
         var placed = 0, tries = 0;
         while (placed < 74 && tries < 900) {
             tries++;
@@ -1038,10 +1070,20 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         pore.position.y = 0.012;
         g.add(pore);
 
-        var guardMat = new THREE.MeshStandardMaterial({ color: 0x2f8f52, roughness: 0.55, metalness: 0.05 });
-        var geo = new THREE.SphereGeometry(1, 20, 14);
+        var guardMat = new THREE.MeshPhysicalMaterial({ color: 0x3f9a55, roughness: 0.35, clearcoat: 0.6, metalness: 0.0, transparent: true, opacity: 0.92 });
+        var geo = new THREE.SphereGeometry(1, 24, 16);
         var left = new THREE.Mesh(geo, guardMat);
         var right = new THREE.Mesh(geo, guardMat);
+        // 공변세포 속 엽록체 (표피 세포와 달리 공변세포에만 있다)
+        var chloroMat = new THREE.MeshStandardMaterial({ color: 0x1f6b2c, roughness: 0.5 });
+        [left, right].forEach(function (gc) {
+            for (var c = 0; c < 6; c++) {
+                var ch = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), chloroMat);
+                ch.scale.set(1, 0.6, 1.4);
+                ch.position.set((Math.random() - 0.5) * 0.6, 0.55, (c / 5 - 0.5) * 1.5);
+                gc.add(ch);
+            }
+        });
         left.scale.set(0.20, 0.12, 0.52);
         right.scale.set(0.20, 0.12, 0.52);
         left.castShadow = true;
