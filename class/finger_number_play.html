@@ -147,7 +147,9 @@ body.mode-quiz .fp-stickers{display:none}
 .fp-cam{position:relative;overflow:hidden;border-radius:26px;min-height:210px;background:#241d33;
   border:1px solid rgba(255,255,255,.55); box-shadow:var(--shadow); display:flex;align-items:center;justify-content:center}
 body.fp.dark .fp-cam{border-color:#3a3252}
-.fp-cam video,.fp-cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.fp-cam video,.fp-cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:none}
+/* 전면 카메라일 때만 거울처럼 좌우 반전, 후면은 정방향 */
+.fp-cam.mirror video,.fp-cam.mirror canvas{transform:scaleX(-1)}
 .fp-cam canvas{pointer-events:none;z-index:2}
 .fp-cam.has-cam{border-color:rgba(255,143,177,.55)}
 .fp-cam-msg{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:16px;text-align:center;color:#f6eefb;
@@ -164,6 +166,9 @@ body.fp.dark .fp-cam{border-color:#3a3252}
 .fp-cam.has-cam .fp-live{display:inline-flex}
 .fp-live i{width:6px;height:6px;border-radius:50%;background:#5ff3c0;box-shadow:0 0 0 0 rgba(95,243,192,.6);animation:livePulse 1.6s infinite}
 @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(95,243,192,.55)}70%{box-shadow:0 0 0 7px rgba(95,243,192,0)}100%{box-shadow:0 0 0 0 rgba(95,243,192,0)}}
+.fp-cam-side{position:absolute;left:11px;top:38px;z-index:4;display:none;padding:3px 9px;border-radius:999px;
+  background:rgba(24,18,38,.55);color:#fff;font-size:10px;font-weight:900;letter-spacing:.2px;backdrop-filter:blur(6px)}
+.fp-cam.has-cam .fp-cam-side{display:inline-block}
 .fp-cam-tools{position:absolute;right:9px;top:9px;z-index:5;display:flex;flex-direction:column;gap:6px}
 .fp-ctool{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(28,22,44,.55);color:#fff;
   font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
@@ -309,9 +314,11 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
       <canvas id="overlay" aria-hidden="true"></canvas>
       <span class="fp-live"><i></i>LIVE</span>
       <div class="fp-cam-tools">
+        <button class="fp-ctool" id="camFlip" type="button" aria-pressed="false" title="후면 카메라로 전환" aria-label="후면 카메라로 전환" hidden>🔄</button>
         <button class="fp-ctool" id="skelBtn" type="button" aria-pressed="true" title="손 점 보기" aria-label="손 점 보기">✋</button>
         <button class="fp-ctool" id="camStop" type="button" title="카메라 끄기" aria-label="카메라 끄기" hidden>⏹</button>
       </div>
+      <span class="fp-cam-side" id="camSide">전면 카메라</span>
       <div class="fp-cam-msg" id="camMsg">
         <div class="ico" id="camIco">📷</div>
         <p id="camTitle">카메라를 켜면 손가락을 읽어요</p>
@@ -390,6 +397,8 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
         cand: null, candSince: 0,
         hands: [], lastSeen: 0,
         camOn: false, starting: false, camState: 'idle',
+        facing: ls('svl_fp_facing', 'user') === 'environment' ? 'environment' : 'user',
+        facingActual: '',
         quiz: {
             target: 0, sticker: 'berry', score: 0, tries: 0, answered: true,
             range: parseInt(ls('svl_fp_range', '5'), 10) === 10 ? 10 : 5
@@ -463,8 +472,9 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
         return out;
     }
     function countOf(f) { return f.thumb + f.index + f.middle + f.ring + f.pinky; }
-    /* MediaPipe 의 손 구분은 '거울로 본 셀피 영상' 기준이라, 반전 없이 넣은 전면 카메라
-       영상에서는 실제 손과 반대로 나온다. 그래서 뒤집어 실제 손으로 맞춘다. */
+    /* MediaPipe 의 손 구분은 '거울로 본 셀피 영상' 기준이라, 반전 없이 넣은 카메라
+       영상에서는 실제 손과 반대로 나온다. 전면·후면 모두 원본 프레임을 그대로 넣고
+       화면 반전은 CSS 로만 하므로, 두 경우 모두 뒤집어 실제 손으로 맞춘다. */
     function realHand(label) {
         if (label === 'Left') return 'right';
         if (label === 'Right') return 'left';
@@ -578,51 +588,192 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
     /* ==========================================================
        4. 소리 · 목소리
        ========================================================== */
-    var AC = null;
+    /* ------------------------------------------
+       신스 엔진
+       · FM/배음 벨·마림바에 짧은 말렛(노이즈)을 얹어 맑고 둥근 음색
+       · 로우패스 스윕 + 스테레오 팬 + 에코 딜레이 + 짧은 리버브
+       · 끝에 리미터를 두어 팡파르에서 여러 음이 겹쳐도 찢어지지 않음
+       ------------------------------------------ */
+    var AC = null, BUS = null;
+    function hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+    function makeImpulse(sec, decay) {
+        var n = Math.max(64, Math.floor(AC.sampleRate * sec));
+        var buf = AC.createBuffer(2, n, AC.sampleRate), ch, i, t, d;
+        for (ch = 0; ch < 2; ch++) {
+            d = buf.getChannelData(ch);
+            for (i = 0; i < n; i++) {
+                t = i / n;
+                d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < 48 ? i / 48 : 1);
+            }
+        }
+        return buf;
+    }
+
+    function buildBus() {
+        var b = {};
+        b.out = AC.createGain(); b.out.gain.value = 0.85;
+        var lim = AC.createDynamicsCompressor();
+        lim.threshold.value = -15; lim.knee.value = 20; lim.ratio.value = 4;
+        lim.attack.value = 0.004; lim.release.value = 0.22;
+        b.out.connect(lim); lim.connect(AC.destination);
+
+        /* 에코: 0.3초 간격 반복, 피드백마다 로우패스를 거쳐 은은하게 */
+        b.echoIn = AC.createGain(); b.echoIn.gain.value = 1;
+        var dl = AC.createDelay(1.0); dl.delayTime.value = 0.3;
+        var fb = AC.createGain(); fb.gain.value = 0.3;
+        var elp = AC.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 2200;
+        b.echoIn.connect(dl); dl.connect(elp); elp.connect(b.out); elp.connect(fb); fb.connect(dl);
+
+        /* 리버브: 1.5초 노이즈 임펄스 */
+        b.revIn = AC.createGain(); b.revIn.gain.value = 1;
+        b.rev = AC.createConvolver();
+        try { b.rev.buffer = makeImpulse(1.5, 2.6); } catch (e) { }
+        var revOut = AC.createGain(); revOut.gain.value = 0.7;
+        b.revIn.connect(b.rev); b.rev.connect(revOut); revOut.connect(b.out);
+
+        BUS = b;
+        return BUS;
+    }
+
     function actx() {
         var C = window.AudioContext || window.webkitAudioContext;
         if (!C) return null;
         if (!AC) { try { AC = new C(); } catch (e) { return null; } }
-        if (AC.state === 'suspended') { try { AC.resume(); } catch (e) { } }
+        if (AC.state === 'suspended') { try { var pr = AC.resume(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } }
+        if (!BUS) { try { buildBus(); } catch (e) { BUS = null; } }
         return AC;
     }
-    function beep(freq, when, dur, type, vol, slideTo) {
-        var c = AC; if (!c) return;
-        var o = c.createOscillator(), g = c.createGain();
-        o.type = type || 'sine';
-        o.frequency.setValueAtTime(freq, when);
-        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
-        g.gain.setValueAtTime(0.0001, when);
-        g.gain.exponentialRampToValueAtTime(vol || 0.14, when + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-        o.connect(g); g.connect(c.destination);
-        o.start(when); o.stop(when + dur + 0.03);
+
+    function route(node, at, opt) {
+        opt = opt || {};
+        var tail = node;
+        if (AC.createStereoPanner) {
+            var p = AC.createStereoPanner();
+            var pv = (opt.pan == null) ? 0 : Math.max(-1, Math.min(1, opt.pan));
+            if (p.pan.setValueAtTime) p.pan.setValueAtTime(pv, at); else p.pan.value = pv;
+            node.connect(p); tail = p;
+        }
+        tail.connect(BUS.out);
+        if (opt.echo) { var e = AC.createGain(); e.gain.value = opt.echo; tail.connect(e); e.connect(BUS.echoIn); }
+        if (opt.rev) { var r = AC.createGain(); r.gain.value = opt.rev; tail.connect(r); r.connect(BUS.revIn); }
+        return tail;
     }
+
+    /* 말렛이 부딪히는 아주 짧은 공기 소리 */
+    function noiseHit(at, vol, pan) {
+        var n = Math.max(32, Math.floor(AC.sampleRate * 0.05));
+        var buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0), i;
+        for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+        var src = AC.createBufferSource(); src.buffer = buf;
+        var hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
+        var g = AC.createGain();
+        g.gain.setValueAtTime(Math.max(0.0002, vol), at);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+        src.connect(hp); hp.connect(g);
+        route(g, at, { pan: pan, rev: 0.18 });
+        src.start(at); src.stop(at + 0.07);
+    }
+
+    /* 벨·마림바 기본 음: 배음(parts) → 엔벨로프 → 로우패스 스윕 → 팬·잔향 */
+    function bell(freq, at, opt) {
+        opt = opt || {};
+        if (!AC || !BUS) return null;
+        var dur = opt.dur || 0.5, peak = (opt.gain == null ? 0.12 : opt.gain);
+        var a = Math.max(0.004, opt.attack == null ? 0.006 : opt.attack);
+        var g = AC.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0004, peak), at + a);
+        if (opt.hold) g.gain.setValueAtTime(Math.max(0.0004, peak), at + a + opt.hold);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+
+        var lp = AC.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(opt.cutoff || 9000, at);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(200, opt.sweep || 2800), at + dur * 0.75);
+        lp.Q.value = 0.5;
+        g.connect(lp);
+        route(lp, at, opt);
+
+        var parts = opt.parts || [
+            { type: 'sine', ratio: 1, gain: 1 },
+            { type: 'sine', ratio: 2.01, gain: 0.3, detune: 5 },
+            { type: 'triangle', ratio: 3.98, gain: 0.1, detune: -6 }
+        ];
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            var o = AC.createOscillator(), og = AC.createGain();
+            o.type = p.type || 'sine';
+            o.frequency.setValueAtTime(freq * (p.ratio || 1), at);
+            if (p.detune && o.detune && o.detune.setValueAtTime) o.detune.setValueAtTime(p.detune, at);
+            og.gain.value = (p.gain == null ? 1 : p.gain);
+            o.connect(og); og.connect(g);
+            o.start(at); o.stop(at + dur + 0.06);
+        }
+        if (opt.mallet) noiseHit(at, opt.mallet, opt.pan || 0);
+        return g;
+    }
+
+    /* 첫 터치에서 iOS 오디오 잠금을 무음 버퍼로도 한 번 더 풀어 준다 */
+    var primed = false;
+    function primeAudio() {
+        if (primed) return;
+        var c = actx(); if (!c) return;
+        try {
+            var b = c.createBuffer(1, 1, c.sampleRate);
+            var s = c.createBufferSource(); s.buffer = b;
+            s.connect(c.destination); s.start(0);
+            primed = true;
+        } catch (e) { }
+    }
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+        document.addEventListener(ev, primeAudio, { passive: true });
+    });
+
+    /* '짠!' — 숫자가 확정될 때 올라가는 반짝임 */
     function sfxChime() {
         if (!S.sound) return;
-        var c = actx(); if (!c) return;
-        var t = c.currentTime + 0.01;
-        beep(988, t, 0.10, 'triangle', 0.16);
-        beep(1319, t + 0.09, 0.16, 'triangle', 0.14);
-        beep(1976, t + 0.19, 0.24, 'sine', 0.09);
+        var c = actx(); if (!c || !BUS) return;
+        var t = c.currentTime + 0.02;
+        bell(hz(60), t, { dur: 0.5, gain: 0.07, cutoff: 2000, sweep: 800, parts: [{ type: 'sine', ratio: 1, gain: 1 }, { type: 'sine', ratio: 2, gain: 0.22 }] });
+        bell(hz(84), t + 0.015, { dur: 0.5, gain: 0.12, pan: -0.2, echo: 0.16, rev: 0.3, mallet: 0.026 });
+        bell(hz(88), t + 0.1, { dur: 0.55, gain: 0.11, pan: 0.04, echo: 0.16, rev: 0.32, mallet: 0.026 });
+        bell(hz(91), t + 0.185, { dur: 1.05, gain: 0.13, pan: 0.2, echo: 0.2, rev: 0.38, mallet: 0.03 });
+        bell(hz(96), t + 0.3, { dur: 1.4, gain: 0.045, pan: 0.32, echo: 0.28, rev: 0.5, cutoff: 14000, sweep: 6000 });
     }
+    /* 버튼·말 선택 같은 UI 피드백 */
     function sfxTap() {
         if (!S.sound) return;
-        var c = actx(); if (!c) return;
-        beep(720, c.currentTime + 0.005, 0.07, 'triangle', 0.10);
+        var c = actx(); if (!c || !BUS) return;
+        bell(hz(84), c.currentTime + 0.005, { dur: 0.2, gain: 0.06, cutoff: 8000, sweep: 2600, pan: (Math.random() - 0.5) * 0.4, rev: 0.16, mallet: 0.01 });
     }
+    /* 살짝 내려앉는 부드러운 나무 소리 — 아기를 놀래지 않게 */
     function sfxNope() {
         if (!S.sound) return;
-        var c = actx(); if (!c) return;
-        beep(392, c.currentTime + 0.01, 0.14, 'sine', 0.11, 330);
+        var c = actx(); if (!c || !BUS) return;
+        var t = c.currentTime + 0.01;
+        var wood = [{ type: 'triangle', ratio: 1, gain: 1 }, { type: 'sine', ratio: 2, gain: 0.28 }];
+        bell(hz(67), t, { dur: 0.2, gain: 0.08, cutoff: 1500, sweep: 700, rev: 0.14, parts: wood });
+        bell(hz(64), t + 0.11, { dur: 0.34, gain: 0.075, cutoff: 1300, sweep: 560, rev: 0.16, parts: wood });
     }
+    /* 팡파르: 상승 아르페지오 + 지속 화음 + 고음 반짝임 + 낮은 받침 */
     function sfxFanfare() {
         if (!S.sound) return;
-        var c = actx(); if (!c) return;
-        var t = c.currentTime + 0.02;
-        [523, 659, 784, 1046].forEach(function (f, i) { beep(f, t + i * 0.1, 0.22, 'triangle', 0.15); });
-        beep(1568, t + 0.44, 0.34, 'sine', 0.09);
-        beep(2093, t + 0.52, 0.3, 'sine', 0.06);
+        var c = actx(); if (!c || !BUS) return;
+        var t = c.currentTime + 0.03, i;
+        var arp = [72, 76, 79, 84, 88];
+        for (i = 0; i < arp.length; i++) {
+            bell(hz(arp[i]), t + i * 0.072, { dur: 0.5 + i * 0.1, gain: 0.1, pan: -0.3 + i * 0.15, echo: 0.16, rev: 0.3, mallet: 0.026 });
+        }
+        var ch = t + 0.4;
+        [72, 76, 79, 84].forEach(function (m, k) {
+            bell(hz(m), ch, { dur: 1.5, gain: 0.075, pan: -0.24 + k * 0.16, echo: 0.18, rev: 0.42 });
+        });
+        bell(hz(96), ch + 0.04, { dur: 1.9, gain: 0.05, pan: 0.34, echo: 0.32, rev: 0.55, cutoff: 15000, sweep: 7000 });
+        bell(hz(48), t, { dur: 0.8, gain: 0.075, cutoff: 900, sweep: 380, parts: [{ type: 'sine', ratio: 1, gain: 1 }, { type: 'sine', ratio: 2, gain: 0.25 }] });
+        for (i = 0; i < 6; i++) {
+            bell(hz(96 + i * 2), t + 0.05 + i * 0.042, { dur: 0.32, gain: 0.02, pan: -0.4 + i * 0.16, echo: 0.24, rev: 0.5, cutoff: 14000, sweep: 7000 });
+        }
     }
     var ttsOK = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
     var voices = [];
@@ -792,7 +943,7 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
     function setCam(state) {
         S.camState = state;
         var msg = $('#camMsg'), ico = $('#camIco'), title = $('#camTitle'), sub = $('#camSub'), btn = $('#camBtn');
-        var stopBtn = $('#camStop');
+        var stopBtn = $('#camStop'), flipBtn = $('#camFlip');
         var conf = {
             idle: { ico: '📷', t: '카메라를 켜면 손가락을 읽어요', s: '영상은 이 기기 안에서만 쓰고 어디에도 보내지 않아요', b: '📷 카메라 켜기', show: true },
             request: { ico: '📷', t: '카메라를 여는 중…', s: '잠시만 기다려 주세요', b: '', show: true },
@@ -815,6 +966,7 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
             btn.hidden = !c.b;
         }
         stopBtn.hidden = !(state === 'live' || state === 'modelerr');
+        if (flipBtn) flipBtn.hidden = !S.camOn;
         if (state === 'live') setHint('showHand');
     }
 
@@ -861,30 +1013,92 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
         return loading;
     }
 
+    /* 요청한 전면·후면을 우선하되, 없으면 다음 제약으로, 마지막엔 video:true 로
+       PC 웹캠·단일 카메라 기기에서도 에러 없이 열린다. 실제로 열린 방향을 돌려준다. */
+    function openStream(mode) {
+        var tries = [
+            { video: { facingMode: { ideal: mode }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+            { video: { facingMode: { ideal: mode } }, audio: false },
+            { video: true, audio: false }
+        ], lastErr = null, i;
+        return (async function () {
+            for (i = 0; i < tries.length; i++) {
+                try {
+                    var st = await navigator.mediaDevices.getUserMedia(tries[i]);
+                    var actual = '';
+                    try {
+                        var tr0 = st.getVideoTracks()[0];
+                        var set = (tr0 && tr0.getSettings) ? tr0.getSettings() : null;
+                        actual = (set && set.facingMode) || '';
+                    } catch (e) { }
+                    return { stream: st, actual: actual };
+                } catch (e) {
+                    lastErr = e;
+                    var n = (e && e.name) || '';
+                    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') break;
+                }
+            }
+            throw (lastErr || new Error('camera unavailable'));
+        })();
+    }
+
+    function camMode() { return S.facingActual || S.facing; }
+    function mirrorOn() { return camMode() !== 'environment'; }
+    function paintCamMirror() {
+        if (camWrap) camWrap.classList.toggle('mirror', mirrorOn());
+    }
+    function paintCamSide() {
+        var side = $('#camSide'), btn = $('#camFlip');
+        var back = (S.facing === 'environment');
+        if (side) side.textContent = (camMode() === 'environment') ? tr('후면 카메라') : tr('전면 카메라');
+        if (btn) {
+            btn.setAttribute('aria-pressed', back ? 'true' : 'false');
+            var lbl = back ? tr('전면 카메라로 전환') : tr('후면 카메라로 전환');
+            btn.setAttribute('aria-label', lbl);
+            btn.title = lbl;
+        }
+    }
+    function attachStream(st, actual) {
+        stream = st;
+        S.facingActual = actual || '';
+        try { video.srcObject = st; } catch (e) { }
+        try { video.muted = true; } catch (e) { }
+        paintCamMirror();
+        paintCamSide();
+        lastDetect = 0;
+        sizeCanvas();
+    }
+    function detachStream() {
+        var old = stream;
+        stream = null;
+        if (old) { try { old.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } }
+        try { video.srcObject = null; } catch (e) { }
+        S.facingActual = '';
+        S.hands = [];
+        S.cand = null;
+        paintHands();
+        clearOverlay();
+    }
+
     async function startCamera() {
         if (S.camOn || S.starting) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setCam('nocam'); return; }
         S.starting = true;
         setCam('request');
-        var st = null;
+        var got = null;
         try {
-            st = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-                audio: false
-            });
+            got = await openStream(S.facing);
         } catch (err) {
             S.starting = false;
             setCam(explainCam(err));
             return;
         }
-        stream = st;
-        try { video.srcObject = st; } catch (e) { }
+        attachStream(got.stream, got.actual);
         try { await video.play(); } catch (e) { }
-        video.muted = true;
         S.camOn = true;
         S.starting = false;
         lsSet('svl_fp_cam', '1');
-        sizeCanvas();
+        paintCamSide();
         setCam(landmarker ? 'live' : 'loading');
         try {
             await getLandmarker();
@@ -893,16 +1107,50 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
             if (S.camOn) setCam('modelerr');
         }
     }
+
+    /* 전면 ↔ 후면 전환: 기존 트랙을 내리고 새 방향으로 다시 연다.
+       새 카메라가 없으면 이전 방향으로 되돌려 화면이 멈추지 않게 한다. */
+    var switching = false;
+    async function flipCamera() {
+        var next = (S.facing === 'user') ? 'environment' : 'user';
+        var prev = S.facingActual || S.facing;
+        S.facing = next;
+        lsSet('svl_fp_facing', next);
+        paintCamSide();
+        if (!S.camOn || switching) { paintCamMirror(); return; }
+        switching = true;
+        detachStream();
+        setCam('request');
+        await new Promise(function (r) { setTimeout(r, 120); });
+        var got = null;
+        try {
+            got = await openStream(next);
+        } catch (err) {
+            try {
+                got = await openStream(prev === 'environment' ? 'environment' : 'user');
+                S.facing = (prev === 'environment') ? 'environment' : 'user';
+                lsSet('svl_fp_facing', S.facing);
+            } catch (err2) {
+                switching = false;
+                S.camOn = false;
+                lsSet('svl_fp_cam', '0');
+                paintCamSide();
+                setCam(explainCam(err2 || err));
+                return;
+            }
+        }
+        attachStream(got.stream, got.actual);
+        try { await video.play(); } catch (e) { }
+        switching = false;
+        paintCamSide();
+        setCam(landmarker ? 'live' : 'loading');
+        sfxTap();
+    }
     function stopCamera() {
-        if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } }
-        stream = null;
-        try { video.srcObject = null; } catch (e) { }
+        detachStream();
         S.camOn = false;
-        S.hands = [];
-        S.cand = null;
-        paintHands();
         lsSet('svl_fp_cam', '0');
-        clearOverlay();
+        paintCamSide();
         setCam('idle');
         setHint('');
     }
@@ -1138,6 +1386,7 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
 
         /* 카메라 */
         $('#camBtn').addEventListener('click', function () { actx(); startCamera(); });
+        $('#camFlip').addEventListener('click', function () { actx(); flipCamera(); });
         $('#camStop').addEventListener('click', stopCamera);
         $('#skelBtn').addEventListener('click', function () {
             S.skel = !S.skel;
@@ -1198,7 +1447,7 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
         $('#theme-toggle').addEventListener('click', function () { S.dark = !S.dark; applyDark(); });
 
         /* 언어가 바뀌면 화면의 동적 문구를 다시 칠한다 */
-        document.addEventListener('svl:lang', function () { paintAll(); setCam(S.camState); });
+        document.addEventListener('svl:lang', function () { paintAll(); setCam(S.camState); paintCamSide(); });
         window.addEventListener('resize', function () { sizeCanvas(); });
         window.addEventListener('orientationchange', function () { setTimeout(sizeCanvas, 320); });
         document.addEventListener('visibilitychange', function () {
@@ -1223,6 +1472,8 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
         $('#skelBtn').setAttribute('aria-pressed', S.skel ? 'true' : 'false');
         paintAll();
         setCam('idle');
+        paintCamSide();
+        paintCamMirror();
         if (S.mode === 'quiz') {
             document.body.classList.add('mode-quiz');
             $('#modeFree').classList.remove('on'); $('#modeQuiz').classList.add('on');
@@ -1249,12 +1500,34 @@ body.fp.dark .fp-ctl{background:rgba(34,28,52,.8)}
         setMode: setMode,
         newQuestion: function () { newQuestion(false); },
         stop: stopCamera,
+        start: startCamera,
+        flip: flipCamera,
+        setFacing: function (m) {
+            S.facing = (m === 'environment') ? 'environment' : 'user';
+            lsSet('svl_fp_facing', S.facing);
+            paintCamSide(); paintCamMirror();
+            return S.facing;
+        },
+        audio: {
+            tap: function () { try { sfxTap(); return true; } catch (e) { return false; } },
+            chime: function () { try { sfxChime(); return true; } catch (e) { return false; } },
+            nope: function () { try { sfxNope(); return true; } catch (e) { return false; } },
+            fanfare: function () { try { sfxFanfare(); return true; } catch (e) { return false; } },
+            state: function () {
+                return {
+                    ctx: AC ? AC.state : 'none', bus: !!BUS, sampleRate: AC ? AC.sampleRate : 0,
+                    echo: !!(BUS && BUS.echoIn), reverb: !!(BUS && BUS.rev), limit: true
+                };
+            }
+        },
         state: function () {
             return {
                 mode: S.mode, num: S.num, cand: S.cand, voice: S.voice, sound: S.sound,
                 sticker: S.sticker, quiz: { target: S.quiz.target, score: S.quiz.score, tries: S.quiz.tries, answered: S.quiz.answered, range: S.quiz.range },
                 hands: S.hands.map(function (h) { return { label: h.label, count: h.count, fingers: h.fingers }; }),
                 camState: S.camState, camOn: S.camOn, big: bigEl ? bigEl.textContent : '',
+                facing: S.facing, facingActual: S.facingActual, mirror: camWrap ? camWrap.classList.contains('mirror') : false,
+                side: ($('#camSide') || {}).textContent || '', flipShown: !!(($('#camFlip') || {}).offsetParent),
                 model: !!landmarker, detFrames: detFrames, detErrors: detErrors,
                 word: wordEl ? wordEl.textContent : '', hint: hintEl ? hintEl.textContent : '',
                 question: quizQ ? quizQ.textContent : '',
