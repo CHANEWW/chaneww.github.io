@@ -14,6 +14,7 @@
     <!-- Three.js 및 OrbitControls 3D 엔진 라이브러리 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1111,6 +1112,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
+        SVLReal.init(renderer);
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -1132,7 +1134,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         // --- 3. 바닥 및 3D 수조/물 메쉬 연출 (바닥 격자 제거됨) ---
         const floor = new THREE.Mesh(
             new THREE.PlaneGeometry(20, 20),
-            new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.8 })
+            SVLReal.bench('dark', [4, 4])
         );
         floor.rotation.x = -Math.PI / 2;
         floor.position.y = -1.8;
@@ -1141,14 +1143,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
         // 3D 수조 (Glass Tank) : 상단이 열린 오픈형 투명 유리 수조
         const tankGeo = new THREE.BoxGeometry(3.2, 2.2, 2.2);
-        const tankMat = new THREE.MeshPhysicalMaterial({
-            color: 0xffffff,
-            transparent: true,
-            opacity: 0.20,
-            roughness: 0.08,
-            metalness: 0.05,
-            depthWrite: false
-        });
+        const tankMat = SVLReal.glass({ opacity: 0.12, edge: 0.45 });
         // 윗면(+Y)은 뚫려 있도록 보이지 않는 투명 재질 적용
         const tankTopMat = new THREE.MeshBasicMaterial({ visible: false });
         const tankMaterials = [tankMat, tankMat, tankTopMat, tankMat, tankMat, tankMat];
@@ -1160,7 +1155,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         // 수조 테두리
         const tankEdges = new THREE.LineSegments(
             new THREE.EdgesGeometry(tankGeo),
-            new THREE.LineBasicMaterial({ color: 0x8e8e93, linewidth: 2 })
+            new THREE.LineBasicMaterial({ color: 0xcfe3f0, transparent: true, opacity: 0.7 })
         );
         tankEdges.position.copy(tank.position);
         scene.add(tankEdges);
@@ -1168,19 +1163,18 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         // 물 (Water Body) - 맑고 투명한 바닷물 연출 및 깊이 정렬 최적화
         const waterLevelY = -0.4;
         const waterGeo = new THREE.BoxGeometry(3.16, 1.1, 2.16);
-        const waterMat = new THREE.MeshStandardMaterial({
-            color: 0x0099dd,
-            transparent: true,
-            opacity: 0.45,
-            roughness: 0.1,
-            metalness: 0.05,
-            depthWrite: false,
-            side: THREE.DoubleSide
-        });
+        const waterMat = SVLReal.liquid(0x1f8fd0, 0.45, { side: THREE.DoubleSide });
         const water = new THREE.Mesh(waterGeo, waterMat);
         water.position.set(0, waterLevelY - 0.55, 0);
         water.renderOrder = 2;
         scene.add(water);
+        // 잔물결이 흐르는 수면
+        const waterSurface = new THREE.Mesh(new THREE.PlaneGeometry(3.16, 2.16), SVLReal.water(0x46a8e0, 0.5, { ripple: 0.5 }));
+        waterSurface.rotation.x = -Math.PI / 2;
+        waterSurface.position.set(0, waterLevelY + 0.002, 0);
+        waterSurface.renderOrder = 2;
+        SVLReal.animateWater(waterSurface);
+        scene.add(waterSurface);
 
         // --- 4. 3D 배(Boat) 메쉬 생성 ---
         const boatGroup = new THREE.Group();
@@ -1197,18 +1191,23 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const boatGeo = new THREE.ExtrudeGeometry(boatShape, extrudeSettings);
         boatGeo.center();
 
-        const boatMat = new THREE.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.5 });
+        const boatMat = (function () { const t = SVLReal.planksTexture(0x9a6a3e, { rows: 5 }); t.repeat.set(1.2, 1.2); return new THREE.MeshPhysicalMaterial({ map: t, bumpMap: t, bumpScale: 0.003, color: 0xcfc3b5, roughness: 0.45, clearcoat: 0.6 }); })();   // 니스 칠한 나무 선체
         const boatMesh = new THREE.Mesh(boatGeo, boatMat);
         boatMesh.castShadow = true;
         boatGroup.add(boatMesh);
 
         // 배 상단 캐빈
-        const rimMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.4 });
+        const rimMat = SVLReal.glossy(0xf4f2ee, { roughness: 0.35 });   // 흰 선실
         const cabinGeo = new THREE.BoxGeometry(0.5, 0.3, 0.4);
         const cabinMesh = new THREE.Mesh(cabinGeo, rimMat);
         cabinMesh.position.set(0, 0.3, 0);
         cabinMesh.castShadow = true;
         boatGroup.add(cabinMesh);
+        [-0.13, 0.13].forEach(function (x) {
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.1), SVLReal.glossy(0x2b4a66, { roughness: 0.1, clearcoat: 1 }));
+            win.position.set(x, 0.33, 0.201);
+            boatGroup.add(win);
+        });
 
         boatGroup.position.set(0, waterLevelY, 0);
         scene.add(boatGroup);
@@ -1436,7 +1435,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             document.body.classList.toggle('dark-mode');
             const isDark = document.body.classList.contains('dark-mode');
             scene.background.setHex(isDark ? 0x121212 : 0xf2f2f7);
-            floor.material.color.setHex(isDark ? 0x1c1c1e : 0xe5e5ea);
+            floor.material.color.setHex(isDark ? 0x3a3e44 : 0x666a71);
         });
 
         window.addEventListener('resize', () => {

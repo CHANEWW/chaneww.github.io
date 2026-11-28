@@ -155,6 +155,38 @@
     useEnv(m, o.env != null ? o.env : 0.35);
     return fresnelAlpha(m, 1.6, 'svlliquid');
   };
+  /* 잔물결 노멀맵 — 수면에 쓰고 R.animateWater(mesh) 로 흐르게 한다 */
+  var rippleTex = null;
+  R.rippleNormal = function () {
+    if (rippleTex) return rippleTex;
+    var N = 256, h = noise(N, N, [[8, 0.5], [16, 0.3], [32, 0.2]], 101);
+    var c = paint(N, N, function (x, y) {
+      var nx = (h[y * N + (x + N - 1) % N] - h[y * N + (x + 1) % N]) * 6, ny = (h[((y + N - 1) % N) * N + x] - h[((y + 1) % N) * N + x]) * 6, l = Math.sqrt(nx * nx + ny * ny + 1);
+      return [(nx / l * 0.5 + 0.5) * 255, (ny / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255];
+    });
+    rippleTex = tex(c, 3, 3);
+    return rippleTex;
+  };
+  /* 물: 색이 있는 반투명 + 잔물결 반사 */
+  R.water = function (color, opacity, o) {
+    o = o || {};
+    var m = new THREE.MeshPhysicalMaterial({
+      color: color != null ? color : 0x2f8fcf, transparent: true, opacity: opacity != null ? opacity : 0.55,
+      roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, normalMap: R.rippleNormal(),
+      normalScale: new THREE.Vector2(o.ripple || 0.35, o.ripple || 0.35), side: o.side != null ? o.side : THREE.FrontSide, depthWrite: false
+    });
+    return useEnv(m, o.env != null ? o.env : 0.8);
+  };
+  R.animateWater = function (mesh, speed) {
+    var t0 = performance.now(), sp = speed || 1, prev = mesh.onBeforeRender;
+    mesh.onBeforeRender = function (a, b, c, d, e, f) {
+      if (prev) prev.call(this, a, b, c, d, e, f);
+      var t = (performance.now() - t0) / 1000 * sp, nm = mesh.material.normalMap;
+      if (nm) { nm.offset.set(t * 0.012, t * 0.007); }
+    };
+    return mesh;
+  };
+
   /* 금속 (steel · chrome · alu · brass · copper · iron · gold) — 결 무늬가 있는 금속 */
   var metalCols = { steel: [0xc5cad0, 0.32], chrome: [0xf2f4f6, 0.1], alu: [0xd6dade, 0.38], brass: [0xd8b25a, 0.3], copper: [0xd0805a, 0.32], iron: [0x7e858c, 0.55], gold: [0xf0c552, 0.22], black: [0x2a2d31, 0.45] };
   var brushedTex = null;
@@ -262,6 +294,14 @@
     }
     return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
   };
+  /* 당구대 펠트 (보풀 결) */
+  R.feltTexture = function (color, o) {
+    o = o || {};
+    var W = 512, H = 512, base = hexRGB(color != null ? color : 0x1f7a4a), n = noise(W, H, [[16, 0.5], [128, 0.5]], 111), r = rng(112);
+    var c = paint(W, H, function (x, y) { var v = (n[y * W + x] - 0.5) * 10 + (r() - 0.5) * 14; return [base[0] + v * 0.6, base[1] + v, base[2] + v * 0.8]; });
+    return tex(c, o.repeat ? o.repeat[0] : 1, o.repeat ? o.repeat[1] : 1);
+  };
+
   /* 꼬인 밧줄 (TubeGeometry 의 u=길이, v=둘레 방향) */
   R.ropeTexture = function (color, o) {
     o = o || {};

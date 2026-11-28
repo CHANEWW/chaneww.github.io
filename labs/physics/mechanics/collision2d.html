@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="2차원 충돌·추돌 실험 3D">
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
+    <script src="../../common/realism.js"></script>
 <link rel="stylesheet" href="../../common/qr-modal.css">
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <style>
@@ -634,6 +635,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = false;   /* 공은 접지 그림자 스프라이트로 표현 (기기별 그림자 아티팩트 방지) */
     container.appendChild(renderer.domElement);
+    SVLReal.init(renderer);
     var canvas = renderer.domElement;
 
     var scene = new THREE.Scene();
@@ -675,15 +677,42 @@
     var GRID_HALF_Z = 2.4;
 
     /* 실험실 바닥 평면 */
-    var floorMat = new THREE.MeshStandardMaterial({ color: 0x1a2029, roughness: 0.95, metalness: 0.0 });
+    var floorMat = SVLReal.planks(0x7a5534, { repeat: [8, 8], tint: 0x6a645c });
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0;
     floor.receiveShadow = true;
     labGroup.add(floor);
 
+    /* 당구대: 초록 펠트 바닥 + 고무 쿠션 + 니스 칠한 나무 테두리 */
+    (function buildTable() {
+        var felt = new THREE.Mesh(new THREE.PlaneGeometry(TBL_L + 0.06, TBL_W + 0.06), new THREE.MeshStandardMaterial({ map: SVLReal.feltTexture(0x1f7a4a, { repeat: [3, 1.5] }), color: 0x9aa89d, roughness: 0.95 }));
+        felt.rotation.x = -Math.PI / 2;
+        felt.position.y = 0.0006;
+        felt.receiveShadow = true;
+        labGroup.add(felt);
+        var cushionMat = new THREE.MeshStandardMaterial({ map: SVLReal.feltTexture(0x1a6b40, { repeat: [3, 0.2] }), color: 0x8a988c, roughness: 0.9 });
+        var railMat = (function () { var m = SVLReal.wood(0x6b3d1f, { rings: 30, repeat: [3, 1] }); m.roughness = 0.35; return m; })();
+        var CH = 0.07, CW = 0.05, RW = 0.16, RH = 0.09;
+        [[TBL_L + 2 * CW, CW, 0, TBL_W / 2 + 0.03 + CW / 2], [TBL_L + 2 * CW, CW, 0, -(TBL_W / 2 + 0.03 + CW / 2)],
+         [CW, TBL_W + 0.06, TBL_L / 2 + 0.03 + CW / 2, 0], [CW, TBL_W + 0.06, -(TBL_L / 2 + 0.03 + CW / 2), 0]].forEach(function (c) {
+            var cu = new THREE.Mesh(new THREE.BoxGeometry(c[0], CH, c[1]), cushionMat);
+            cu.position.set(c[2], CH / 2, c[3]); labGroup.add(cu);
+        });
+        var OX = TBL_L / 2 + 0.03 + CW + RW / 2, OZ = TBL_W / 2 + 0.03 + CW + RW / 2;
+        [[2 * OX + RW, RW, 0, OZ], [2 * OX + RW, RW, 0, -OZ], [RW, 2 * OZ - RW, OX, 0], [RW, 2 * OZ - RW, -OX, 0]].forEach(function (c) {
+            var r = new THREE.Mesh(new THREE.BoxGeometry(c[0], RH, c[1]), railMat);
+            r.position.set(c[2], RH / 2, c[3]); r.castShadow = true; r.receiveShadow = true; labGroup.add(r);
+        });
+        // 테두리 위의 자개 표식(다이아몬드)
+        var dotMat = SVLReal.glossy(0xf3efe6, { roughness: 0.2 });
+        for (var i = -3; i <= 3; i++) {
+            [OZ, -OZ].forEach(function (z) { var d = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 12), dotMat); d.position.set(i * TBL_L / 8, RH + 0.002, z); labGroup.add(d); });
+        }
+    })();
+
     /* 좌표 그리드 (0.4 m 간격) */
-    var gridMat = new THREE.LineBasicMaterial({ color: 0x3c4a60, transparent: true, opacity: 0.5 });
+    var gridMat = new THREE.LineBasicMaterial({ color: 0xcfe8d8, transparent: true, opacity: 0.25 });
     (function buildGrid() {
         var pts = [], i, v;
         var nx = Math.round(GRID_HALF_X / GRID_STEP);
@@ -869,9 +898,7 @@
         };
         setInitialVelocity(b);
 
-        var mesh = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({
-            color: new THREE.Color(b.color), roughness: 0.16, metalness: 0.1
-        }));
+        var mesh = new THREE.Mesh(ballGeo, SVLReal.glossy(new THREE.Color(b.color), { roughness: 0.12, clearcoat: 1, env: 1.0 }));   // 광택 나는 당구공
         mesh.castShadow = false;
         mesh.scale.setScalar(b.r);
         mesh.position.set(b.x, b.r, b.z);
@@ -1982,7 +2009,7 @@
         themeBtn.setAttribute('title', dark ? '주간 모드로 전환' : '야간 모드로 전환');
         document.body.style.backgroundColor = dark ? '#050a14' : '#eef3f9';
         scene.background.setHex(dark ? 0x050a14 : 0xeef3f9);
-        floorMat.color.setHex(dark ? 0x1a2029 : 0xe6eaf1);
+        floorMat.color.setHex(dark ? 0x4a4540 : 0xa8a196);
         gridMat.color.setHex(dark ? 0x3c4a60 : 0x9aa8bc);
         gridMat.opacity = dark ? 0.52 : 0.6;
         axisMat.color.setHex(dark ? 0x4e6180 : 0x8b9aae);
