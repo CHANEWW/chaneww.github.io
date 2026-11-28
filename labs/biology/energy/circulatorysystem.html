@@ -154,6 +154,15 @@
         body.dark-mode .data-value { color: #f2f2f7; }
         body.dark-mode #infoCard .info-text { color: #d5dbe6; }
         body.dark-mode #loadingVeil { background: #0f1218; }
+
+        /* 좁은 화면(≤600px): 이 페이지는 상단 실시간 카드가 넓어 제목 캡슐 자리가 없어,
+           제목이 0px로 잘린 빈 흰 캡슐만 남는다 → 캡슐을 숨긴다.
+           아래쪽 조작 안내는 [전체화면] 버튼과 51px 겹쳐 끝이 가려지고, 휠·우클릭 안내는
+           터치 화면에 해당하지 않으므로 함께 숨긴다. */
+        @media (max-width: 600px) {
+            .top-left-bar .tag-badge { display: none !important; }
+            #boardHelp { display: none !important; }
+        }
     </style>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="../../common/qr-modal.css">
@@ -1213,6 +1222,13 @@ function addLabel(text, anchor, pos, opt) {
 }
 function refreshLabelTextures() {
     LABELS.forEach(r => {
+        if (!r.args) {   // 교환 화살표: args가 없으므로 자기 캔버스를 다시 그린다
+            if (!r.redraw) return;
+            const cv2 = r.redraw();
+            const tex2 = new THREE.CanvasTexture(cv2); tex2.encoding = THREE.sRGBEncoding;
+            r.sp.material.map = tex2; r.sp.material.needsUpdate = true;
+            return;
+        }
         const a = r.args, cv = labelTexture(a.text, a.color, a.bg, a.fs);
         const tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter; tex.encoding = THREE.sRGBEncoding;
         r.sp.material.map = tex; r.sp.material.needsUpdate = true;
@@ -1221,19 +1237,23 @@ function refreshLabelTextures() {
 }
 // 교환 화살표 (그림 3처럼 산소·이산화 탄소가 오가는 방향)
 function arrowSprite(text, color, pos, flip, group) {
-    const cv = document.createElement('canvas'); cv.width = 680; cv.height = 150;
-    const g = cv.getContext('2d');
-    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 16; g.lineCap = 'round';
-    g.beginPath(); g.arc(340, 150, 120, Math.PI * 1.18, Math.PI * 1.82); g.stroke();
-    const ex = flip ? 340 + 120 * Math.cos(Math.PI * 1.18) : 340 + 120 * Math.cos(Math.PI * 1.82), ey = 150 + 120 * Math.sin(Math.PI * 1.82);
-    const dir = flip ? -1 : 1;
-    g.beginPath(); g.moveTo(ex + dir * 26, ey + 10); g.lineTo(ex - dir * 6, ey - 22); g.lineTo(ex - dir * 14, ey + 24); g.closePath(); g.fill();
-    g.font = "bold 62px 'SeoulNamsan','Apple SD Gothic Neo','Noto Sans KR',sans-serif"; g.textAlign = 'center';
-    g.lineWidth = 12; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.font = "bold 54px 'SeoulNamsan','Apple SD Gothic Neo','Noto Sans KR',sans-serif"; g.strokeText(text, 340, 112); g.fillText(text, 340, 112);
-    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding;
+    // 폰트가 나중에 도착해도 다시 그릴 수 있도록 그리기를 함수로 둔다
+    const draw = () => {
+        const cv = document.createElement('canvas'); cv.width = 680; cv.height = 150;
+        const g = cv.getContext('2d');
+        g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 16; g.lineCap = 'round';
+        g.beginPath(); g.arc(340, 150, 120, Math.PI * 1.18, Math.PI * 1.82); g.stroke();
+        const ex = flip ? 340 + 120 * Math.cos(Math.PI * 1.18) : 340 + 120 * Math.cos(Math.PI * 1.82), ey = 150 + 120 * Math.sin(Math.PI * 1.82);
+        const dir = flip ? -1 : 1;
+        g.beginPath(); g.moveTo(ex + dir * 26, ey + 10); g.lineTo(ex - dir * 6, ey - 22); g.lineTo(ex - dir * 14, ey + 24); g.closePath(); g.fill();
+        g.font = "bold 62px 'SeoulNamsan','Apple SD Gothic Neo','Noto Sans KR',sans-serif"; g.textAlign = 'center';
+        g.lineWidth = 12; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.font = "bold 54px 'SeoulNamsan','Apple SD Gothic Neo','Noto Sans KR',sans-serif"; g.strokeText(text, 340, 112); g.fillText(text, 340, 112);
+        return cv;
+    };
+    const t = new THREE.CanvasTexture(draw()); t.encoding = THREE.sRGBEncoding;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false }));
     sp.scale.set(4.4, 0.97, 1); sp.position.copy(pos); sp.renderOrder = 58; labelGroup.add(sp);
-    LABELS.push({ sp, base: sp.scale.clone(), line: null, group, isArrow: true });
+    LABELS.push({ sp, base: sp.scale.clone(), line: null, group, isArrow: true, redraw: draw });
 }
 
 // =====================================================================
