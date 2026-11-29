@@ -1204,7 +1204,7 @@ Object.assign(window.SVL_I18N_DICT, {
         if (CODES.indexOf(code) < 0) code = 'ko';
         /* 3D 스프라이트처럼 화면 밖 캔버스에 글자가 구워진 페이지는
            새 언어로 다시 그릴 수 없으므로, 언어를 저장하고 한 번 새로 고친다. */
-        var noReload = /electriccircuit_test/.test(location.pathname) || !!window.SVL_NO_RELOAD;   /* 수행평가·자체 재그리기 페이지: 새로고침 금지 */
+        var noReload = /electriccircuit_performance/.test(location.pathname) || !!window.SVL_NO_RELOAD;   /* 수행평가·자체 재그리기 페이지: 새로고침 금지 */
         var needReload = save && bakedCanvas && !noReload && code !== cur;
         cur = code;
         try { document.documentElement.lang = code; } catch (e) {}
