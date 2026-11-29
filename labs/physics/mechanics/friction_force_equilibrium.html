@@ -15,6 +15,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
 <link rel="stylesheet" href="../../common/qr-modal.css">
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <style>
@@ -501,6 +502,7 @@ body.dark-mode .seg-btn.active { background: #2563eb; color: #fff; }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    SVLReal.init(renderer);
 
     var scene = new THREE.Scene();
     var SKY_LIGHT = 0xe9f1f9, SKY_DARK = 0x0b1524;
@@ -646,14 +648,20 @@ body.dark-mode .seg-btn.active { background: #2563eb; color: #fff; }
     var frictionGroup = new THREE.Group();
     scene.add(frictionGroup);
 
-    var plateMat = new THREE.MeshStandardMaterial({ color: MATERIALS.wood.color, roughness: MATERIALS.wood.rough, metalness: 0.04 });
+    /* 바닥재별 실제 질감: 나무 마루 · 얼음(유리) · 사포(거친 콘크리트) */
+    var surfaceMats = {
+        wood: SVLReal.planks(0xb98a5e, { repeat: [3, 2] }),
+        ice: SVLReal.glass({ color: 0xdff2ff, opacity: 0.55, edge: 0.9, roughness: 0.03 }),
+        sand: SVLReal.concrete({ tint: 0x7a6650, repeat: [5, 3] })
+    };
+    var plateMat = surfaceMats.wood;
     var plate = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 8), plateMat);
     plate.position.y = -0.1;
     plate.receiveShadow = true;
     plate.castShadow = true;
     frictionGroup.add(plate);
 
-    var legMat = new THREE.MeshStandardMaterial({ color: 0x8f9db0, roughness: 0.5, metalness: 0.4 });
+    var legMat = SVLReal.metal('steel', { roughness: 0.4 });
     [[-5.6, -3.0], [5.6, -3.0], [-5.6, 3.0], [5.6, 3.0]].forEach(function (p) {
         var leg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.0, 0.6), legMat);
         leg.position.set(p[0], -2.4, p[1]);
@@ -661,13 +669,13 @@ body.dark-mode .seg-btn.active { background: #2563eb; color: #fff; }
         frictionGroup.add(leg);
     });
     var floorMesh = new THREE.Mesh(new THREE.BoxGeometry(26, 0.4, 16),
-        new THREE.MeshStandardMaterial({ color: 0xcfdae7, roughness: 0.95 }));
+        (function () { var fm = SVLReal.bench('light', [6, 4]); fm.color.setHex(0xcfdae7); return fm; })());
     floorMesh.position.y = -4.6;
     floorMesh.receiveShadow = true;
     frictionGroup.add(floorMesh);
 
-    var blockMat = new THREE.MeshStandardMaterial({ color: 0x99602f, roughness: 0.8, metalness: 0.05 });
-    var bandMat2 = new THREE.MeshStandardMaterial({ color: 0x7c5533, roughness: 0.7, metalness: 0.1 });
+    var blockMat = SVLReal.wood(0x99602f, { repeat: [1, 1], roughness: 0.7 });
+    var bandMat2 = SVLReal.metal('steel', { roughness: 0.4 });
     var block = new THREE.Group();
     var blockBox = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.7, 2.8), blockMat);
     blockBox.castShadow = true;
@@ -733,7 +741,7 @@ body.dark-mode .seg-btn.active { background: #2563eb; color: #fff; }
     balanceGroup.add(balRing);
 
     var pivot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14),
-        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.6 }));
+        SVLReal.metal('iron', { roughness: 0.4 }));
     pivot.position.y = 0.25;
     balanceGroup.add(pivot);
 
@@ -1043,8 +1051,7 @@ body.dark-mode .seg-btn.active { background: #2563eb; color: #fff; }
                 state.mat = b.getAttribute('data-mat');
                 $$('#matRow .seg-btn').forEach(function (o) { o.classList.toggle('active', o === b); });
                 var mat = MATERIALS[state.mat];
-                plateMat.color.setHex(mat.color);
-                plateMat.roughness = mat.rough;
+                plate.material = surfaceMats[state.mat];
                 state.v = 0;
                 state.moving = false;
                 updateFriction();
@@ -1111,8 +1118,7 @@ body.dark-mode .seg-btn.active { background: #2563eb; color: #fff; }
         $$('#matRow .seg-btn').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-mat') === 'wood');
         });
-        plateMat.color.setHex(MATERIALS.wood.color);
-        plateMat.roughness = MATERIALS.wood.rough;
+        plate.material = surfaceMats.wood;
         setMode('friction');
         flyTo(FRIC_CAM.pos, FRIC_CAM.target);
         updateFriction();
