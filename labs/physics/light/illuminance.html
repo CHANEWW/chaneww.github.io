@@ -15,6 +15,7 @@
     <!-- Three.js & OrbitControls Libraries -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1239,6 +1240,8 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             container.appendChild(renderer.domElement);
 
+            SVLReal.init(renderer);
+
             // 4. OrbitControls Setup (360도 자유 시점 회전)
             controls = new THREE.OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
@@ -1283,11 +1286,8 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
         function createTableAndRuler() {
             // Main Table Surface
             const tableGeo = new THREE.BoxGeometry(6.8, 0.16, 2.4);
-            const tableMat = new THREE.MeshStandardMaterial({
-                color: 0x161b26,
-                roughness: 0.4,
-                metalness: 0.2
-            });
+            const tableMat = SVLReal.bench('dark', [2, 1]);
+            tableMat.color.setHex(0x161b26);
             tableMesh = new THREE.Mesh(tableGeo, tableMat);
             tableMesh.position.set(2.4, -0.08, 0);
             tableMesh.receiveShadow = true;
@@ -1297,27 +1297,21 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
             rulerGroup = new THREE.Group();
             const rulerLength = 5.2; // meters
             const rulerGeo = new THREE.BoxGeometry(rulerLength, 0.015, 0.35);
-            const rulerMat = new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.3 });
+            const rulerMat = SVLReal.glossy(0xe5e5ea, { roughness: 0.4, clearcoat: 0.3 });
             const rulerMesh = new THREE.Mesh(rulerGeo, rulerMat);
             rulerMesh.position.set(rulerLength / 2 - 0.1, 0.008, 0.55);
             rulerMesh.receiveShadow = true;
             rulerGroup.add(rulerMesh);
 
-            // Ruler Tick Mark Sub-divisions (0.1m, 0.5m, 1.0m)
-            for (let m = 0; m <= 50; m++) {
-                let posM = m * 0.1;
-                let isMajor = (m % 10 === 0);
-                let isMedium = (m % 5 === 0);
-
-                let lineLen = isMajor ? 0.22 : (isMedium ? 0.15 : 0.09);
-                let lineThickness = isMajor ? 0.014 : 0.007;
-
-                const lineGeo = new THREE.BoxGeometry(lineThickness, 0.018, lineLen);
-                const lineMat = new THREE.MeshBasicMaterial({ color: isMajor ? 0xef4444 : (isMedium ? 0x1f2937 : 0x6b7280) });
-                const line = new THREE.Mesh(lineGeo, lineMat);
-                line.position.set(posM, 0.012, 0.55 + (0.28 - lineLen) / 2 - 0.08);
-                rulerGroup.add(line);
-            }
+            // Ruler scale: one texture with 0.1m ticks and 1m numbers (replaces 51 separate boxes)
+            const scaleTex = SVLReal.scaleStripTexture(rulerLength, { start: 0, bg: '#eef0f3' });
+            const scaleMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(rulerLength, 0.35),
+                new THREE.MeshBasicMaterial({ map: scaleTex, transparent: true, depthWrite: false })
+            );
+            scaleMesh.rotation.x = -Math.PI / 2;
+            scaleMesh.position.set(rulerLength / 2, 0.0165, 0.55 - 0.08);
+            rulerGroup.add(scaleMesh);
 
             scene.add(rulerGroup);
         }
@@ -1329,7 +1323,7 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
 
             // Base Unit Body
             const bodyGeo = new THREE.BoxGeometry(0.32, 0.14, 0.44);
-            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4, metalness: 0.3 });
+            const bodyMat = SVLReal.glossy(0x1f2937, { roughness: 0.4 });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
             body.position.set(0, 0.07, 0);
             body.castShadow = true;
@@ -1338,7 +1332,7 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
             // Light Sensor Cylinder Head (Rotated -90deg Z so dome faces Right +X)
             const sensorBaseGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.1, 32);
             sensorBaseGeo.rotateZ(-Math.PI / 2);
-            const sensorBaseMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.3 });
+            const sensorBaseMat = SVLReal.metal('steel', { roughness: 0.3 });
             const sensorBase = new THREE.Mesh(sensorBaseGeo, sensorBaseMat);
             sensorBase.position.set(0.18, 0.8, 0); // Height matching bulb (0.8m)
             luxMeterGroup.add(sensorBase);
@@ -1346,19 +1340,16 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
             // Sensor White Photodome (Facing Right +X towards lamp)
             const domeGeo = new THREE.SphereGeometry(0.075, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
             domeGeo.rotateZ(Math.PI / 2); // Convex dome facing Right (+X)
-            const domeMat = new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                roughness: 0.1,
-                emissive: 0x444422,
-                emissiveIntensity: 0.5
-            });
+            const domeMat = SVLReal.glossy(0xffffff, { roughness: 0.5, clearcoat: 0.8 });
+            domeMat.emissive.setHex(0x444422);
+            domeMat.emissiveIntensity = 0.5;
             const dome = new THREE.Mesh(domeGeo, domeMat);
             dome.position.set(0.23, 0.8, 0);
             luxMeterGroup.add(dome);
 
             // Vertical Mounting Rod
             const poleGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.72, 16);
-            const poleMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.2 });
+            const poleMat = SVLReal.metal('chrome', { roughness: 0.2 });
             const pole = new THREE.Mesh(poleGeo, poleMat);
             pole.position.set(0.12, 0.42, 0);
             luxMeterGroup.add(pole);
@@ -1381,7 +1372,7 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
 
             // Stand Circular Base
             const baseGeo = new THREE.CylinderGeometry(0.22, 0.24, 0.05, 32);
-            const baseMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.3, metalness: 0.5 });
+            const baseMat = SVLReal.metal('black', { roughness: 0.3 });
             const base = new THREE.Mesh(baseGeo, baseMat);
             base.position.y = 0.025;
             base.castShadow = true;
@@ -1389,7 +1380,7 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
 
             // Stand Pole
             const poleGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.8, 16);
-            const poleMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.1 });
+            const poleMat = SVLReal.metal('chrome', { roughness: 0.15 });
             const pole = new THREE.Mesh(poleGeo, poleMat);
             pole.position.set(0, 0.42, 0);
             pole.castShadow = true;
@@ -1398,7 +1389,8 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
             // Lamp Shade Cone (Facing Left -X towards Lux meter)
             const shadeGeo = new THREE.ConeGeometry(0.2, 0.26, 32, 1, true);
             shadeGeo.rotateZ(-Math.PI / 2); // Angle left towards -X
-            const shadeMat = new THREE.MeshStandardMaterial({ color: 0x111827, side: THREE.DoubleSide, roughness: 0.3 });
+            const shadeMat = SVLReal.glossy(0x111827, { roughness: 0.35 });
+            shadeMat.side = THREE.DoubleSide;
             const shade = new THREE.Mesh(shadeGeo, shadeMat);
             shade.position.set(-0.1, 0.8, 0);
             shade.castShadow = true;
@@ -1428,7 +1420,8 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
                 transparent: true,
                 opacity: 0.22,
                 side: THREE.DoubleSide,
-                depthWrite: false
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
             });
             lightCone = new THREE.Mesh(coneGeo, coneMat);
             lightCone.position.set(-0.15, 0.8, 0); // Local origin at bulb
@@ -1549,7 +1542,7 @@ body.light-mode .top-right-bar .tr-util #themeBtn { background: rgba(0,0,0,.05);
                     themeBtn.innerText = '☀️';
                     scene.background.setHex(0xf2f4f8);
                     scene.fog.color.setHex(0xf2f4f8);
-                    tableMesh.material.color.setHex(0xd1d5db);
+                    tableMesh.material.color.setHex(0xb8bec8);
                 }
             });
 
