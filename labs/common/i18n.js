@@ -4149,3 +4149,8 @@ Object.assign(window.SVL_I18N_DICT, {
 Object.assign(window.SVL_I18N_DICT, {
   "하나도 없어요": ["nothing at all", "ひとつもないよ", "一个也没有", "nada de nada"]
 });
+
+/* 별의 일주 운동·연주 운동 3D — 천구/시점 패널의 "배경 별" 표시 토글 */
+Object.assign(window.SVL_I18N_DICT, {
+  "배경 별": ["Background stars", "背景の星", "背景恒星", "Estrellas de fondo"]
+});

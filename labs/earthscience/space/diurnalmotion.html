@@ -1007,6 +1007,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             <button class="toggle-btn on" id="btn-names">보기</button>
         </div>
         <div class="control-row">
+            <span>배경 별</span>
+            <button class="toggle-btn on" id="btn-bgstars">보기</button>
+        </div>
+        <div class="control-row">
             <span>천구 격자</span>
             <button class="toggle-btn on" id="btn-grid">보기</button>
         </div>
@@ -1072,6 +1076,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         dark: true,
         showCircles: true,
         showNames: true,
+        showBgStars: true,
         showGrid: true,
         showHorizon: true,
         showObs: true,
@@ -1238,7 +1243,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     STAR_GROUP.push({ name: '오리온자리', idx: ORION, pairs: [[0, 1], [1, 4], [4, 2], [2, 3], [3, 5], [0, 3], [5, 6]] });
     STAR_GROUP.push({ name: '여름철 대삼각형', idx: SUMMER, pairs: [[0, 1], [1, 2], [2, 0]] });
 
-    // 배경 별 (천구면)
+    // 배경 별 (천구면) — 주요 별자리 별과 구분해 따로 그려 '배경 별' 토글로 숨길 수 있게 한다
+    const BG_FROM = starDir.length;   // 이 인덱스부터가 배경 별
     (function addBackgroundStars() {
         const N = 780;
         for (let i = 0; i < N; i++) {
@@ -1260,20 +1266,24 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     const skyGroup = new THREE.Group();
     scene.add(skyGroup);
 
-    const starPoints = (function buildStars() {
-        const n = starDir.length;
+    /* 별 점구름 — [from, to) 구간의 별만 담는다.
+       주요 별자리 별(0 ~ BG_FROM)과 배경 별(BG_FROM ~)을 따로 만들어 두면
+       '배경 별' 토글이 배경 별 점구름만 숨길 수 있다. 두 점구름의 재질이 같아 기본 모습은 예전과 같다. */
+    function makeStarPoints(from, to) {
+        const n = to - from;
         const pos = new Float32Array(n * 3);
         const col = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) {
+        for (let i = from; i < to; i++) {
+            const j = i - from;
             const d = starDir[i];
-            pos[i * 3] = d.x * R_S;
-            pos[i * 3 + 1] = d.y * R_S;
-            pos[i * 3 + 2] = d.z * R_S;
+            pos[j * 3] = d.x * R_S;
+            pos[j * 3 + 1] = d.y * R_S;
+            pos[j * 3 + 2] = d.z * R_S;
             const c = starCol[i];
             const s = starMag[i] < 2.6 ? 1 : 0.72;
-            col[i * 3] = c.r * s;
-            col[i * 3 + 1] = c.g * s;
-            col[i * 3 + 2] = c.b * s;
+            col[j * 3] = c.r * s;
+            col[j * 3 + 1] = c.g * s;
+            col[j * 3 + 2] = c.b * s;
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1283,7 +1293,9 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         p.renderOrder = 5;
         skyGroup.add(p);
         return p;
-    })();
+    }
+    const starPoints = makeStarPoints(0, BG_FROM);                 // 주요 별자리 별
+    const bgStarPoints = makeStarPoints(BG_FROM, starDir.length);  // 배경 별 (토글로 숨김)
 
     // 별자리 연결선
     const conLines = new THREE.Group();
@@ -1970,8 +1982,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             });
         }
 
-        // 별
-        for (let i = 0; i < starDir.length; i++) {
+        // 별 (배경 별을 끄면 주요 별자리 별만 그린다)
+        for (let i = 0; i < (state.showBgStars ? starDir.length : BG_FROM); i++) {
             const s = starDir[i];
             if (s.dot(uVec) < 0.0) continue;
             const p = projV(s);
@@ -2266,6 +2278,13 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         e.target.classList.toggle('on', state.showNames);
         drawObservation();
     });
+    document.getElementById('btn-bgstars').addEventListener('click', e => {
+        state.showBgStars = !state.showBgStars;
+        bgStarPoints.visible = state.showBgStars;
+        e.target.textContent = state.showBgStars ? '보기' : '숨기기';
+        e.target.classList.toggle('on', state.showBgStars);
+        drawObservation();
+    });
     document.getElementById('btn-grid').addEventListener('click', e => {
         state.showGrid = !state.showGrid;
         skyGrid.visible = state.showGrid;
@@ -2420,9 +2439,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         pb.textContent = '⏸ 멈춤';
         pb.classList.add('on');
         document.querySelectorAll('[data-hour]').forEach(x => x.classList.toggle('on', x.dataset.hour === '21'));
-        state.showCircles = state.showNames = state.showGrid = state.showHorizon = true;
+        state.showCircles = state.showNames = state.showBgStars = state.showGrid = state.showHorizon = true;
         diurnalGroup.visible = conLabels.visible = skyGrid.visible = horizonGroup.visible = horizonRing.visible = true;
-        ['btn-circles', 'btn-names', 'btn-grid', 'btn-horizon'].forEach(id => {
+        bgStarPoints.visible = true;
+        ['btn-circles', 'btn-names', 'btn-bgstars', 'btn-grid', 'btn-horizon'].forEach(id => {
             const b = document.getElementById(id);
             b.textContent = '보기';
             b.classList.add('on');
