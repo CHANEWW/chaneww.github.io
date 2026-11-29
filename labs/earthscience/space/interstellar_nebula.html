@@ -777,6 +777,27 @@ function starColorRGB(K) {
     return [160, 195, 255];
 }
 
+/* 별의 회절 스파이크 : 밝은 별 주위로 가로·세로 가느다란 빛줄기 (망원경 조리개 회절) */
+function spikeTexture() {
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    var ctx = cv.getContext('2d');
+    var g = ctx.createLinearGradient(0, 128, 256, 128);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 126, 256, 4);
+    var h = ctx.createLinearGradient(128, 0, 128, 256);
+    h.addColorStop(0, 'rgba(255,255,255,0)');
+    h.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+    h.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = h; ctx.fillRect(126, 0, 4, 256);
+    var tex = new THREE.CanvasTexture(cv);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+}
+var SPIKE = spikeTexture();
+
 /* 성운 하나 = 여러 겹의 구름 점 + 중심 별 */
 function buildNebula(type, x) {
     var g = new THREE.Group();
@@ -813,7 +834,9 @@ function buildNebula(type, x) {
             var t = clamp(1 - d / (NEB_R * 2.0), 0.15, 1);
             var c2 = new THREE.Color(1, 1, 1);
             if (type === 'emission') {
-                c2.setRGB(1, 0.34 + 0.2 * t, 0.42 + 0.26 * t);
+                /* 수소(붉은 H-α)와 산소(청록 [O III]) 방출이 함께 섞인 성운 */
+                if (Math.random() < 0.25) c2.setRGB(0.30 + 0.12 * t, 0.80 + 0.15 * t, 0.78 + 0.16 * t);
+                else c2.setRGB(1, 0.34 + 0.2 * t, 0.42 + 0.26 * t);
             } else if (type === 'reflection') {
                 c2.setRGB(0.36 + 0.3 * t, 0.58 + 0.3 * t, 1.0);
             } else {
@@ -861,6 +884,37 @@ function buildNebula(type, x) {
     starCore.scale.set(0.9, 0.9, 1);
     if (type === 'dark') starCore.visible = false;
     g.add(starCore);
+    var spike = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: SPIKE, color: 0xdfe9ff, transparent: true, opacity: 0.35,
+        blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    spike.scale.set(9, 9, 1);
+    if (type === 'dark') spike.visible = false;
+    g.add(spike);
+
+    /* 먼지 띠 : 성운 가운데를 가로지르는 어두운 흡수 줄기 (일반 혼합으로 뒤의 빛을 가린다) */
+    if (type !== 'dark') {
+        var lanePos = new Float32Array(160 * 3);
+        var laneCol = new Float32Array(160 * 3);
+        var lc = new THREE.Color();
+        for (var li2 = 0; li2 < 160; li2++) {
+            var lj = li2 * 3;
+            lanePos[lj] = gauss() * NEB_R * 0.6;
+            lanePos[lj + 1] = gauss() * NEB_R * 0.02 - NEB_R * 0.05;
+            lanePos[lj + 2] = gauss() * NEB_R * 0.16;
+            lc.setRGB(0.02, 0.02, 0.03);
+            var lk = 0.6 + Math.random() * 0.4;
+            laneCol[lj] = lc.r * lk; laneCol[lj + 1] = lc.g * lk; laneCol[lj + 2] = lc.b * lk;
+        }
+        var laneGeo = new THREE.BufferGeometry();
+        laneGeo.setAttribute('position', new THREE.BufferAttribute(lanePos, 3));
+        laneGeo.setAttribute('color', new THREE.BufferAttribute(laneCol, 3));
+        var laneMat = new THREE.PointsMaterial({
+            size: 3.2, map: PUFF, vertexColors: true, transparent: true, opacity: 0.45,
+            depthWrite: false, sizeAttenuation: true, blending: THREE.NormalBlending, alphaTest: 0.01
+        });
+        g.add(new THREE.Points(laneGeo, laneMat));
+    }
 
     scene.add(g);
     return { kind: type, group: g, layers: layers, star: star, starCore: starCore, x: x };
