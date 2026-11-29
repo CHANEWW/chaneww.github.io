@@ -1218,10 +1218,14 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 <style>
     /* ---- 페이지별 모바일 보정 ---- */
     @media (max-width: 900px) {
+        /* 2026-11-29 (피드백 210행): 시트가 [🎛 실험 조절] 버튼을 덮어 탭을 다시 누를 수 없던 문제를
+           고쳐, 공통 레이아웃과 같이 조절 패널 '위쪽'에 띄운다(--svl-sideh = 조절 패널 높이) */
         #panel-apps, #panel-meter, #panel-detail {
-            top: auto !important; bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+            top: auto !important;
+            bottom: calc(72px + env(safe-area-inset-bottom) + var(--svl-sideh, 200px)) !important;
             transform: none !important; left: 8px !important; right: 8px !important;
-            width: auto !important; max-height: 48vh !important;
+            width: auto !important;
+            max-height: min(44vh, calc(100vh - var(--svl-sideh, 200px) - 200px)) !important;
         }
         #panel-apps .app-list { max-height: 28vh; }
         .app-row { padding: 6px 7px !important; }
@@ -1269,6 +1273,26 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
   body #panel-apps { left: 20px !important; right: auto !important; top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; width: 268px !important; max-width: 300px !important; max-height: calc(100vh - 180px) !important; }
   body #panel-meter { right: 250px !important; left: auto !important; top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; width: 322px !important; max-width: 360px !important; max-height: calc(100vh - 180px) !important; }
   body #panel-detail { right: 250px !important; left: auto !important; top: auto !important; bottom: 92px !important; transform: none !important; width: 380px !important; max-width: 380px !important; }
+}
+/* 2026-11-29 (피드백 210행: 그래프를 오른쪽 조절버튼 위쪽으로):
+   전력량계·전기 요금 패널(#panel-meter)을 오른쪽 [🎛 실험 조절] 패널 바로 위에
+   같은 오른쪽 선으로 도킹한다. --svl-sideh 는 ui-layout.js 가 재는
+   '실험 조절 패널 위쪽 끝까지의 높이'라 창 크기·언어·글꼴이 바뀌어도 겹치지 않는다.
+   가전 상세(#panel-detail)는 전력량계 왼쪽으로 비켜 세워 서로 겹치지 않게 한다.
+   높이가 낮은 가로 화면(max-height:500px)은 위 공간이 없어 기존처럼 옆에 둔다. */
+@media (min-width: 769px) and (min-height: 501px) {
+  body #panel-meter {
+    right: 20px !important; left: auto !important;
+    top: auto !important; bottom: calc(var(--svl-sideh, 250px) + 12px) !important;
+    transform: none !important;
+    width: 322px !important; max-width: 360px !important;
+    max-height: calc(100vh - var(--svl-sideh, 250px) - 130px) !important;
+  }
+  body #panel-detail {
+    right: 354px !important; left: auto !important;
+    top: auto !important; bottom: 92px !important; transform: none !important;
+    width: 380px !important; max-width: max(280px, calc(100vw - 720px)) !important;
+  }
 }
 </style>
     <script src="../../common/i18n.js"></script>
@@ -1601,6 +1625,12 @@ function renderDetail() {
     const a = appById(state.sel);
     const panel = $('panel-detail');
     if (!a) { panel.classList.remove('show'); return; }
+    /* 2026-11-29: 모바일에서는 [가전]·[요금] 시트와 상세 카드를 한 번에 하나만 띄운다
+       (예전에는 updateHud()가 상세 카드를 다시 켜서 시트 위에 겹쳐 보였다) */
+    if (window.innerWidth <= 900 && (panelVisible('apps') || panelVisible('meter'))) {
+        panel.classList.remove('show');
+        return;
+    }
     panel.classList.add('show');
 
     const h = state.hours[a.id];
@@ -2385,11 +2415,11 @@ function toggleApp(id) {
     state.on[id] = !state.on[id];
     state.sel = id;
     if (window.innerWidth <= 900) {
-        if (panelVisible('apps') || panelVisible('meter')) $('panel-detail').classList.remove('show');
-        else $('panel-detail').classList.add('show');
-    } else {
-        $('panel-detail').classList.add('show');
+        /* 2026-11-29: 모바일에서 상세 카드가 [가전]·[요금] 시트와 겹치지 않도록
+           열려 있던 시트를 닫고 상세 카드를 띄운다. */
+        panelShow('apps', false); panelShow('meter', false); syncTabs();
     }
+    $('panel-detail').classList.add('show');
     renderApps();
     updateHud();
     const a = appById(id);
