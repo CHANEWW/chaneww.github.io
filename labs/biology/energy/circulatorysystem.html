@@ -210,6 +210,14 @@
                 bottom: calc(58px + env(safe-area-inset-bottom));
                 width: auto; max-width: none; z-index: 70;
             }
+
+            /* 설명 카드가 열려 있는 동안에는 조절 패널을 카드 위로 물러나게 해
+               아래 두 줄(심박 조절·3D 라벨)이 카드에 가려지지 않게 한다.
+               카드 높이는 showInfo()가 --info-card-h로 넘겨 준다(다국어·회전 대응). */
+            html body.info-card-open .side-ctrl-panel {
+                bottom: calc(58px + env(safe-area-inset-bottom) + var(--info-card-h, 96px) + 10px) !important;
+                max-height: max(140px, calc(100vh - var(--info-card-h, 96px) - 200px)) !important;
+            }
         }
 
         /* 아이폰 세로(≤600px): 제목 캡슐 자리가 없어 숨기고,
@@ -1991,8 +1999,29 @@ function showInfo(k) {
     document.getElementById('infoText').textContent = d[2];
     const n = document.getElementById('infoNote'); n.textContent = d[3] ? '⚠ ' + d[3] : ''; n.style.display = d[3] ? 'block' : 'none';
     document.getElementById('infoCard').classList.add('show');
+    syncInfoCardSpace();
 }
-document.getElementById('infoClose').onclick = () => document.getElementById('infoCard').classList.remove('show');
+/* 설명 카드가 열린 동안 조절 패널이 카드 위로 올라가도록 카드 높이를 CSS 변수로 넘긴다.
+   글자 길이(5개국어)나 화면 회전으로 높이가 달라져도 ResizeObserver가 다시 맞춘다. */
+const infoCardEl = document.getElementById('infoCard');
+function syncInfoCardSpace() {
+    const open = infoCardEl.classList.contains('show');
+    document.body.classList.toggle('info-card-open', open);
+    if (open) document.documentElement.style.setProperty('--info-card-h', Math.ceil(infoCardEl.getBoundingClientRect().height) + 'px');
+    else document.documentElement.style.removeProperty('--info-card-h');
+    /* 패널이 카드 위로 올라간 높이를 공용 레이아웃 변수(--svl-sideh)에도 바로 반영해,
+       다음에 심박 조절 창을 열었을 때 조절 패널을 덮지 않고 그 위에 도킹되게 한다. */
+    const panel = document.getElementById('sidePanel');
+    if (panel) {
+        const pr = panel.getBoundingClientRect();
+        if (pr.height > 0) document.documentElement.style.setProperty('--svl-sideh', Math.max(0, Math.round(window.innerHeight - pr.top)) + 'px');
+    }
+}
+if (window.ResizeObserver) new ResizeObserver(() => { if (infoCardEl.classList.contains('show')) syncInfoCardSpace(); }).observe(infoCardEl);
+window.addEventListener('resize', syncInfoCardSpace);
+window.addEventListener('orientationchange', syncInfoCardSpace);
+
+document.getElementById('infoClose').onclick = () => { document.getElementById('infoCard').classList.remove('show'); syncInfoCardSpace(); };
 
 // =====================================================================
 //  14. 심장 주기 (72 BPM: 심방 수축 0.1 s → 심실 수축 0.3 s → 이완기)
