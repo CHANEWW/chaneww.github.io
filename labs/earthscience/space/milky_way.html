@@ -913,6 +913,17 @@ function armFiller() {
         return armIdx;
     };
 }
+/* 별의 분광형 색온도 분포 : 청백색(O·B)은 드물고 붉은 왜성(M)이 가장 많다 */
+function starTypeHex() {
+    var r = Math.random();
+    if (r < 0.02) return 0x9bb0ff;   /* O·B : 청색 */
+    if (r < 0.06) return 0xaabfff;   /* B·A : 청백색 */
+    if (r < 0.16) return 0xcad7ff;   /* A : 백청색 */
+    if (r < 0.30) return 0xf8f7ff;   /* F : 백색 */
+    if (r < 0.50) return 0xfff4ea;   /* G : 황백색 (태양형) */
+    if (r < 0.70) return 0xffd2a1;   /* K : 주황색 */
+    return 0xffb08a;                 /* M : 붉은 왜성 */
+}
 var ARM_COLORS = [0xd8e6ff, 0xa9c6ff, 0xffffff, 0xfff0d6, 0x9fbcff];
 var armPick = armFiller();
 var armsGeo = buildPoints(armTotal(), function (i, pos, col, c) {
@@ -921,12 +932,48 @@ var armsGeo = buildPoints(armTotal(), function (i, pos, col, c) {
     pos[j] = s.r * Math.cos(s.ph);
     pos[j + 1] = gauss() * (0.09 + 0.004 * s.r);
     pos[j + 2] = s.r * Math.sin(s.ph);
-    c.setHex(ARM_COLORS[(Math.random() * ARM_COLORS.length) | 0]).convertSRGBToLinear();
+    c.setHex(Math.random() < 0.45 ? starTypeHex() : ARM_COLORS[(Math.random() * ARM_COLORS.length) | 0]).convertSRGBToLinear();
     var k = 0.45 + Math.random() * 0.5;
     col[j] = c.r * k; col[j + 1] = c.g * k; col[j + 2] = c.b * k;
 });
 var armsPts = new THREE.Points(armsGeo, M.arms);
 galaxy.add(armsPts);
+
+/* 나선팔 안쪽 가장자리의 성간 먼지띠 : 뒤의 별빛을 가리는 어두운 흡수대 (일반 혼합으로 어둡게 덮는다) */
+var DUST_N = 5200;
+var dustGeo = buildPoints(DUST_N, function (i, pos, col, c) {
+    var s = armSample(ARM_DEF[i % ARM_DEF.length], false);
+    var j = i * 3;
+    var ph = s.ph - (0.035 + Math.random() * 0.05);
+    pos[j] = s.r * Math.cos(ph);
+    pos[j + 1] = gauss() * (0.035 + 0.002 * s.r);
+    pos[j + 2] = s.r * Math.sin(ph);
+    c.setHex(0x05070c).convertSRGBToLinear();
+    var k = 0.6 + Math.random() * 0.4;
+    col[j] = c.r * k; col[j + 1] = c.g * k; col[j + 2] = c.b * k;
+});
+var dustMat = new THREE.PointsMaterial({
+    size: 1.3, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false
+});
+galaxy.add(new THREE.Points(dustGeo, dustMat));
+
+/* HII 영역 : 젊은 별이 기체를 밝히는 분홍 성운 점들을 나선팔을 따라 흩뿌린다 */
+var HII_N = 600;
+var hiiGeo = buildPoints(HII_N, function (i, pos, col, c) {
+    var s = armSample(ARM_DEF[i % ARM_DEF.length], true);
+    var j = i * 3;
+    pos[j] = s.r * Math.cos(s.ph);
+    pos[j + 1] = gauss() * 0.05;
+    pos[j + 2] = s.r * Math.sin(s.ph);
+    c.setHex(Math.random() < 0.7 ? 0xff6fae : 0xff4f7a).convertSRGBToLinear();
+    var k = 0.45 + Math.random() * 0.4;
+    col[j] = c.r * k; col[j + 1] = c.g * k; col[j + 2] = c.b * k;
+});
+var hiiMat = new THREE.PointsMaterial({
+    size: 1.5, map: GLOW_TEX, vertexColors: true, transparent: true, opacity: 0.4,
+    blending: THREE.AdditiveBlending, depthWrite: false
+});
+galaxy.add(new THREE.Points(hiiGeo, hiiMat));
 
 /* 나선팔의 부드러운 빛(점 사이를 메워 팔이 띠처럼 보이게) */
 var armGlowGeo = buildPoints(9000, function (i, pos, col, c) {
@@ -953,7 +1000,7 @@ var diskGeo = buildPoints(DISK_N, function (i, pos, col, c) {
     pos[j] = r * Math.cos(ph);
     pos[j + 1] = gauss() * 0.14;
     pos[j + 2] = r * Math.sin(ph);
-    c.setHex(DISK_COLORS[(Math.random() * DISK_COLORS.length) | 0]).convertSRGBToLinear();
+    c.setHex(Math.random() < 0.5 ? starTypeHex() : DISK_COLORS[(Math.random() * DISK_COLORS.length) | 0]).convertSRGBToLinear();
     var k = 0.2 + Math.random() * 0.34;
     col[j] = c.r * k; col[j + 1] = c.g * k; col[j + 2] = c.b * k;
 });
@@ -1522,6 +1569,7 @@ function applyStarOpacity() {
     M.disk.opacity = (edge ? 0.24 : 0.44) * dim;
     M.bulge.opacity = (edge ? 0.30 : 0.50) * dim;
     M.bar.opacity = (edge ? 0.52 : 0.78) * dim;
+    if (dustMat) dustMat.opacity = (edge ? 0.5 : 0.7) * dim;
     M.halo.opacity = 0.34 * dim;
 }
 /* 태양계 안에서 보는 은하수 띠의 세기·두께 : 공전각에 따라 은하 중심 쪽(여름) ↔ 바깥쪽(겨울)을
