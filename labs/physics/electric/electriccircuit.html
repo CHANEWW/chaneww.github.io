@@ -855,6 +855,7 @@ body.night #bRst.undo-ready, body.night #bRst.undo-ready:hover{
 </div>
 
 <script src="../../common/lib/three.min.js"></script>
+<script src="../../common/realism.js"></script>
 
     <!-- Fullscreen / Windowed Mode Button -->
     <div class="bottom-right-bar">
@@ -913,6 +914,7 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
+SVLReal.init(renderer);
 const cv=renderer.domElement;
 /* 3D 부품 라벨을 언어 전환 때 직접 다시 그리므로 새로고침하지 않는다 */
 window.SVL_NO_RELOAD = true;
@@ -947,13 +949,17 @@ sun.shadow.radius=3;
 scene.add(sun);
 
 /* 작업판 및 테두리 */
-const boardMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.82,metalness:0});
+const boardMat=SVLReal.glossy(0xf4f6f8,{roughness:.5,clearcoat:.25});
 const board=new THREE.Mesh(new THREE.PlaneGeometry(16,9.5),boardMat);
 board.rotation.x=-Math.PI/2;
 board.position.set(0,0,0);
 board.receiveShadow=true;
 board.name='circuit-board';
 scene.add(board);
+/* 실험대 상판 (작업판 아래) */
+const deskMat=SVLReal.bench('light',[3,2]);
+const desk=new THREE.Mesh(new THREE.BoxGeometry(16.6,.2,10.1),deskMat);
+desk.position.set(0,-.12,0);desk.receiveShadow=true;scene.add(desk);
 
 const edge=new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(16,.12,9.5)),
@@ -1034,7 +1040,8 @@ $('#bTheme').addEventListener('click', () => {
   document.body.classList.toggle('dark', isDark);
   $('#bTheme').innerHTML = isDark ? '☀️' : '🌙';
   
-  boardMat.color.setHex(isDark ? 0x222222 : 0xffffff);
+  boardMat.color.setHex(isDark ? 0x3a3e44 : 0xffffff);
+  deskMat.color.setHex(isDark ? 0x3a3e44 : 0xffffff);
   edge.material.color.setHex(isDark ? 0x555555 : 0xcbd5e1);
   hemiLight.intensity = isDark ? 0.25 : 1.1;
   sun.intensity = isDark ? 0.3 : 0.8;
@@ -1214,25 +1221,25 @@ function addPart(type,x0,z0,x1,z1){
   p.lead.castShadow=true;g.add(p.lead);
   
   p.j=[0,1].map((idx)=>{
-    const m=new THREE.Mesh(new THREE.SphereGeometry(.15,20,16),mat(0xef4444,{roughness:.3}));
+    const m=new THREE.Mesh(new THREE.SphereGeometry(.15,20,16),SVLReal.metal('copper'));
     m.castShadow=true;g.add(m);return m;
   });
   g.add(p.mid);
 
   if(type==='resist'){
-    add(cylX(.22,1.1),mat(0xe5c396,{roughness:.5}));
+    add(cylX(.22,1.1),SVLReal.glossy(0xe5c396,{roughness:.5}));
     [[-.35,0xb5472f],[-.12,0x222222],[.1,0xd9a526],[.38,0xc9c9c9]].forEach(b=>add(cylX(.235,.08),mat(b[1]),b[0],0,0));
   }else if(type==='bulb'){
-    add(new THREE.CylinderGeometry(.18,.22,.35,24),mat(0xd4af37,{metalness:.7,roughness:.3}),0,.18,0);
-    p.glass=add(new THREE.SphereGeometry(.45,32,24),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.3,roughness:.1,clearcoat:1}),0,.7,0);
+    add(new THREE.CylinderGeometry(.18,.22,.35,24),SVLReal.metal('brass'),0,.18,0);
+    p.glass=add(new THREE.SphereGeometry(.45,32,24),SVLReal.glass({color:0xffffff,opacity:.1,edge:.8}),0,.7,0);
     
     p.fil=add(new THREE.SphereGeometry(.18,24,20),new THREE.MeshStandardMaterial({color:0xa39171,emissive:0xffa000,emissiveIntensity:0,roughness:.22}),0,.7,0);
     p.bulbLight=new THREE.PointLight(0xffea00,0,5,1.6);p.bulbLight.position.set(0,.72,0);p.mid.add(p.bulbLight);
     p.glow=add(new THREE.SphereGeometry(.62,24,20),new THREE.MeshBasicMaterial({color:0xffea00,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),0,.7,0);
   }else if(type==='batt'){
-    add(cylX(.3,1.0),mat(0x1f2937,{roughness:.3,metalness:.4}),.2,0,0);
-    add(cylX(.305,.45),mat(0xf59e0b,{metalness:.8,roughness:.2}),-.48,0,0);
-    add(cylX(.12,.12),mat(0xe5e7eb,{metalness:.9}),-.78,0,0);
+    add(cylX(.3,1.0),SVLReal.metal('black'),.2,0,0);
+    add(cylX(.305,.45),SVLReal.glossy(0xf59e0b,{roughness:.3}),-.48,0,0);
+    add(cylX(.12,.12),SVLReal.metal('steel'),-.78,0,0);
     
     const pTex = createTerminalTexture('+', '#ef4444');
     const mTex = createTerminalTexture('-', '#3b82f6');
@@ -1246,17 +1253,17 @@ function addPart(type,x0,z0,x1,z1){
     mLabel.rotation.x = -Math.PI/2; mLabel.position.set(.4, .32, 0); p.mid.add(mLabel);
   }else if(type==='sw'){
     p.lead.visible=false;
-    add(new THREE.BoxGeometry(1.1,.06,.6),mat(0x374151,{roughness:.5}),0,-.03,0);
-    [-.45,.45].forEach(x=>add(new THREE.CylinderGeometry(.09,.09,.3,16),mat(0xc0c5d0,{metalness:.8,roughness:.25}),x,.12,0));
+    add(new THREE.BoxGeometry(1.1,.06,.6),SVLReal.glossy(0x1b1b1e,{roughness:.45}),0,-.03,0);
+    [-.45,.45].forEach(x=>add(new THREE.CylinderGeometry(.09,.09,.3,16),SVLReal.metal('steel'),x,.12,0));
     p.stubs=[0,1].map(()=>{
       const m=new THREE.Mesh(cylX(.07,1),mat(0xdd8844,{metalness:.7,roughness:.3}));
       m.castShadow=true;p.mid.add(m);return m;
     });
     p.lever=new THREE.Group();
     p.lever.position.set(-.45,.36,0);
-    const arm=new THREE.Mesh(new THREE.BoxGeometry(.95,.07,.12),mat(0xdc2626,{roughness:.35}));
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.95,.07,.12),SVLReal.glossy(0xdc2626,{roughness:.3}));
     arm.position.set(.475,0,0);arm.castShadow=true;p.lever.add(arm);
-    const knob=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),mat(0x111827,{roughness:.4}));
+    const knob=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),SVLReal.glossy(0x111827,{roughness:.4}));
     knob.position.set(.92,.06,0);knob.castShadow=true;p.lever.add(knob);
     p.mid.add(p.lever);
     p.lever.rotation.z=p.leverAngle;
@@ -1264,7 +1271,7 @@ function addPart(type,x0,z0,x1,z1){
     const col=type==='vMeter'?0x3b82f6:0x10b981;
     const colStr=type==='vMeter'?'#3b82f6':'#10b981';
     
-    add(new THREE.CylinderGeometry(.85,.85,.28,48),mat(col,{roughness:.3}),0,.14,0);
+    add(new THREE.CylinderGeometry(.85,.85,.28,48),SVLReal.glossy(col,{roughness:.3}),0,.14,0);
     
     const defaultText = type==='vMeter' ? '0 V' : '0 A';
     p.meterTex = createMeterTexture(defaultText, colStr);
