@@ -4154,3 +4154,14 @@ Object.assign(window.SVL_I18N_DICT, {
 Object.assign(window.SVL_I18N_DICT, {
   "배경 별": ["Background stars", "背景の星", "背景恒星", "Estrellas de fondo"]
 });
+
+/* 업무 탭 — 수업 자료실 카드 */
+Object.assign(window.SVL_I18N_DICT, {
+  "수업 자료실": ["Lesson library", "授業ライブラリ", "课程资料库", "Biblioteca de clases"],
+  "2022 개정 교육과정 학년·단원 순서로 수업 슬라이드를 모았습니다. 단원을 펼치면 바로 띄울 수 있습니다.": [
+    "Class slides arranged by grade and unit of the 2022 revised curriculum. Open a unit and show it right away.",
+    "2022年改訂教育課程の学年・単元順に授業スライドをまとめました。単元を開けばすぐ映せます。",
+    "按 2022 修订课程的年级与单元顺序整理了课堂幻灯片，展开单元即可直接放映。",
+    "Diapositivas de clase ordenadas por curso y unidad del currículo revisado de 2022. Abre una unidad y proyéctala."
+  ]
+});
