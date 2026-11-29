@@ -1034,6 +1034,26 @@
   }
   R.sdf = { ell: E, cone: RCn, union: unionSDF, smin: smin, mesh: surfaceNets };
 
+  /* 사람 대뇌: 좌·우 반구 + 주름(회) + 뇌줄기 + 소뇌(가로 주름). 중심 0, 높이 약 1 단위 */
+  R.brainGeometry = function (o) {
+    o = o || {};
+    var fold = o.fold != null ? o.fold : 0.035;
+    var hemi = function (x, y, z) { return E([x, y, z], [0.36, 0.3, 0.3]); };
+    var prims = [
+      [hemi(-0.17, 0.02, 0), 0.12], [hemi(0.17, 0.02, 0), 0.12],
+      [RCn([0, -0.2, 0], [-0.04, -0.52, 0], 0.13, 0.1), 0.1],
+      [E([-0.3, -0.27, -0.1], [0.2, 0.12, 0.15]), 0.08]
+    ];
+    var base = unionSDF(prims);
+    var sdf = function (x, y, z) {
+      var d = base(x, y, z);
+      /* 주름: 대뇌(위쪽)와 소뇌(가로 줄무늬)에 서로 다른 결 */
+      var gy = y > -0.18 ? Math.sin(x * 15 + Math.sin(z * 9)) * Math.sin(y * 18) * Math.sin(z * 14) : Math.sin(y * 42) * 0.6;
+      return d - fold * gy * (y > -0.3 ? 1 : 0.5);
+    };
+    return surfaceNets(sdf, [-0.7, -0.66, -0.48], [0.7, 0.42, 0.48], o.step || 0.022);
+  };
+
   /* 살짝 구부린 오른손 (손가락이 -x, 손바닥이 아래 -y, 아래팔이 +x). 반환: Group (손 길이 ≈ 2.9 단위)
      o.skin: 피부색, o.sleeve: 소매색(null 이면 소매 없음), o.curl: 0~1 손가락 굽힘, o.step: 격자 간격 */
   R.makeHand = function (o) {
