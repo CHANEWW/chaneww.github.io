@@ -3,6 +3,12 @@
 `class/lessons/slide_editor.js` 의 서버 저장소입니다.
 교사가 집에서 고친 슬라이드를 저장해 두면, 교실 PC에서 슬라이드를 열 때 최신본을 자동으로 받아 갑니다.
 
+> **현재 상태 (2026-11-30 배포 완료)**
+> - Worker `svl-lessons-editor` 가 배포되어 있습니다. `?ping=1` · `?auth=1`(PIN 1028) 응답 확인.
+> - KV 네임스페이스 `svl-lessons-editor` (`cd6394ae417c4d518b8b46946699c452`) 가 `LESSONS` 로 바인딩되어 있습니다.
+> - `PIN_CODE` 시크릿과 `ALLOW_ORIGIN`(chaneww.github.io + localhost) 이 설정되어 있습니다.
+> - 아래 1~5단계는 다시 만들 때 참고용입니다.
+
 - Worker 이름: `svl-lessons-editor`
 - 주소: `https://svl-lessons-editor.lovesyat.workers.dev`
 - 소스: `docs/lessons_editor_worker.js`
