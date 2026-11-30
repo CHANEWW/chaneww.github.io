@@ -272,6 +272,13 @@ body.dark .chip.on{color:#8fc2ff}
 .chip.tgt{border-color:var(--ok); background:var(--ok-soft); color:#0b7a52}
 body.dark .chip.tgt{color:#6ee7b7}
 .chip.hint{background:transparent; border-style:dashed; color:var(--muted); cursor:default; line-height:1.45}
+/* 다른 주차에서 고른 교시 — 주차를 넘겨 계산한다는 것을 한눈에 */
+.chip.xweek{border-style:dashed; border-color:#8b5cf6; background:color-mix(in srgb, #8b5cf6 10%, transparent); color:#6d28d9}
+body.dark .chip.xweek{color:#c4b5fd; background:rgba(139,92,246,.16)}
+.xwnote{width:100%; font-size:11.5px; font-weight:700; line-height:1.5; color:#6d28d9; background:rgba(139,92,246,.08); border:1px dashed rgba(139,92,246,.45); border-radius:9px; padding:5px 8px; margin-top:2px}
+body.dark .xwnote{color:#c4b5fd; background:rgba(139,92,246,.14)}
+.week-tabs button.has-sel{position:relative}
+.week-tabs button.has-sel::after{content:'●'; position:absolute; top:-3px; right:-3px; font-size:8px; color:#8b5cf6; line-height:1}
 
 /* ---------- 추천 카드 ---------- */
 .reclist{display:flex; flex-direction:column; gap:9px}
@@ -1252,53 +1259,56 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         return out;
     }
 
-    /* 목표 교시(내 공강)를 지정한 경우: 그 칸으로 내 수업을 옮기는 교체만 찾는다 */
+    /* 목표 교시(내 공강)를 지정한 경우: 그 칸으로 내 수업을 옮기는 교체만 찾는다.
+       목표가 다른 주차의 교시여도 된다 — 내 (이번 주|다음 주) 수업을 그 주의 공강으로 옮기는
+       주차 간 교체를 같은 방식(1:1 → 3인 연쇄)으로 찾는다. */
     function findRecsToTarget(D, sel, tgt) {
         var me = ST.teacher, cls = sel.cls, d0 = sel.d, p0 = sel.p;
-        var cell0 = D.classAt(cls, d0, p0);
+        var w0 = slotWeek(sel), wt = tgt.w == null ? ST.week : +tgt.w, cross = w0 !== wt;
+        var cell0 = D.week(w0).cells[cls].days[d0][p0];
         if (!cell0 || cell0.t !== me) return [];
         if (clExcludedCell(D, cell0)) return [];   // 제외 과목 수업은 옮기지 않는다
-        if (tgt.d === d0 && tgt.p === p0) return [];
-        if (isPastDay(ST.week, d0) || isPastDay(ST.week, tgt.d)) return [];   // 지난 요일은 목표가 될 수 없다
-        if (absOff(ST.week, tgt.d, tgt.p)) return [];   // 연가·부재 시간으로는 옮기지 않는다
-        var v2 = D.classAt(cls, tgt.d, tgt.p);
+        if (w0 === wt && tgt.d === d0 && tgt.p === p0) return [];
+        if (isPastDay(w0, d0) || isPastDay(wt, tgt.d)) return [];   // 지난 요일은 목표가 될 수 없다
+        if (absOff(wt, tgt.d, tgt.p)) return [];   // 연가·부재 시간으로는 옮기지 않는다
+        var v2 = D.week(wt).cells[cls].days[tgt.d][tgt.p];
         if (!v2 || v2.t === me) return [];      // 그 교시에 같은 반 수업이 없으면 맞바꿀 상대가 없다
         if (clExcludedCell(D, v2)) return [];    // 상대 수업이 제외 과목이면 비울 수 없다
         var out = [];
 
         // 1:1 — 상대 교사가 내 원래 교시에 비어 있으면 바로 맞교체
-        if (D.isFree(v2.t, d0, p0)) {
+        if (dgFree(D, w0, v2.t, d0, p0)) {
             out.push(evaluate(D, {
-                type: 'swap', cls: cls, d0: d0, p0: p0, d2: tgt.d, p2: tgt.p,
-                t2: v2.t, s2: v2.s, sameDay: tgt.d === d0,
+                type: 'swap', cls: cls, w0: w0, d0: d0, p0: p0, w2: wt, d2: tgt.d, p2: tgt.p,
+                t2: v2.t, s2: v2.s, sameDay: !cross && tgt.d === d0,
                 deltas: [
-                    { t: me, d: d0, p: p0, on: false, cls: cls }, { t: me, d: tgt.d, p: tgt.p, on: true, cls: cls },
-                    { t: v2.t, d: d0, p: p0, on: true }, { t: v2.t, d: tgt.d, p: tgt.p, on: false }
+                    { w: w0, t: me, d: d0, p: p0, on: false, cls: cls }, { w: wt, t: me, d: tgt.d, p: tgt.p, on: true, cls: cls },
+                    { w: w0, t: v2.t, d: d0, p: p0, on: true }, { w: wt, t: v2.t, d: tgt.d, p: tgt.p, on: false }
                 ]
             }));
         } else {
             // 3인 연쇄 — 상대 교사가 내 교시에 다른 반 수업이 있어 한 단계 더 맞바꾼다
-            var xCls = D.busy()[slotKey(v2.t, d0, p0)];
+            var xCls = dgBusyMap(D, w0)[slotKey(v2.t, d0, p0)];
             if (xCls !== undefined) {
-                var xCells = D.week(ST.week).cells[xCls];
+                var xCells = D.week(w0).cells[xCls];
                 for (var d3 = 0; d3 < DAYS; d3++) {
                     for (var p3 = 0; p3 < MAXP; p3++) {
-                        if ((d3 === d0 && p3 === p0) || (d3 === tgt.d && p3 === tgt.p)) continue;
+                        if ((d3 === d0 && p3 === p0) || (!cross && d3 === tgt.d && p3 === tgt.p)) continue;
                         var v3 = xCells.days[d3][p3];
                         if (!v3) continue;
                         if (v3.t === me || v3.t === v2.t) continue;
                         if (clExcludedCell(D, v3)) continue;
-                        if (!D.isFree(v3.t, d0, p0)) continue;   // T3가 내 교시에 비어야
-                        if (!D.isFree(v2.t, d3, p3)) continue;   // T2가 T3 교시에 비어야
+                        if (!dgFree(D, w0, v3.t, d0, p0)) continue;   // T3가 내 교시에 비어야
+                        if (!dgFree(D, w0, v2.t, d3, p3)) continue;   // T2가 T3 교시에 비어야
                         out.push(evaluate(D, {
-                            type: 'chain', cls: cls, d0: d0, p0: p0, d2: tgt.d, p2: tgt.p,
+                            type: 'chain', cls: cls, w0: w0, d0: d0, p0: p0, w2: wt, d2: tgt.d, p2: tgt.p,
                             t2: v2.t, s2: v2.s, xCls: xCls, d3: d3, p3: p3, t3: v3.t, s3: v3.s,
-                            sameDay: tgt.d === d0,
+                            sameDay: !cross && tgt.d === d0,
                             deltas: [
-                                { t: me, d: d0, p: p0, on: false, cls: cls }, { t: me, d: tgt.d, p: tgt.p, on: true, cls: cls },
-                                { t: v2.t, d: d0, p: p0, on: true }, { t: v2.t, d: tgt.d, p: tgt.p, on: false },
-                                { t: v2.t, d: d3, p: p3, on: true },
-                                { t: v3.t, d: d0, p: p0, on: true }, { t: v3.t, d: d3, p: p3, on: false }
+                                { w: w0, t: me, d: d0, p: p0, on: false, cls: cls }, { w: wt, t: me, d: tgt.d, p: tgt.p, on: true, cls: cls },
+                                { w: w0, t: v2.t, d: d0, p: p0, on: true }, { w: wt, t: v2.t, d: tgt.d, p: tgt.p, on: false },
+                                { w: w0, t: v2.t, d: d3, p: p3, on: true },
+                                { w: w0, t: v3.t, d: d0, p: p0, on: true }, { w: w0, t: v3.t, d: d3, p: p3, on: false }
                             ]
                         }));
                     }
@@ -1713,6 +1723,15 @@ body.dark .cell.opp-swap{color:#c4b5fd}
     function otherWeek(w) { return +w === 2 ? 1 : 2; }
     function hasWeek(w) { return !!(ST.data && ST.data.weeks[String(w)]); }
 
+    /* 선택한 교시·옮길 목표는 주차(w)까지 함께 기억한다 — 주차를 바꿔도 같은 교시를
+       그 교시가 속한 주차의 시간표로 계산하고 화면에 어느 주차인지 함께 보여 준다. */
+    function slotWeek(s) { return s && s.w != null ? +s.w : ST.week; }
+    function tgtWeek() { return ST.target ? slotWeek(ST.target) : ST.week; }
+    function slotLabel(s) {
+        var w = slotWeek(s);
+        return (w === ST.week ? '' : weekShort(w) + ' ') + dayLabel(w, s.d) + ' ' + perLabel(s.p);
+    }
+
     /* 지난 요일 안내 문구 — 패널에 '왜 빠졌는지'를 보여 준다 */
     function renderPastNotes() {
         var pd = pastDaysOf(1);
@@ -1864,6 +1883,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
     }
 
     function renderTT() {
+        if (!ST.data) return;
         var D = ST.data, w = ST.week, grid = $('#ttGrid');
         /* 범례의 연두색 안내는 Worker 가 변경 교시 정보를 내려줄 때만 보인다 (구버전 응답 호환) */
         var lg = $('#lgChg');
@@ -1894,7 +1914,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
             el.addEventListener('click', function () {
                 var d = +el.dataset.d, p = +el.dataset.p;
                 var cls = +el.dataset.cls;
-                toggleSel({ cls: cls, d: d, p: p });
+                toggleSel({ cls: cls, d: d, p: p, w: ST.week });
             });
         });
         grid.querySelectorAll('.cell.pickable').forEach(function (el) {
@@ -1916,8 +1936,8 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         var isSrc = !!(mk && mk.b != null && mk.a == null);
         var isDst = !!(mk && mk.b == null && mk.a != null);
         var isSwap = !!(mk && mk.b != null && mk.a != null && mk.b !== mk.a);
-        var sel = mine && ST.sel.some(function (x) { return x.d === d && x.p === p && x.cls === mine.cls; });
-        var isTgt = !!(ST.target && ST.target.d === d && ST.target.p === p);
+        var sel = mine && ST.sel.some(function (x) { return x.d === d && x.p === p && x.cls === mine.cls && slotWeek(x) === ST.week; });
+        var isTgt = !!(ST.target && ST.target.d === d && ST.target.p === p && tgtWeek() === ST.week);
         /* 누적 확정 반영으로 바뀜 교시 — ● 표시 */
         var ap = appliedMark(d, p);
         var apCls = ap === true ? ' applied' : (ap === false ? ' applied off' : '');
@@ -1968,18 +1988,32 @@ body.dark .cell.opp-swap{color:#c4b5fd}
             html = '<span class="chip hint">비울 교시를 눌러 주세요 (여러 개 선택 가능)</span>';
         } else {
             ST.sel.forEach(function (s, i) {
-                var v = D.classAt(s.cls, s.d, s.p);
-                var lab = dayLabel(ST.week, s.d) + ' ' + perLabel(s.p) + ' · ' + D.week(ST.week).cells[s.cls].name;
-                html += '<button type="button" class="chip on' + (i === 0 ? ' primary' : '') + '" data-i="' + i + '">' +
+                var w = slotWeek(s), other = w !== ST.week;
+                var lab = slotLabel(s) + ' · ' + D.week(w).cells[s.cls].name;
+                html += '<button type="button" class="chip on' + (i === 0 ? ' primary' : '') + (other ? ' xweek' : '') +
+                    '" data-i="' + i + '"' + (other ? ' title="지금 보는 ' + h(weekShort(ST.week)) + ' 화면이 아닌 ' + h(weekShort(w)) + ' 교시입니다 — 주차를 넘겨 계산합니다"' : '') + '>' +
                     (i === 0 ? '① ' : '') + h(lab) + '</button>';
             });
             if (ST.target) {
-                html += '<button type="button" class="chip tgt" data-target="1" title="목표 해제">🎯 목표 · ' +
-                    h(dayLabel(ST.week, ST.target.d) + ' ' + perLabel(ST.target.p)) + ' (공강) ✕</button>';
+                var tw = tgtWeek();
+                html += '<button type="button" class="chip tgt' + (tw !== ST.week ? ' xweek' : '') + '" data-target="1" title="목표 해제">🎯 목표 · ' +
+                    h((tw === ST.week ? '' : weekShort(tw) + ' ') + dayLabel(tw, ST.target.d) + ' ' + perLabel(ST.target.p)) + ' (공강) ✕</button>';
             } else if (isDG()) {
                 html += '<span class="chip hint">교시를 여러 개 고르면 비중복 조합을, 막히면 3자 연쇄까지 찾습니다</span>';
             } else {
                 html += '<span class="chip hint">공강 칸을 누르면 옮길 목표 교시가 됩니다</span>';
+            }
+            /* 지금 보는 화면이 아닌 주차의 교시가 선택되어 있으면 주차를 넘겨 계산한다고 알린다 */
+            var xw = ST.sel.filter(function (s) { return slotWeek(s) !== ST.week; });
+            if (xw.length) {
+                var s1 = xw[0], w1 = slotWeek(s1);
+                var lbl1 = h(weekShort(w1) + ' ' + dayLabel(w1, s1.d) + ' ' + perLabel(s1.p));
+                var xwIsMain = slotWeek(ST.sel[0]) === w1 && ST.sel[0] === s1;
+                html += '<div class="xwnote">' + (xwIsMain
+                    ? '🗓️ ' + lbl1 + ' 선택이 유지되어 <b>' + h(weekShort(w1)) + '</b>에서 고른 교시 기준으로 추천합니다 · ' + (ST.target
+                        ? h(weekShort(tgtWeek()) + ' ' + dayLabel(tgtWeek(), ST.target.d) + ' ' + perLabel(ST.target.p)) + ' 공강으로 <b>주차를 넘겨 옮기는</b> 교체를 계산합니다'
+                        : '이 화면(' + h(weekShort(ST.week)) + ')에서 <b>공강</b>을 누르면 주차를 넘겨 옮기는 교체를 계산합니다')
+                    : '🗓️ ' + lbl1 + ' 교시도 함께 선택되어 있습니다 · ① 교시 기준으로 추천 중 — 그 배지를 누르면 기준이 바뀝니다') + '</div>';
             }
         }
         box.innerHTML = html;
@@ -1995,39 +2029,54 @@ body.dark .cell.opp-swap{color:#c4b5fd}
                 compute();
             });
         });
+        markWeekSel();
+    }
+
+    /* 주차 탭에 선택 표시(●) — 선택한 교시가 어느 주차에 있는지 화면 상단에서 알 수 있게 */
+    function markWeekSel() {
+        var tabs = $('#weekTabs');
+        if (!tabs) return;
+        var cnt = {};
+        ST.sel.forEach(function (s) { var w = slotWeek(s); cnt[w] = (cnt[w] || 0) + 1; });
+        tabs.querySelectorAll('button[data-w]').forEach(function (b) {
+            var w = +b.dataset.w, n = cnt[w] || 0;
+            b.classList.toggle('has-sel', n > 0);
+            b.title = n ? weekShort(w) + '에서 고른 교시 ' + n + '개' : '';
+        });
     }
 
     function toggleSel(s) {
         var w = s.w == null ? ST.week : +s.w;
+        var slot = { cls: s.cls, d: s.d, p: s.p, w: w };
         if (isPastDay(w, s.d)) {
             toast('🗓️ ' + wdLabel(s.d) + '요일은 이미 지나 교체 대상에서 제외됩니다 · 위의 ‘지난 요일 제외’를 끄면 선택됩니다');
             buzz();
             return;
         }
-        var i = ST.sel.findIndex(function (x) { return x.cls === s.cls && x.d === s.d && x.p === s.p; });
+        var i = ST.sel.findIndex(function (x) { return x.cls === slot.cls && x.d === slot.d && x.p === slot.p && slotWeek(x) === w; });
         if (i >= 0) {
             if (ST.sel.length === 1) ST.sel = [];        // 같은 교시를 다시 누르면 해제
             else { ST.sel.splice(i, 1); }
         } else {
-            ST.sel.unshift(s);   // 방금 누른 교시가 기준(1순위)이 됩니다
+            ST.sel.unshift(slot);   // 방금 누른 교시가 기준(1순위)이 됩니다
         }
         ST.preview = null;
         buzz();
         compute();
     }
 
-    // 내 공강(빈 교시)을 '옮길 목표'로 지정/해제
+    // 내 공강(빈 교시)을 '옮길 목표'로 지정/해제 — 지금 보는 주차의 공강
     function toggleTarget(d, p) {
         if (!ST.sel.length) return;
-        if (ST.target && ST.target.d === d && ST.target.p === p) ST.target = null;
-        else ST.target = { d: d, p: p };
+        if (ST.target && ST.target.d === d && ST.target.p === p && tgtWeek() === ST.week) ST.target = null;
+        else ST.target = { d: d, p: p, w: ST.week };
         ST.preview = null;
         buzz();
         compute();
     }
 
-    function isFreeForMe(d, p) {
-        var W = ST.data.week(ST.week);
+    function isFreeForMe(w, d, p) {
+        var W = ST.data.week(w == null ? ST.week : w);
         for (var i = 0; i < W.cells.length; i++) {
             var v = W.cells[i].days[d][p];
             if (v && v.t === ST.teacher) return false;
@@ -2038,12 +2087,14 @@ body.dark .cell.opp-swap{color:#c4b5fd}
     function compute() {
         var D = ST.data;
         if (!D) return;
+        /* 주차 없이 들어온 예전 선택은 지금 화면 주차로 채워 둔다 */
+        ST.sel.forEach(function (s) { if (s.w == null) s.w = ST.week; });
         renderPastNotes();
         renderApplied();
         if (isDG()) { dgCompute(); return; }
         clearOpp();
         if (!ST.sel.length) ST.target = null;
-        if (ST.target && !isFreeForMe(ST.target.d, ST.target.p)) ST.target = null;
+        if (ST.target && !isFreeForMe(tgtWeek(), ST.target.d, ST.target.p)) ST.target = null;
         ST.recs = !ST.sel.length ? [] :
             (ST.target ? findRecsToTarget(D, ST.sel[0], ST.target) : findRecs(D, ST.sel[0]));
         ST.altRecs = (ST.sel.length && ST.target && !ST.recs.length) ? findRecs(D, ST.sel[0]) : [];
@@ -2056,39 +2107,41 @@ body.dark .cell.opp-swap{color:#c4b5fd}
 
     // 목표 교시로 옮길 수 없을 때 이유 + 가능한 다른 교시 안내
     function targetReason(D, s0, tgt) {
-        if (s0 && clExcludedCell(D, D.classAt(s0.cls, s0.d, s0.p))) {
+        var s0w = slotWeek(s0), tw = tgt ? slotWeek(tgt) : s0w, cross = tgt && tw !== s0w;
+        if (s0 && clExcludedCell(D, D.week(s0w).cells[s0.cls].days[s0.d][s0.p])) {
             return '고른 수업이 <b>제외 과목(동아·스포츠·보건)</b>이라 교체 후보에서 뺐습니다.<br>위의 ‘동아·스포츠·보건 제외’를 끄면 다시 계산합니다.';
         }
-        if (isPastDay(ST.week, s0.d)) {
+        if (isPastDay(s0w, s0.d)) {
             return h(wdLabel(s0.d)) + '요일은 이미 지나 교체 대상에서 제외됩니다.<br>‘지난 요일 제외’를 끄면 다시 계산합니다.';
         }
-        if (tgt && isPastDay(ST.week, tgt.d)) {
+        if (tgt && isPastDay(tw, tgt.d)) {
             return h(wdLabel(tgt.d)) + '요일은 이미 지나 목표 교시가 될 수 없습니다.<br>이번 주 남은 요일이나 다음 주 교차 교체를 골라 보세요.';
         }
         if (!tgt) {
             return '같은 반의 다른 시간 중 상대 교사가 비어 있는 경우가 없습니다.<br>공강 칸을 눌러 목표 교시를 지정하거나 다른 교시를 골라 보세요.';
         }
-        var clsName = D.week(ST.week).cells[s0.cls].name;
-        var T = dayLabel(ST.week, tgt.d) + ' ' + perLabel(tgt.p);
-        var v = D.classAt(s0.cls, tgt.d, tgt.p);
+        var clsName = D.week(s0w).cells[s0.cls].name;
+        var T = (cross ? weekShort(tw) + ' ' : '') + dayLabel(tw, tgt.d) + ' ' + perLabel(tgt.p);
+        var v = D.week(tw).cells[s0.cls].days[tgt.d][tgt.p];
         if (!v) {
             return T + '에는 <b>' + h(clsName) + '반</b> 수업이 없습니다(공강).<br>맞바꿀 상대 수업이 없어 그 칸으로는 옮길 수 없습니다.';
         }
         if (v.t === ST.teacher) return T + '에는 이미 내 수업이 있습니다.';
-        if (!D.isFree(v.t, s0.d, s0.p)) {
-            var at = D.busy()[slotKey(v.t, s0.d, s0.p)];
-            var where = at !== undefined ? D.week(ST.week).cells[at].name : '다른 반';
-            return h(D.teacherOf(v.t)) + ' 선생님이 ' + dayLabel(ST.week, s0.d) + ' ' + perLabel(s0.p) + '에 <b>' + h(where) + '</b> 수업이 있어<br>1:1·3인 연쇄 교체가 모두 성립하지 않습니다.';
+        if (!dgFree(D, s0w, v.t, s0.d, s0.p)) {
+            var at = dgBusyMap(D, s0w)[slotKey(v.t, s0.d, s0.p)];
+            var where = at !== undefined ? D.week(s0w).cells[at].name : '다른 반';
+            return h(D.teacherOf(v.t)) + ' 선생님이 ' + dayLabel(s0w, s0.d) + ' ' + perLabel(s0.p) + '에 <b>' + h(where) + '</b> 수업이 있어<br>1:1·3인 연쇄 교체가 모두 성립하지 않습니다.';
         }
         return '같은 반 중복·연강 조건을 만족하는 조합이 없습니다.';
     }
 
     function emptyRecHTML(D, s0, tgt) {
+        var s0w = slotWeek(s0), tw = tgt ? slotWeek(tgt) : s0w, cross = tgt && tw !== s0w;
         var head = tgt
-            ? '<b>😥 ' + h(dayLabel(ST.week, tgt.d) + ' ' + perLabel(tgt.p)) + '로는 옮기기 어려워요</b>'
+            ? '<b>😥 ' + h((cross ? weekShort(tw) + ' ' : '') + dayLabel(tw, tgt.d) + ' ' + perLabel(tgt.p)) + '로는 옮기기 어려워요</b>'
             : '<b>😥 이 교시는 맞교체가 어려워요</b>';
         var html = '<div class="emptyrec">' + head + targetReason(D, s0, tgt);
-        var pds = pastDaysOf(ST.week);
+        var pds = pastDaysOf(s0w);
         if (pds.length) {
             html += '<div style="font-size:11px;font-weight:800;color:var(--muted)">🗓️ 이미 지난 ' +
                 h(pds.map(function (d) { return wdLabel(d); }).join('·')) +
@@ -2099,8 +2152,9 @@ body.dark .cell.opp-swap{color:#c4b5fd}
             html += '<div style="width:100%;margin-top:2px"><b>가능한 다른 교시</b>' +
                 '<div class="chips" style="justify-content:center;margin-top:6px">';
             alt.slice(0, 4).forEach(function (r, i) {
+                var rw = r.w2 == null ? s0w : +r.w2;
                 html += '<button type="button" class="chip" data-at="' + i + '">' +
-                    h(dayLabel(ST.week, r.d2) + ' ' + perLabel(r.p2) + ' · ' + D.teacherOf(r.t2)) + '</button>';
+                    h((rw === s0w ? '' : weekShort(rw) + ' ') + dayLabel(rw, r.d2) + ' ' + perLabel(r.p2) + ' · ' + D.teacherOf(r.t2)) + '</button>';
             });
             html += '</div><div style="margin-top:5px">칸을 누르면 그 교시를 목표로 다시 계산합니다.</div></div>';
         }
@@ -2186,15 +2240,16 @@ body.dark .cell.opp-swap{color:#c4b5fd}
             fitRecScroll();
             return;
         }
-        var s0 = ST.sel[0];
+        var s0 = ST.sel[0], s0w = slotWeek(s0);
         var cum = ST.applied.length ? ('누적 ' + ST.applied.length + '단계 반영 기준 · ') : '';
-        var where = dayLabel(ST.week, s0.d) + ' ' + perLabel(s0.p);
-        var tgt = ST.target;
+        var where = (s0w === ST.week ? '' : weekShort(s0w) + ' ') + dayLabel(s0w, s0.d) + ' ' + perLabel(s0.p);
+        var tgt = ST.target, tw = tgt ? slotWeek(tgt) : null;
         var nMine = 0, nCross = 0;
         ST.recs.forEach(function (r) { if (r.cross) nCross++; else nMine++; });
         sub.textContent = cum + (tgt
-            ? where + ' → ' + dayLabel(ST.week, tgt.d) + ' ' + perLabel(tgt.p) + ' 이동 · ' + ST.recs.length + '건'
-            : where + ' 비우기 · ' + ST.recs.length + '건' + (nCross ? ' (이번 주 ' + nMine + ' · 다음 주 교차 ' + nCross + ')' : '') +
+            ? where + ' → ' + (tw === s0w ? '' : weekShort(tw) + ' ') + dayLabel(tw, tgt.d) + ' ' + perLabel(tgt.p) +
+              ' 이동 · ' + ST.recs.length + '건' + (tw !== s0w ? ' (주차 간 교체)' : '')
+            : where + ' 비우기 · ' + ST.recs.length + '건' + (nCross ? ' (같은 주 ' + nMine + ' · 주차 교차 ' + nCross + ')' : '') +
               ' · 공강을 누르면 그 교시로 옮기는 방법도 나옵니다');
         if (!ST.recs.length) {
             box.innerHTML = emptyRecHTML(D, s0, tgt);
@@ -2202,7 +2257,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
                 el.addEventListener('click', function () {
                     var r = (ST.altRecs || [])[+el.dataset.at];
                     if (!r) return;
-                    ST.target = { d: r.d2, p: r.p2 };
+                    ST.target = { d: r.d2, p: r.p2, w: r.w2 == null ? s0w : +r.w2 };
                     ST.preview = null;
                     buzz();
                     compute();
@@ -2507,7 +2562,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
     function dgSolve(D, sel) {
         var cap = 8;
         var list = sel.slice(0, cap);
-        var slots = list.map(function (s) { return { w: ST.week, d: s.d, p: s.p, cls: s.cls }; });
+        var slots = list.map(function (s) { return { w: slotWeek(s), d: s.d, p: s.p, cls: s.cls }; });
         var cands = slots.map(function (s) { return dgCandidates(D, s); });
         var best = [], seen = {}, bestCover = 0, budget = 3500;
         var perSlot = slots.length >= 5 ? 2 : 4;
@@ -2545,6 +2600,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
 
     function dgCompute() {
         var D = ST.data;
+        if (!D) return;
         ST.target = null;
         clearOpp();
         DG.res = ST.sel.length ? dgSolve(D, ST.sel) : null;
@@ -3250,13 +3306,15 @@ body.dark .cell.opp-swap{color:#c4b5fd}
     function chainSteps(i) {
         var r = ST.recs[i], D = ST.data;
         if (!r) return;
-        var clsName = D.week(ST.week).cells[r.cls].name, xName = D.week(ST.week).cells[r.xCls].name;
+        var w0 = r.w0 == null ? ST.week : +r.w0;
+        var clsName = D.week(w0).cells[r.cls].name, xName = D.week(w0).cells[r.xCls].name;
         alert('2단계 연쇄 교체\n\n' +
             '① ' + D.teacherOf(r.t2) + ' 선생님 ↔ ' + D.teacherOf(r.t3) + ' 선생님\n' +
-            '    ' + xName + ' ' + dayLabel(ST.week, r.d0) + ' ' + perLabel(r.p0) + ' ↔ ' +
-            dayLabel(ST.week, r.d3) + ' ' + perLabel(r.p3) + '\n\n' +
-            '② ' + D.teacherOf(r.t2) + ' 선생님이 비게 된 ' + dayLabel(ST.week, r.d0) + ' ' + perLabel(r.p0) + '에 ' +
-            clsName + ' 수업을 맡고,\n    선생님은 ' + dayLabel(ST.week, r.d2) + ' ' + perLabel(r.p2) + '로 이동합니다.');
+            '    ' + xName + ' ' + dayLabel(w0, r.d0) + ' ' + perLabel(r.p0) + ' ↔ ' +
+            dayLabel(w0, r.d3) + ' ' + perLabel(r.p3) + '\n\n' +
+            '② ' + D.teacherOf(r.t2) + ' 선생님이 비게 된 ' + dayLabel(w0, r.d0) + ' ' + perLabel(r.p0) + '에 ' +
+            clsName + ' 수업을 맡고,\n    선생님은 ' +
+            (r.w2 != null && +r.w2 !== w0 ? weekShort(+r.w2) + ' ' : '') + dayLabel(r.w2 == null ? w0 : +r.w2, r.d2) + ' ' + perLabel(r.p2) + '로 이동합니다.');
     }
 
     /* ============================================================
@@ -3615,15 +3673,18 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         var tabs = $('#weekTabs');
         if (tabs) tabs.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', +x.dataset.w === w); });
         if (ST.data) { ST.data.busyCache = {}; ST.data.bwCache = {}; }
-        ST.sel = []; ST.target = null; ST.preview = null; ST.recs = []; ST.altRecs = [];
+        /* 주차를 바꿔도 고른 교시와 목표는 그대로 둔다 — 선택마다 w(주차)를 함께 저장하므로
+           다른 주차의 교시도 그 주차 시간표로 계산한다. 추천만 새 화면 기준으로 다시 계산한다. */
+        ST.preview = null; ST.recs = []; ST.altRecs = [];
+        DG.res = null;
         $('#prevNote').classList.remove('on');
     }
 
-    function mySlotAt(d, p) {
-        var W = ST.data.week(ST.week);
+    function mySlotAt(w, d, p) {
+        var W = ST.data.week(w == null ? ST.week : w);
         for (var i = 0; i < W.cells.length; i++) {
             var v = W.cells[i].days[d][p];
-            if (v && v.t === ST.teacher) return { cls: i, d: d, p: p };
+            if (v && v.t === ST.teacher) return { cls: i, d: d, p: p, w: (w == null ? ST.week : +w) };
         }
         return null;
     }
@@ -3674,7 +3735,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         var foundAll = [], skipped = {};
         days.forEach(function (d) {
             p.periods.forEach(function (per) {
-                var slot = mySlotAt(d, per - 1);
+                var slot = mySlotAt(p.week, d, per - 1);
                 if (slot) foundAll.push(slot);
             });
         });
