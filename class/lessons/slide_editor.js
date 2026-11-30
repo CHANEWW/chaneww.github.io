@@ -764,8 +764,15 @@
     panel.hidden = !panel.hidden;
     var b = bar && bar.querySelector('[data-cmd="slides"]');
     if (b) b.classList.toggle('on', !panel.hidden);
-    if (!panel.hidden) renderPanel();
+    if (!panel.hidden) { placePanel(); renderPanel(); }
     return panel.hidden;
+  }
+  /* 패널이 도구 막대를 가리지 않게 막대 아래에서 시작한다 */
+  function placePanel() {
+    if (!panel) return;
+    var top = 0;
+    if (bar) top = Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
+    panel.style.top = top + 'px';
   }
   function buildPanel() {
     if (panel) return;
@@ -1341,6 +1348,7 @@
 
     window.addEventListener('resize', function () {
       if (bubble && !bubble.hidden && bubble._el) positionBubble(bubble._el);
+      if (panel && !panel.hidden) placePanel();
     });
     window.addEventListener('scroll', function () {
       if (bubble && !bubble.hidden && bubble._el) positionBubble(bubble._el);
