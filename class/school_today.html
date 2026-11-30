@@ -620,6 +620,21 @@ body.dark-mode .verybad{color:#ff9b8f}
         }
         return out;
     }
+    /* YYYYMMDD(정수·문자열) 날짜 산술 — 월말 경계에서도 정확하도록 UTC 달력으로 계산한다.
+       20261130 + 6 을 숫자로 더하면 20261136 이 되는 함정을 피한다. */
+    function ymdMs(key) {
+        var k = +key;
+        var y = Math.floor(k / 10000), m = Math.floor(k / 100) % 100, d = k % 100;
+        return Date.UTC(y, m - 1, d);
+    }
+    function ymdShift(key, off) {
+        var x = new Date(ymdMs(key) + off * 86400000);
+        return x.getUTCFullYear() * 10000 + (x.getUTCMonth() + 1) * 100 + x.getUTCDate();
+    }
+    /* a → b 의 실제 일수 차이 (b 가 뒤면 양수) */
+    function ymdDiffDays(a, b) {
+        return Math.round((ymdMs(b) - ymdMs(a)) / 86400000);
+    }
     function Prep(raw) {
         this.raw = raw;
         this.teachers = raw.teachers || [];
@@ -642,12 +657,37 @@ body.dark-mode .verybad{color:#ff9b8f}
                 chg: buildChg(w.changed, this.counts)
             };
         }
+        this.fillWeekStarts();
     }
+    /* 주 시작일(start)이 비어 내려온 주차를 다른 주차 기준 ±7일로 채운다.
+       (문산중 Worker가 week 1 start 를 '' 로 내려보내는 경우가 있다) */
+    Prep.prototype.fillWeekStarts = function () {
+        var ks = [], k, i, baseIdx = -1, baseStart = 0;
+        for (k in this.weeks) ks.push(k);
+        ks.sort(function (a, b) { return (+a || 0) - (+b || 0); });
+        if (!ks.length) return;
+        for (i = 0; i < ks.length; i++) {
+            var s = +this.weeks[ks[i]].start;
+            if (s >= 10000000) { baseIdx = i; baseStart = s; break; }
+        }
+        if (baseIdx < 0) {
+            /* 모두 비었으면 이번 주 월요일부터 한 주씩 */
+            var mon = mondayKeyOf(schoolNow().key);
+            for (i = 0; i < ks.length; i++) this.weeks[ks[i]].start = String(ymdShift(mon, i * 7));
+            return;
+        }
+        for (i = 0; i < ks.length; i++) {
+            if (+this.weeks[ks[i]].start >= 10000000) continue;
+            this.weeks[ks[i]].start = String(ymdShift(baseStart, (i - baseIdx) * 7));
+        }
+    };
     /* 주 키(20261120) → '1'/'2' (그 주가 아니면 null) */
     Prep.prototype.weekOf = function (key) {
         for (var k in this.weeks) {
             var s = +this.weeks[k].start;
-            if (s && key >= s && key <= s + 6) return k;
+            if (!s || s < 10000000) continue;
+            var diff = ymdDiffDays(s, key);
+            if (diff >= 0 && diff <= 6) return k;
         }
         return null;
     };
@@ -991,7 +1031,7 @@ body.dark-mode .verybad{color:#ff9b8f}
         if (!nd) return null;
         var l = nd.lessons[0], s2 = P.slot(l.p);
         if (!s2) return null;
-        var base = (nd.day.key - n.key) * 1440;
+        var base = ymdDiffDays(n.key, nd.day.key) * 1440;
         return { lesson: l, slot: s2, startIn: base + s2.start - n.min, endIn: base + s2.end - n.min, inClass: false, today: false, day: nd.day };
     }
 
@@ -1584,7 +1624,7 @@ body.dark-mode .verybad{color:#ff9b8f}
         var n = schoolNow();
         var mon = dayAt(0);
         var wdBack = (mon.wd === 0 ? 6 : mon.wd - 1);
-        var weekFrom = dayAt(-wdBack).key, weekTo = weekFrom + 6;
+        var weekFrom = dayAt(-wdBack).key, weekTo = ymdShift(weekFrom, 6);
         var monthKey = n.y * 100 + n.m;
 
         var rows = (s.rows || []).filter(function (r) {
