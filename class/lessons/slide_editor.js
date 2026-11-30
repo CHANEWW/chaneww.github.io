@@ -329,7 +329,7 @@
       /* 장 목록 패널 */
       '#sePanel{position:fixed;top:0;right:0;bottom:0;z-index:85;width:min(344px,94vw);display:flex;flex-direction:column;background:#FFFCF8;border-left:1px solid #EADCCB;box-shadow:-8px 0 22px rgba(80,55,35,.12)}',
       '#sePanel[hidden]{display:none}',
-      '#sePin[hidden],#seBub[hidden],#seMoveTip[hidden],#sePanel[hidden],#seToast[hidden]{display:none!important}',
+      '#seBar[hidden],#sePin[hidden],#seBub[hidden],#seMoveTip[hidden],#sePanel[hidden],#seToast[hidden]{display:none!important}',
       '#sePanel .se-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid #F0E4D6;font-size:14px;font-weight:900;color:#3B332B}',
       '#sePanel .se-ph .se-x{width:30px;height:30px;border-radius:9px;border:1px solid #EDE0D2;background:#fff;cursor:pointer;font-family:inherit;font-size:13px}',
       '#seList{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}',
@@ -764,15 +764,8 @@
     panel.hidden = !panel.hidden;
     var b = bar && bar.querySelector('[data-cmd="slides"]');
     if (b) b.classList.toggle('on', !panel.hidden);
-    if (!panel.hidden) { placePanel(); renderPanel(); }
+    if (!panel.hidden) renderPanel();
     return panel.hidden;
-  }
-  /* 패널이 도구 막대를 가리지 않게 막대 아래에서 시작한다 */
-  function placePanel() {
-    if (!panel) return;
-    var top = 0;
-    if (bar) top = Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
-    panel.style.top = top + 'px';
   }
   function buildPanel() {
     if (panel) return;
@@ -985,14 +978,10 @@
     if (!window.confirm('모든 수정을 지우고 원본 슬라이드로 되돌릴까요?')) return;
     STATE = emptyState();
     STATE.rev = Date.now();
-    /* 빈 상태를 최신 rev 로 남기고 서버에도 빈 상태를 덮어쓴다
-       — 삭제(DELETE)는 KV 반영 지연 동안 다른 기기에 옛 사본이 남을 수 있어 PUT 으로 대신한다 */
-    saveLocal();
+    lset(K.state, null);
     if (PIN) {
       fetch(WORKER + '/?deck=' + encodeURIComponent(DECK), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-Pin': PIN },
-        body: JSON.stringify({ rev: STATE.rev, data: STATE })
+        method: 'DELETE', headers: { 'X-Pin': PIN }
       }).catch(function () {});
     }
     toast('원본으로 되돌리는 중…');
@@ -1348,7 +1337,6 @@
 
     window.addEventListener('resize', function () {
       if (bubble && !bubble.hidden && bubble._el) positionBubble(bubble._el);
-      if (panel && !panel.hidden) placePanel();
     });
     window.addEventListener('scroll', function () {
       if (bubble && !bubble.hidden && bubble._el) positionBubble(bubble._el);
