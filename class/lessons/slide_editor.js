@@ -978,11 +978,14 @@
     if (!window.confirm('모든 수정을 지우고 원본 슬라이드로 되돌릴까요?')) return;
     STATE = emptyState();
     STATE.rev = Date.now();
-    /* 빈 상태를 최신 rev 로 남겨 둔다 — 서버에 남은 오래된 사본(KV 반영 지연)이 되살아나지 않게 */
+    /* 빈 상태를 최신 rev 로 남기고 서버에도 빈 상태를 덮어쓴다
+       — 삭제(DELETE)는 KV 반영 지연 동안 다른 기기에 옛 사본이 남을 수 있어 PUT 으로 대신한다 */
     saveLocal();
     if (PIN) {
       fetch(WORKER + '/?deck=' + encodeURIComponent(DECK), {
-        method: 'DELETE', headers: { 'X-Pin': PIN }
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Pin': PIN },
+        body: JSON.stringify({ rev: STATE.rev, data: STATE })
       }).catch(function () {});
     }
     toast('원본으로 되돌리는 중…');
