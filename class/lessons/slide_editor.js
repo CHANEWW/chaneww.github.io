@@ -978,7 +978,8 @@
     if (!window.confirm('모든 수정을 지우고 원본 슬라이드로 되돌릴까요?')) return;
     STATE = emptyState();
     STATE.rev = Date.now();
-    lset(K.state, null);
+    /* 빈 상태를 최신 rev 로 남겨 둔다 — 서버에 남은 오래된 사본(KV 반영 지연)이 되살아나지 않게 */
+    saveLocal();
     if (PIN) {
       fetch(WORKER + '/?deck=' + encodeURIComponent(DECK), {
         method: 'DELETE', headers: { 'X-Pin': PIN }
