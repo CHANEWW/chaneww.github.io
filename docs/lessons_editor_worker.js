@@ -11,7 +11,8 @@
        bak:<이름>:<rev>  이전본  (최근 8개 보관 · 수동 복구용)
 
    ■ 환경 변수
-       PIN_CODE      (Secret)  교사용 PIN 4자리. 업무 탭과 같은 1028.
+       LESSON_PIN_CODE (Secret) 수업 편집 전용 PIN 4자리. 업무 탭 PIN 과 다르게 설정.
+                              (예전 PIN_CODE 는 더 이상 쓰지 않습니다.)
        ALLOW_ORIGIN  (선택)    쉼표로 구분한 허용 출처.
                                기본값: https://chaneww.github.io,http://localhost:8000,http://127.0.0.1:8000
 
@@ -19,7 +20,7 @@
        GET  /health  ·  GET /?ping=1
               → { ok, service, version }
        GET  /?auth=1          헤더 X-Pin
-              → 200 { ok:true } · 401 (PIN 불일치) · 503 (PIN_CODE 미설정)
+              → 200 { ok:true } · 401 (PIN 불일치) · 429 (잠금, retry_after 초) · 503 (LESSON_PIN_CODE 미설정)
        GET  /?deck=<이름>
               → { ok:true, rev, ts, data }   (저장 전이면 rev:0, data:null)
        GET  /?deck=<이름>&versions=1
@@ -40,7 +41,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-lessons-editor';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const MAX_BODY = 512 * 1024;
 const KEEP_BACKUPS = 8;
 const DEFAULT_ORIGINS = 'https://chaneww.github.io,http://localhost:8000,http://127.0.0.1:8000';
@@ -65,6 +66,75 @@ function json(obj, status, extra) {
     status: status || 200,
     headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extra || {})
   });
+}
+
+/* ---------- 수업 편집 전용 PIN + 잘못된 입력 횟수 제한 ----------
+   · PIN 은 LESSON_PIN_CODE (Secret) 만 사용합니다. 업무 탭 PIN_CODE 와 분리.
+   · IP 하나가 5번 틀리면 15분 잠금 (lock:ip:<ip>).
+   · 전체 합계가 1시간에 40번 틀리면 30분 전체 잠금 (lock:global).
+     다른 IP 로 여러 번 시도하는 것을 막기 위한 장치이며, 공격 시 교사도 잠시 못 들어갈 수 있습니다.
+   · KV 는 원자적이지 않아 아주 짧은 동시 요청은 횟수가 조금 적게 셀 수 있습니다. */
+const LOCK_IP = { max: 5, windowSec: 900 };
+const LOCK_GLOBAL = { max: 40, windowSec: 3600, lockSec: 1800 };
+
+function clientIp(request) {
+  return request.headers.get('CF-Connecting-IP') || 'unknown';
+}
+
+async function readJSON(kv, name) {
+  try { return (await kv.get(name, 'json')) || null; } catch (e) { return null; }
+}
+
+async function lockedForSec(kv, ip) {
+  const now = Date.now();
+  const g = await readJSON(kv, 'lock:global');
+  if (g && g.until > now) return Math.ceil((g.until - now) / 1000);
+  const p = await readJSON(kv, 'lock:ip:' + ip);
+  if (p && p.until > now) return Math.ceil((p.until - now) / 1000);
+  return 0;
+}
+
+async function recordFail(kv, ip) {
+  const now = Date.now();
+  let p = (await readJSON(kv, 'fail:ip:' + ip)) || { n: 0, start: now };
+  if (now - p.start > LOCK_IP.windowSec * 1000) p = { n: 0, start: now };
+  p.n += 1;
+  if (p.n >= LOCK_IP.max) {
+    await kv.put('lock:ip:' + ip, JSON.stringify({ until: now + LOCK_IP.windowSec * 1000 }), { expirationTtl: LOCK_IP.windowSec + 60 });
+    await kv.delete('fail:ip:' + ip);
+  } else {
+    await kv.put('fail:ip:' + ip, JSON.stringify(p), { expirationTtl: LOCK_IP.windowSec + 60 });
+  }
+
+  let g = (await readJSON(kv, 'fail:global')) || { n: 0, start: now };
+  if (now - g.start > LOCK_GLOBAL.windowSec * 1000) g = { n: 0, start: now };
+  g.n += 1;
+  if (g.n >= LOCK_GLOBAL.max) {
+    await kv.put('lock:global', JSON.stringify({ until: now + LOCK_GLOBAL.lockSec * 1000 }), { expirationTtl: LOCK_GLOBAL.lockSec + 60 });
+    await kv.delete('fail:global');
+  } else {
+    await kv.put('fail:global', JSON.stringify(g), { expirationTtl: LOCK_GLOBAL.windowSec + 60 });
+  }
+}
+
+/* PIN 확인. 통과하면 null, 막히면 응답을 돌려줍니다. */
+async function requirePin(request, env, kv, cors) {
+  if (!(env.LESSON_PIN_CODE && String(env.LESSON_PIN_CODE).length)) {
+    return json({ ok: false, error: 'pin_not_set' }, 503, cors);
+  }
+  const ip = clientIp(request);
+  const waitSec = await lockedForSec(kv, ip);
+  if (waitSec) {
+    return json({ ok: false, error: 'locked', retry_after: waitSec }, 429, Object.assign({ 'Retry-After': String(waitSec) }, cors));
+  }
+  const pin = request.headers.get('X-Pin') || '';
+  if (!equalPin(pin, env.LESSON_PIN_CODE)) {
+    await recordFail(kv, ip);
+    await wait(250);
+    return json({ ok: false, error: 'bad_pin' }, 401, cors);
+  }
+  await kv.delete('fail:ip:' + ip);
+  return null;
 }
 
 function equalPin(a, b) {
@@ -99,15 +169,9 @@ export default {
     const kv = env.LESSONS;
     if (!kv) return json({ ok: false, error: 'storage_not_bound' }, 503, cors);
 
-    const pin = request.headers.get('X-Pin') || '';
-    const hasPinCode = !!(env.PIN_CODE && String(env.PIN_CODE).length);
-
     if (url.searchParams.get('auth')) {
-      if (!hasPinCode) return json({ ok: false, error: 'pin_not_set' }, 503, cors);
-      if (!equalPin(pin, env.PIN_CODE)) {
-        await wait(250);
-        return json({ ok: false, error: 'bad_pin' }, 401, cors);
-      }
+      const denied = await requirePin(request, env, kv, cors);
+      if (denied) return denied;
       return json({ ok: true, service: SERVICE }, 200, cors);
     }
 
@@ -144,11 +208,8 @@ export default {
 
     /* ---------------- 쓰기 (PIN 필수) ---------------- */
     if (request.method === 'PUT' || request.method === 'POST' || request.method === 'DELETE') {
-      if (!hasPinCode) return json({ ok: false, error: 'pin_not_set' }, 503, cors);
-      if (!equalPin(pin, env.PIN_CODE)) {
-        await wait(250);
-        return json({ ok: false, error: 'bad_pin' }, 401, cors);
-      }
+      const denied = await requirePin(request, env, kv, cors);
+      if (denied) return denied;
     }
 
     if (request.method === 'DELETE') {
