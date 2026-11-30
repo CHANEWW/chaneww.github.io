@@ -817,6 +817,34 @@ body.dark-mode .verybad{color:#ff9b8f}
         return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     }
 
+    /* 한 주차에 수업이 하나라도 있는가 (grid 42행 → 요일 5칸 → 교시) */
+    function comciWeekHasGrid(w) {
+        var grid = (w && w.grid) || [];
+        for (var i = 0; i < grid.length; i++) {
+            var ds = String(grid[i] || '').split('|');
+            for (var d = 0; d < ds.length; d++) {
+                var cs = ds[d].split(',');
+                for (var p = 0; p < cs.length; p++) if ((parseInt(cs[p], 10) || 0) > 0) return true;
+            }
+        }
+        return false;
+    }
+    /* week=all 응답에서 표(grid)가 비어 내려온 주차만 그 주차를 따로 받아 채운다.
+       (munsan-comci Worker가 week=all 에서 이번 주를 빈 값으로 내려보내는 경우가 있다) */
+    function comciFillWeeks(school, pin, raw) {
+        var need = [], k;
+        for (k in (raw.weeks || {})) if (!comciWeekHasGrid(raw.weeks[k])) need.push(k);
+        if (!need.length) return Promise.resolve(raw);
+        return Promise.all(need.map(function (wk) {
+            return fetchJson(workerUrl() + '?school=' + encodeURIComponent(school) + '&week=' + encodeURIComponent(wk),
+                { method: 'GET', headers: { 'X-Pin': pin } }, 20000
+            ).then(function (rr) {
+                var w = rr.ok && rr.json && rr.json.weeks && rr.json.weeks[wk];
+                if (w && comciWeekHasGrid(w)) raw.weeks[wk] = w;
+            }).catch(function () { });
+        })).then(function () { return raw; });
+    }
+
     function loadComci(school, force) {
         var pin = ssGet('svl_tt_pin');
         if (!pin) { S.err['comci:' + school] = 'pin'; renderAll(); return Promise.resolve(); }
@@ -828,13 +856,15 @@ body.dark-mode .verybad{color:#ff9b8f}
             if (r.status === 403 || r.status === 401) { S.err['comci:' + school] = 'pin'; return; }
             /* 빈 응답(교사 목록·수업 없음)은 정상으로 보지 않는다 — 정상 시간표를 빈 표로 덮지 않는다 */
             if (!r.ok || !comciHasLessons(r.json)) { comciFail(school, r.ok ? 'empty' : 'http'); return; }
-            delete S.err['comci:' + school];
-            delete S.stale['comci:' + school];
-            var p = new Prep(r.json);
-            p.at = Date.now();
-            S.comci[school] = p;
-            comciBackupSave(school, r.json);
-            if (S.school === school) applyTeacher(school);
+            return comciFillWeeks(school, pin, r.json).then(function (raw) {
+                delete S.err['comci:' + school];
+                delete S.stale['comci:' + school];
+                var p = new Prep(raw);
+                p.at = Date.now();
+                S.comci[school] = p;
+                comciBackupSave(school, raw);
+                if (S.school === school) applyTeacher(school);
+            });
         }).catch(function (e) {
             comciFail(school, (e && e.name === 'AbortError') ? 'timeout' : 'net');
         }).then(function () {
