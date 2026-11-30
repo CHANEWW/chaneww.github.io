@@ -812,7 +812,14 @@
     panel.hidden = !panel.hidden;
     var b = bar && bar.querySelector('[data-cmd="slides"]');
     if (b) b.classList.toggle('on', !panel.hidden);
-    if (!panel.hidden) renderPanel();
+    if (!panel.hidden) {
+      /* 편집 툴바(과 상단바)를 가리지 않도록 그 아래에서 열기 */
+      try {
+        var bb = bar ? bar.getBoundingClientRect().bottom : 0;
+        panel.style.top = Math.max(0, Math.round(bb)) + 'px';
+      } catch (e) {}
+      renderPanel();
+    }
     return panel.hidden;
   }
   /* ------------------------------------------------------- 장별 수정 메모 */
