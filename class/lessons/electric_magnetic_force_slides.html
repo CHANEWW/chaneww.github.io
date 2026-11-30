@@ -693,7 +693,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
   /* ------------------------------------------------------------------ state */
   function emptyState() {
-    return { v: 1, rev: 0, order: [], hidden: [], custom: [], slides: {}, items: {}, blocks: {}, blockOrder: {} };
+    return { v: 1, rev: 0, order: [], hidden: [], custom: [], slides: {}, items: {}, blocks: {}, blockOrder: {}, notes: {} };
   }
   function normalize(s) {
     var o = emptyState();
@@ -706,6 +706,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     if (s.items && typeof s.items === 'object') o.items = s.items;
     if (s.blocks && typeof s.blocks === 'object') o.blocks = s.blocks;
     if (s.blockOrder && typeof s.blockOrder === 'object') o.blockOrder = s.blockOrder;
+    if (s.notes && typeof s.notes === 'object') o.notes = s.notes;
     return o;
   }
   function structKey(st) {
@@ -745,6 +746,11 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     o.blocks = st.blocks;
     o.blockOrder = st.blockOrder;
     o.slides = st.slides;
+    o.notes = {};
+    Object.keys(st.notes || {}).forEach(function (k) {
+      var v = String(st.notes[k] == null ? '' : st.notes[k]).slice(0, 2000);
+      if (v.trim()) o.notes[k] = v;
+    });
     st.custom.forEach(function (c) { o.custom.push({ id: c.id, after: c.after || '', html: sanitize(c.html) }); });
     Object.keys(st.items).forEach(function (k) {
       var it = st.items[k] || {}, n = {}, any = false;
@@ -971,6 +977,21 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       '#seToast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:130;max-width:min(90vw,460px);padding:10px 16px;border-radius:12px;background:#2B2320;color:#fff;font-size:12.5px;font-weight:800;line-height:1.5;text-align:center;box-shadow:0 8px 20px rgba(30,20,12,.3);opacity:0;transition:opacity .22s ease;pointer-events:none}',
       '#seToast.on{opacity:1}',
       'html.se-move #seToast{bottom:132px}',
+      '.se-note{display:none;flex:0 0 auto;margin-top:10px;padding:10px 12px;border-radius:14px;background:#FFF8E6;border:1.5px dashed #E6C27A}',
+      'html.se-editing .se-note{display:block}',
+      '.se-note label{display:block;font-size:13px;font-weight:800;color:#8A6A1F;margin-bottom:4px}',
+      '.se-note-ta{width:100%;min-height:54px;resize:vertical;border:1px solid #EADBB9;border-radius:10px;background:#fff;padding:8px 10px;font:inherit;font-size:15px;line-height:1.5;color:#2E2924;box-sizing:border-box}',
+      '.se-note-ta:focus{outline:2px solid rgba(217,107,67,.6)}',
+      '#seList[hidden],#seReq[hidden]{display:none!important}',
+      '#sePanel .se-tabs{display:flex;gap:6px;padding:8px 12px 0}',
+      '#sePanel .se-tabs button{flex:1;height:34px;border-radius:10px;border:1px solid #E7D8C7;background:#fff;font-family:inherit;font-size:13px;font-weight:800;color:#6B6055;cursor:pointer}',
+      '#sePanel .se-tabs button.on{background:#D96B43;border-color:#D96B43;color:#fff}',
+      '#seReq{flex:1;display:flex;flex-direction:column;gap:8px;padding:10px;min-height:0}',
+      '#seReq .se-hint{margin:0;font-size:12.5px;line-height:1.5;color:#7A6F63}',
+      '#seReqText{flex:1;min-height:220px;width:100%;border:1px solid #EADBB9;border-radius:12px;background:#fff;padding:10px;font:inherit;font-size:14px;line-height:1.5;color:#2E2924;resize:none;box-sizing:border-box}',
+      '#seReq .se-reqbtns{display:flex;align-items:center;gap:8px}',
+      '#seReq .se-reqbtns button{height:38px;padding:0 16px;border-radius:10px;border:0;background:#D96B43;color:#fff;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}',
+      '#seReq .se-reqbtns span{font-size:12.5px;color:#9C9184}',
       '@media print{#seBar,#sePanel,#seBub,#seMoveTip,#seToast,#sePin,.se-entry{display:none!important}}'
     ].join('\n');
     var st = document.createElement('style');
@@ -992,6 +1013,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     assignKeys();
     applyItems();
     applyBlocks();
+    ensureNotes();
+    if (!boot._n) { boot._n = true; document.addEventListener('input', onNoteInput); }
     if (rec) serverRev = 0;
   }
 
@@ -1364,6 +1387,85 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     if (!panel.hidden) renderPanel();
     return panel.hidden;
   }
+  /* ------------------------------------------------------- 장별 수정 메모 */
+  function ensureNotes() {
+    if (!STATE.notes || typeof STATE.notes !== 'object') STATE.notes = {};
+    slidesNow().forEach(function (s) {
+      each(s.querySelectorAll(':scope > .se-note, .se-note'), function (n) { n.parentNode.removeChild(n); });
+      var id = idOf(s);
+      if (!id) return;
+      var box = mk('div', 'se-note', '');
+      box.setAttribute('data-se-ui', '');
+      box.innerHTML = '<label>✏️ 수정 메모 (교사용 · 이 장에서 고칠 내용)</label>';
+      var ta = mk('textarea', 'se-note-ta', '');
+      ta.setAttribute('rows', '2');
+      ta.setAttribute('placeholder', '예: 그림 화살표 방향을 바꿔 주세요');
+      ta.value = STATE.notes[id] || '';
+      box.appendChild(ta);
+      var host = s.querySelector(':scope > .wrap') || s;
+      host.appendChild(box);
+    });
+  }
+  function onNoteInput(e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('se-note-ta')) return;
+    var id = idOf(slideOf(t));
+    if (!id) return;
+    if (!STATE.notes || typeof STATE.notes !== 'object') STATE.notes = {};
+    var v = t.value.slice(0, 2000);
+    if (v.trim()) STATE.notes[id] = v; else delete STATE.notes[id];
+    saveLocal();
+    saveSoon(1200);
+    refreshReq();
+  }
+  function reqText() {
+    var title = (document.title || '').replace(/\s*[|·-]\s*.*$/, '').trim() || '전기와 자기 수업';
+    var out = [], n = 0;
+    slidesNow().forEach(function (s, i) {
+      var memo = ((STATE.notes && STATE.notes[idOf(s)]) || '').trim();
+      if (!memo) return;
+      n++;
+      var t = s.getAttribute('data-title') || '';
+      out.push('슬라이드 ' + (i + 1) + ' (' + t + '): ' + memo.replace(/\s*\n+\s*/g, ' / '));
+    });
+    if (!n) return { text: '', count: 0, title: title };
+    return {
+      text: '「' + title + '」 수업 파일을 아래 장별 수정 사항대로 고쳐 주세요.\n\n' + out.join('\n') + '\n',
+      count: n, title: title
+    };
+  }
+  function refreshReq() {
+    var ta = $('#seReqText'), cnt = $('#seReqCount');
+    if (!ta) return;
+    var r = reqText();
+    ta.value = r.count ? r.text : '아직 적은 수정 메모가 없어요. 장을 보면서 "수정 메모"에 적어 주세요.';
+    if (cnt) cnt.textContent = r.count ? r.count + '개 장' : '';
+  }
+  function showTab(name) {
+    if (!panel) return;
+    var list = panel.querySelector('#seList'), req = panel.querySelector('#seReq');
+    if (list) list.hidden = name !== 'list';
+    if (req) req.hidden = name !== 'req';
+    each(panel.querySelectorAll('.se-tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === name); });
+    if (name === 'req') refreshReq();
+  }
+  function copyReq() {
+    var ta = $('#seReqText');
+    if (!ta) return;
+    var r = reqText();
+    if (!r.count) { toast('먼저 수정 메모를 적어 주세요'); return; }
+    var fallback = function () {
+      ta.removeAttribute('readonly'); ta.focus(); ta.select(); ta.setSelectionRange(0, 999999);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) {}
+      ta.setAttribute('readonly', ''); ta.blur();
+      toast(ok ? '수정 요청 글을 복사했어요' : '글을 직접 선택해서 복사해 주세요');
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(r.text).then(function () { toast('수정 요청 글을 복사했어요'); }, fallback);
+    } else fallback();
+  }
+
   function buildPanel() {
     if (panel) return;
     panel = mk('aside', '', '');
@@ -1371,7 +1473,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     panel.setAttribute('data-se-ui', '');
     panel.innerHTML =
       '<div class="se-ph"><b>🗂 장 목록</b><button type="button" class="se-x" data-x="close" aria-label="닫기">✕</button></div>' +
+      '<div class="se-tabs"><button type="button" data-tab="list" class="on">장 목록</button><button type="button" data-tab="req">수정 요청 모음</button></div>' +
       '<div class="se-list" id="seList"></div>' +
+      '<div class="se-req" id="seReq" hidden>' +
+        '<p class="se-hint">장마다 적어 둔 수정 메모를 모았어요. 아래 글을 복사해서 Claude에게 붙여넣으면 됩니다.</p>' +
+        '<textarea id="seReqText" readonly aria-label="수정 요청 글"></textarea>' +
+        '<div class="se-reqbtns"><button type="button" data-x="copy">📋 복사</button><span id="seReqCount"></span></div>' +
+      '</div>' +
       '<div class="se-pf"><button type="button" data-x="add">＋ 새 장</button><button type="button" data-x="resetdeck">↺ 전체 원본</button></div>';
     document.body.appendChild(panel);
     panel.hidden = true;
@@ -1409,6 +1517,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       }).join('')
       : '';
     list.innerHTML = html + hidden;
+    refreshReq();
   }
   function escAttr(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -1448,9 +1557,11 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   }
 
   function onPanelClick(e) {
-    var b = e.target.closest ? e.target.closest('[data-x],[data-a]') : null;
+    var b = e.target.closest ? e.target.closest('[data-x],[data-a],[data-tab]') : null;
     if (!b) return;
+    if (b.hasAttribute('data-tab')) { showTab(b.getAttribute('data-tab')); return; }
     var x = b.getAttribute('data-x'), a = b.getAttribute('data-a');
+    if (x === 'copy') { copyReq(); return; }
     if (x === 'close') { panel.hidden = true; return; }
     if (x === 'add') { addSlide(); return; }
     if (x === 'resetdeck') { resetAll(); return; }
@@ -1505,6 +1616,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     var c = sec.cloneNode(true);
     each(c.querySelectorAll('[contenteditable]'), function (n) { n.removeAttribute('contenteditable'); n.removeAttribute('spellcheck'); });
     each(c.querySelectorAll('[data-se-k],[data-se-bk]'), function (n) { n.removeAttribute('data-se-k'); n.removeAttribute('data-se-bk'); });
+    each(c.querySelectorAll('.se-note'), function (n) { n.parentNode.removeChild(n); });
     each(c.querySelectorAll('[data-step]'), function (n) { n.classList.remove('on'); n.style.transitionDelay = ''; });
     each(c.querySelectorAll('.quiz'), function (n) { n.classList.remove('answered'); });
     each(c.querySelectorAll('.opt'), function (n) { n.classList.remove('correct', 'wrong'); n.removeAttribute('disabled'); });
