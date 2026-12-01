@@ -5,7 +5,7 @@
 <script src="/labs/common/svl-safe.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>전류에 의한 자기장 3D</title>
-<meta name="description" content="직선 도선·원형 도선·코일이 만드는 자기장을 나침반과 오른손 법칙으로 확인합니다.">
+<meta name="description" content="외르스테드 실험과 직선 도선·원형 도선·코일이 만드는 자기장을 나침반과 오른손 법칙으로 확인합니다.">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -16,6 +16,7 @@
     <!-- Three.js & OrbitControls -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -84,7 +85,7 @@
         }
         .data-card { display: flex; align-items: center; gap: 16px; padding: 10px 20px; }
         .data-item { display: flex; flex-direction: column; align-items: center; }
-        .data-label { font-size: 11px; color: #8e8e93; font-weight: bold; }
+        .data-label { font-size: 11px; color: #8e8e93; font-weight: bold; white-space: nowrap; }
         .data-value { font-size: 15px; font-weight: bold; color: #1c1c1e; }
 
         .icon-btn {
@@ -875,6 +876,31 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     .side-ctrl-panel .control-tab-btn { padding: 7px 4px; font-size: 10.5px; }
     .side-ctrl-panel .panel-title { font-size: 11px; }
 }
+
+/* ===== 외르스테드 실험 — 나침반 위치 컨트롤 ===== */
+#cmp-section { display: none; flex-direction: column; gap: 7px; }
+body.oersted-mode #cmp-section { display: flex; }
+.cmp-head { font-size: 11.5px; font-weight: 800; color: #007aff; letter-spacing: .2px; }
+.cmp-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-items: center; }
+.cmp-arrow {
+    display: flex; align-items: center; justify-content: center; height: 30px;
+    border-radius: 9px; border: 1px solid #d6d9de; background: #ffffff; color: #1c1c1e;
+    font-size: 14px; font-family: inherit; font-weight: bold; cursor: pointer; transition: all .15s;
+}
+.cmp-arrow:hover { border-color: #007aff; color: #007aff; }
+.cmp-arrow:active { background: #e8f0fd; transform: scale(.96); }
+.cmp-dot { display: flex; align-items: center; justify-content: center; font-size: 14px; opacity: .65; }
+.cmp-quick { display: flex; flex-wrap: wrap; gap: 5px; }
+.cmp-quick .toggle-btn { flex: 1 1 42%; padding: 5px 4px; font-size: 11px; }
+body.dark-mode .cmp-head { color: #5aa9ff; }
+body.dark-mode .cmp-arrow { background: #2a3240; color: #e8eaed; border-color: #3b4453; }
+body.dark-mode .cmp-arrow:hover { border-color: #0a84ff; color: #0a84ff; }
+@media (max-width: 768px) {
+    /* 외르스테드: 모바일에서도 첫 조작 안내를 보여 준다 */
+    body.oersted-mode #guide-tooltip { display: block !important; }
+    .cmp-arrow { height: 32px; font-size: 15px; }
+    .cmp-quick .toggle-btn { font-size: 10.5px; }
+}
     </style>
 <link rel="stylesheet" href="../../common/qr-modal.css">
 <link rel="stylesheet" href="../../common/ui-layout.css">
@@ -911,7 +937,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 <span class="data-value" id="val-field" style="color:#0a84ff;">1.0</span>
             </div>
             <div class="data-item">
-                <span class="data-label">오른손</span>
+                <span class="data-label" id="lbl-pos">오른손</span>
                 <span class="data-value" id="val-hand" style="color:#34c759;">높이 3.0</span>
             </div>
         </div>
@@ -952,6 +978,35 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             <span>나침반 표시</span>
             <button class="toggle-btn on" id="btn-compass">표시</button>
         </div>
+        <div id="cmp-section">
+            <div class="cmp-head">🧭 나침반 위치</div>
+            <div class="cmp-pad">
+                <span></span>
+                <button class="cmp-arrow" id="cmp-up" type="button" title="나침반을 위로" aria-label="나침반을 위로">↑</button>
+                <span></span>
+                <button class="cmp-arrow" id="cmp-left" type="button" title="나침반을 왼쪽으로" aria-label="나침반을 왼쪽으로">←</button>
+                <span class="cmp-dot">🧭</span>
+                <button class="cmp-arrow" id="cmp-right" type="button" title="나침반을 오른쪽으로" aria-label="나침반을 오른쪽으로">→</button>
+                <span></span>
+                <button class="cmp-arrow" id="cmp-down" type="button" title="나침반을 아래로" aria-label="나침반을 아래로">↓</button>
+                <span></span>
+            </div>
+            <div class="cmp-quick">
+                <button class="toggle-btn" id="cmp-above" type="button">⬆ 도선 위</button>
+                <button class="toggle-btn" id="cmp-below" type="button">⬇ 도선 아래</button>
+                <button class="toggle-btn" id="cmp-farleft" type="button">⬅ 왼쪽</button>
+                <button class="toggle-btn" id="cmp-farright" type="button">➡ 오른쪽</button>
+            </div>
+            <div>
+                <div class="slider-header"><span>상하 높이</span><span id="lbl-cmp-v">↓ 0.9</span></div>
+                <input type="range" id="rng-cmp-v" min="-1.45" max="1.45" step="0.05" value="-0.9">
+            </div>
+            <div>
+                <div class="slider-header"><span>좌우 거리</span><span id="lbl-cmp-h">0.0</span></div>
+                <input type="range" id="rng-cmp-h" min="-1.75" max="1.75" step="0.05" value="0">
+            </div>
+            <div class="panel-note">3D 화면에서 나침반을 직접 끌어 옮겨도 됩니다.</div>
+        </div>
         <div class="control-row">
             <button class="toggle-btn" id="btn-reset">🔄 초기화</button>
             <button class="toggle-btn" id="btn-align">🎥 시점 정렬</button>
@@ -973,7 +1028,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     <div class="glass-panel side-ctrl-panel">
         <div class="panel-title">🎛 실험 조절</div>
         <div class="ctrl-grid">
-        <button class="control-tab-btn active" data-mode="straight"><span>➖</span><span>직선 도선</span></button>
+        <button class="control-tab-btn active" data-mode="oersted"><span>🧲</span><span>외르스테드</span></button>
+        <button class="control-tab-btn" data-mode="straight"><span>➖</span><span>직선 도선</span></button>
         <button class="control-tab-btn" data-mode="loop"><span>⭕</span><span>원형 도선</span></button>
         <button class="control-tab-btn" data-mode="coil"><span>🌀</span><span>코일</span></button>
         <button class="control-tab-btn" id="btn-open-settings"><span>⚙️</span><span>설정</span></button>
@@ -1078,7 +1134,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
     /* ---------------- 상태 ---------------- */
     const state = {
-        mode: 'straight',
+        mode: 'oersted',
         current: 2.0,
         dir: 1,
         on: true,
@@ -1086,7 +1142,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         showCompass: true,
         handOn: false,
         handT: 0.5,
-        dark: false
+        dark: false,
+        comp: { dx: 0, dy: -0.9 }   /* 외르스테드 나침반 위치(도선 기준 좌우·상하) */
     };
 
     /* ---------------- 그룹 ---------------- */
@@ -1108,6 +1165,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     let arrows = [];
     let flowDots = [];
     let flowCurve = null;
+    let oerstedArrows = [];
     let poleLabels = [];
     let fieldSegs = null;      // Float32Array [mx,my,mz,dx,dy,dz] * n
 
@@ -1300,6 +1358,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             c.quaternion.setFromUnitVectors(up, t);
             c.scale.setScalar(sc);
         });
+        oerstedArrows.forEach(c => {
+            const t = c.userData.tan.clone().multiplyScalar(sgn);
+            c.quaternion.setFromUnitVectors(up, t);
+        });
     }
 
     /* ============================================================
@@ -1339,7 +1401,25 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         compasses.push({ group: g, needle: needle, pos: pos.clone() });
     }
 
+    let needleAngle = 0, needleVel = 0, needleInit = false;
+    function updateOerstedNeedle(dt) {
+        const c = compasses[0];
+        if (!c) return;
+        const d = oerstedNeedleDir(c.pos.x, c.pos.y, c.pos.z);
+        const target = Math.atan2(-d.z, d.x);      // +y축 회전: (1,0,0) → (cos, 0, -sin)
+        if (!needleInit) { needleAngle = target; needleVel = 0; needleInit = true; }
+        let delta = target - needleAngle;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        while (delta < -Math.PI) delta += Math.PI * 2;
+        /* 스프링 감쇠: 살짝 흔들리다가 제자리를 잡는다 */
+        const w0 = 9.5, zeta = 0.55;
+        needleVel += (w0 * w0 * delta - 2 * zeta * w0 * needleVel) * dt;
+        needleAngle += needleVel * dt;
+        c.needle.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), needleAngle);
+    }
+
     function updateCompasses(dt) {
+        if (state.mode === 'oersted') { updateOerstedNeedle(dt); return; }
         const sgn = currentSign();
         const up = new THREE.Vector3(1, 0, 0);
         const q = new THREE.Quaternion();
@@ -1402,6 +1482,13 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
        모드 정의
        ============================================================ */
     const MODE = {
+        oersted: {
+            handMin: -1.6, handMax: 1.6, handScale: 1.35,
+            camPos: [10.6, 5.4, 2.8], target: [0, 1.8, 0.1], mobileFit: 1.26, mobileTarget: [0.25, 1.35, -0.2],
+            tip: '외르스테드 실험 — 전류가 흐르면 나침반 바늘이 도선 주위 자기장 쪽으로 돌아요',
+            handTip: '✋ 손을 도선에 감아 보세요 — 엄지 = 전류, 네 손가락 = 자기장',
+            rule: '<span class="thumb-t">엄지손가락</span> = <b>전류가 흐르는 방향</b><br>네 손가락을 감아쥐는 방향 = <span class="fing-t">자기장(동심원)</span> 방향'
+        },
         straight: {
             handMin: 0.75, handMax: 5.25, handScale: 1.7,
             camPos: [6.4, 5.4, 8.6], target: [0, 2.9, 0],
@@ -1423,10 +1510,373 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     };
 
     const CENTER = {
+        oersted: new THREE.Vector3(0, 2.30, 0),
         straight: new THREE.Vector3(0, 2.9, 0),
         loop: new THREE.Vector3(0, 2.8, 0),
         coil: new THREE.Vector3(0, 3.2, 0)
     };
+
+    /* ============================================================
+       외르스테드 실험 — 수평 도선 · 전지 · 스위치 폐회로 + 움직이는 나침반
+       도선은 남북(z축) 방향, 지구 자기장은 북쪽(+z)을 향한다.
+       ============================================================ */
+    const OER = {
+        wireY: 2.30,        // 직선 도선 높이
+        halfZ: 2.55,        // 도선 절반 길이
+        wireR: 0.034,
+        busX: 1.05,         // 전지·스위치가 놓인 바닥 배선의 x
+        busY: 0.20,
+        compZ: 0.56,        // 나침반은 도선 평면보다 살짝 앞
+        dyMin: -1.45, dyMax: 1.45,
+        dxMin: -1.75, dxMax: 1.75,
+        K: 0.33,            // 전류 → 자기장 세기 계수(화면용)
+        earth: 1.0,         // 지구 자기장(북쪽 +z)
+        swZ: 1.45,
+        batZ: -1.16
+    };
+    let switchLever = null, cmpGuide = null, cmpGuideRing = null, oerstedNeedle = null;
+
+    /* 현재 위치에서 도선 전류가 만드는 자기장 + 지구 자기장 → 수평 바늘 방향 */
+    function oerstedNeedleDir(x, y, z) {
+        const sgn = currentSign();
+        let bx = 0;
+        if (sgn !== 0) {
+            fieldAtN(x, y, z, _b);
+            bx = _b[0] * OER.K * state.current * sgn;
+        }
+        return new THREE.Vector3(bx, 0, OER.earth).normalize();
+    }
+
+    /* 전류에 의한 자기장의 세기(화면 단위) */
+    function oerstedB(x, y, z) {
+        if (!state.on) return 0;
+        fieldAtN(x, y, z, _b);
+        const m = Math.sqrt(_b[0] * _b[0] + _b[1] * _b[1] + _b[2] * _b[2]);
+        return m * OER.K * state.current;
+    }
+
+    function oerstedTube(pts, r, mat) {
+        const curve = new THREE.CatmullRomCurve3(pts.map(p => p.clone()), false, 'centripetal');
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(16, pts.length * 6), r, 8, false), mat);
+        mesh.castShadow = true;
+        conductorGroup.add(mesh);
+        return curve;
+    }
+
+    /* 전지 · 스위치 · 도선 폐회로 */
+    function buildOerstedCircuit() {
+        const Y = OER.wireY, H = OER.halfZ, X = OER.busX, B = OER.busY, SZ = OER.swZ, BZ = OER.batZ;
+        const hasReal = (typeof SVLReal !== 'undefined');
+        const copperMat = hasReal ? SVLReal.metal('copper', { roughness: 0.22 }) : wireMat;
+        const brassMat = hasReal ? SVLReal.metal('brass', { roughness: 0.28 }) : wireMat;
+        const aluMat = hasReal ? SVLReal.metal('alu', { roughness: 0.3 }) : pivotMat;
+        const plasticMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55, metalness: 0.1 });
+        const cellMat = hasReal ? SVLReal.glossy(0x2f6f9e, { roughness: 0.3 }) : new THREE.MeshStandardMaterial({ color: 0x2f6f9e, roughness: 0.35 });
+
+        /* ── 직선 구리 도선 (남북 방향) ── */
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(OER.wireR, OER.wireR, H * 2, 20), copperMat);
+        wire.rotation.x = Math.PI / 2;
+        wire.position.set(0, Y, 0);
+        wire.castShadow = true;
+        conductorGroup.add(wire);
+        /* 도선 양 끝 캡 */
+        [-H, H].forEach(z => {
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(OER.wireR, 14, 10), copperMat);
+            cap.position.set(0, Y, z);
+            conductorGroup.add(cap);
+        });
+
+        /* ── 도선 → 바닥 리드 ── */
+        oerstedTube([
+            new THREE.Vector3(0, Y, H),
+            new THREE.Vector3(0, Y, H + 0.42),
+            new THREE.Vector3(X * 0.42, 1.62, H + 0.78),
+            new THREE.Vector3(X * 0.92, B + 0.28, H + 0.66),
+            new THREE.Vector3(X, B, H)
+        ], 0.028, copperMat);
+        oerstedTube([
+            new THREE.Vector3(X, B, -H),
+            new THREE.Vector3(X, B, -H - 0.66),
+            new THREE.Vector3(X * 0.92, B + 0.28, -H - 0.66),
+            new THREE.Vector3(X * 0.42, 1.62, -H - 0.78),
+            new THREE.Vector3(0, Y, -H - 0.42),
+            new THREE.Vector3(0, Y, -H)
+        ], 0.028, copperMat);
+
+        /* ── 바닥 배선 (스위치·전지 자리는 끊어 둔다) ── */
+        oerstedTube([new THREE.Vector3(X, B, H), new THREE.Vector3(X, B, SZ + 0.16)], 0.026, copperMat);
+        oerstedTube([new THREE.Vector3(X, B, SZ - 0.16), new THREE.Vector3(X, B, BZ + 0.60)], 0.026, copperMat);
+        oerstedTube([new THREE.Vector3(X, B, BZ - 0.60), new THREE.Vector3(X, B, -H)], 0.026, copperMat);
+
+        /* ── 전지 ── */
+        const bat = new THREE.Group();
+        bat.position.set(X, B, BZ);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.02, 26), cellMat);
+        body.rotation.x = Math.PI / 2;
+        body.castShadow = true;
+        bat.add(body);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.173, 0.173, 0.34, 26, 1, true),
+            new THREE.MeshStandardMaterial({ color: 0xf6f9fc, roughness: 0.65, side: THREE.DoubleSide }));
+        band.rotation.x = Math.PI / 2;
+        bat.add(band);
+        [-0.51, 0.51].forEach(z => {
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.05, 26), brassMat);
+            cap.rotation.x = Math.PI / 2; cap.position.z = z;
+            bat.add(cap);
+        });
+        const nib = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 16), brassMat);
+        nib.rotation.x = Math.PI / 2; nib.position.z = -0.56;   // +극(뒤쪽)
+        bat.add(nib);
+        conductorGroup.add(bat);
+        const plusLab = makeLabel('＋', '#c0392b', 0.62, 'rgba(255,255,255,0.9)');
+        plusLab.position.set(X + 0.26, B + 0.30, BZ - 0.62);
+        labelGroup.add(plusLab);
+        const minusLab = makeLabel('－', '#2f5d8f', 0.62, 'rgba(255,255,255,0.9)');
+        minusLab.position.set(X + 0.26, B + 0.30, BZ + 0.62);
+        labelGroup.add(minusLab);
+        const batLab = makeLabel('전지', '#334155', 0.72, 'rgba(255,255,255,0.86)');
+        batLab.position.set(X, B + 0.52, BZ);
+        labelGroup.add(batLab);
+
+        /* ── 스위치 ── */
+        const swBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.46), plasticMat);
+        swBase.position.set(X, 0.075, SZ);
+        swBase.castShadow = true;
+        conductorGroup.add(swBase);
+        [SZ - 0.15, SZ + 0.15].forEach(z => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.17, 12), brassMat);
+            post.position.set(X, 0.165, z);
+            conductorGroup.add(post);
+        });
+        switchLever = new THREE.Group();
+        switchLever.position.set(X, B + 0.035, SZ + 0.15);
+        const lever = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.032, 0.32), aluMat);
+        lever.position.z = -0.16;
+        switchLever.add(lever);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xff3b30, roughness: 0.4 }));
+        knob.position.z = -0.33;
+        switchLever.add(knob);
+        switchLever.rotation.x = state.on ? 0 : -0.92;
+        conductorGroup.add(switchLever);
+        const swLab = makeLabel('스위치', '#334155', 0.68, 'rgba(255,255,255,0.86)');
+        swLab.position.set(X + 0.02, B + 0.42, SZ);
+        labelGroup.add(swLab);
+
+        /* ── 자기장 계산용 도선 조각 (직선 도선만) ── */
+        const segPts = [];
+        for (let z = -H; z <= H + 0.001; z += 0.05) segPts.push(new THREE.Vector3(0, Y, z));
+        fieldSegs = segsFromPoints(segPts);
+
+        /* ── 전류 흐름 경로 (폐회로) ── */
+        const path = [
+            new THREE.Vector3(0, Y, -H), new THREE.Vector3(0, Y, -H * 0.5),
+            new THREE.Vector3(0, Y, 0), new THREE.Vector3(0, Y, H * 0.5),
+            new THREE.Vector3(0, Y, H),
+            new THREE.Vector3(0, Y, H + 0.42),
+            new THREE.Vector3(X * 0.42, 1.62, H + 0.78),
+            new THREE.Vector3(X * 0.92, B + 0.28, H + 0.66),
+            new THREE.Vector3(X, B, H),
+            new THREE.Vector3(X, B, SZ + 0.16),
+            new THREE.Vector3(X, B, SZ - 0.16),
+            new THREE.Vector3(X, B, BZ + 0.60),
+            new THREE.Vector3(X, B, BZ - 0.60),
+            new THREE.Vector3(X, B, -H),
+            new THREE.Vector3(X, B, -H - 0.66),
+            new THREE.Vector3(X * 0.92, B + 0.28, -H - 0.66),
+            new THREE.Vector3(X * 0.42, 1.62, -H - 0.78),
+            new THREE.Vector3(0, Y, -H - 0.42)
+        ];
+        flowCurve = new THREE.CatmullRomCurve3(path, true, 'centripetal');
+
+        /* ── 전류 방향 화살표 (도선 위) ── */
+        [-1.55, 0, 1.55].forEach(z => {
+            const a = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 12), arrowMat);
+            a.position.set(0, Y + 0.20, z);
+            a.userData.tan = new THREE.Vector3(0, 0, 1);
+            flowGroup.add(a);
+            oerstedArrows.push(a);
+        });
+
+        /* ── 북쪽 표시 ── */
+        const nArrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 14),
+            new THREE.MeshStandardMaterial({ color: 0x2f5d8f, roughness: 0.5, metalness: 0.2 }));
+        nArrow.rotation.x = Math.PI / 2;
+        nArrow.position.set(-1.55, 0.03, 3.55);
+        conductorGroup.add(nArrow);
+        const nStem = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.02, 0.5),
+            new THREE.MeshStandardMaterial({ color: 0x2f5d8f, roughness: 0.5 }));
+        nStem.position.set(-1.55, 0.03, 3.1);
+        conductorGroup.add(nStem);
+        const nLab = makeLabel('북 N', '#2f5d8f', 0.72, 'rgba(255,255,255,0.84)');
+        nLab.position.set(-1.55, 0.4, 3.5);
+        labelGroup.add(nLab);
+    }
+
+    /* 나침반 눈금판 텍스처 — 아래쪽이 북(+z) */
+    function compassDialTexture() {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        const c = cv.getContext('2d');
+        c.fillStyle = '#fbfdff'; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(50,70,100,.65)'; c.lineWidth = 4;
+        c.beginPath(); c.arc(128, 128, 120, 0, 7); c.stroke();
+        for (let i = 0; i < 72; i++) {
+            const a = i / 72 * Math.PI * 2, major = (i % 6 === 0);
+            c.strokeStyle = major ? 'rgba(35,50,75,.8)' : 'rgba(35,50,75,.42)';
+            c.lineWidth = major ? 2.8 : 1.4;
+            const r0 = major ? 99 : 110;
+            c.beginPath();
+            c.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0);
+            c.lineTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118);
+            c.stroke();
+        }
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = "bold 40px 'SeoulNamsan', 'Apple SD Gothic Neo', sans-serif";
+        const put = (t, x, y, col) => { c.fillStyle = col; c.fillText(t, x, y); };
+        put('N', 128, 205, '#c8231a'); put('S', 128, 51, '#1c3f6e');
+        put('E', 204, 128, '#1c2430'); put('W', 52, 128, '#1c2430');
+        const t = new THREE.CanvasTexture(cv);
+        if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = 4;
+        return t;
+    }
+
+    /* 이동 가능한 나침반 (받침대 + 케이스 + 유리 돔 + N/S 바늘) */
+    function makeOerstedCompass() {
+        const hasReal = (typeof SVLReal !== 'undefined');
+        const g = new THREE.Group();
+        const aluMat = hasReal ? SVLReal.metal('alu', { roughness: 0.38 }) : pivotMat;
+        const chromeMat = hasReal ? SVLReal.metal('chrome', { roughness: 0.18 }) : pivotMat;
+
+        /* 받침대 */
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.375, 0.028, 36), aluMat);
+        plate.position.y = -0.082;
+        plate.castShadow = true;
+        g.add(plate);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.06, 18), chromeMat);
+        stem.position.y = -0.038;
+        g.add(stem);
+
+        /* 케이스 */
+        const caseRim = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.016, 10, 44), chromeMat);
+        caseRim.rotation.x = Math.PI / 2;
+        caseRim.position.y = -0.006;
+        g.add(caseRim);
+        const dialMat = new THREE.MeshBasicMaterial({ map: compassDialTexture() });
+        const dial = new THREE.Mesh(new THREE.CircleGeometry(0.296, 48), dialMat);
+        dial.rotation.x = -Math.PI / 2;
+        dial.position.y = -0.004;
+        g.add(dial);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.30, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+            hasReal ? SVLReal.glass({ opacity: 0.07, edge: 0.42 }) : new THREE.MeshPhysicalMaterial({ color: 0xeaf4ff, transparent: true, opacity: 0.1, roughness: 0.05, side: THREE.DoubleSide }));
+        dome.position.y = -0.004;
+        g.add(dome);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.012, 40, 1, true), chromeMat);
+        collar.position.y = -0.002;
+        g.add(collar);
+
+        /* N/S 바늘 */
+        const needle = new THREE.Group();
+        const nMat2 = new THREE.MeshStandardMaterial({ color: 0xd4261a, roughness: 0.42, metalness: 0.08 });
+        const sMat2 = new THREE.MeshStandardMaterial({ color: 0x2a63c4, roughness: 0.42, metalness: 0.08 });
+        const nCone = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.29, 4), nMat2);
+        nCone.rotation.z = -Math.PI / 2; nCone.position.x = 0.145;
+        needle.add(nCone);
+        const sCone = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.29, 4), sMat2);
+        sCone.rotation.z = Math.PI / 2; sCone.position.x = -0.145;
+        needle.add(sCone);
+        const pin = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), chromeMat);
+        needle.add(pin);
+        needle.position.y = 0.022;
+        g.add(needle);
+        oerstedNeedle = needle;
+
+        /* 집기용 투명 구 */
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10),
+            new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+        hit.position.y = 0.08;
+        g.add(hit);
+
+        g.position.set(state.comp.dx, OER.wireY + state.comp.dy, OER.compZ);
+        g.scale.setScalar(1.75);
+        compassGroup.add(g);
+        compasses.push({ group: g, needle: needle, pos: g.position.clone() });
+    }
+
+    /* 나침반 높이 안내선 */
+    function ensureCompassGuide() {
+        if (cmpGuide) return;
+        cmpGuide = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+            new THREE.LineBasicMaterial({ color: 0x9fb3c9, transparent: true, opacity: 0.42 })
+        );
+        compassGroup.add(cmpGuide);
+        cmpGuideRing = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.007, 6, 40),
+            new THREE.MeshBasicMaterial({ color: 0x9fb3c9, transparent: true, opacity: 0.4 }));
+        cmpGuideRing.rotation.x = Math.PI / 2;
+        compassGroup.add(cmpGuideRing);
+    }
+
+    function applyCompassPos() {
+        const c = compasses[0];
+        if (!c) return;
+        const x = state.comp.dx, y = OER.wireY + state.comp.dy, z = OER.compZ;
+        c.group.position.set(x, y, z);
+        c.pos.set(x, y, z);
+        if (cmpGuide) {
+            cmpGuide.geometry.setFromPoints([new THREE.Vector3(x, 0.03, z), new THREE.Vector3(x, y - 0.1, z)]);
+            cmpGuideRing.position.set(x, 0.032, z);
+        }
+    }
+
+    function setCompassPos(dx, dy, syncUI) {
+        if (dx !== undefined && dx !== null) state.comp.dx = Math.max(OER.dxMin, Math.min(OER.dxMax, dx));
+        if (dy !== undefined && dy !== null) state.comp.dy = Math.max(OER.dyMin, Math.min(OER.dyMax, dy));
+        applyCompassPos();
+        if (syncUI !== false) syncCompassUI();
+    }
+
+    function syncCompassUI() {
+        const rv = document.getElementById('rng-cmp-v'), rh = document.getElementById('rng-cmp-h');
+        if (rv) rv.value = state.comp.dy;
+        if (rh) rh.value = state.comp.dx;
+        const lv = document.getElementById('lbl-cmp-v'), lh = document.getElementById('lbl-cmp-h');
+        if (lv) lv.textContent = state.comp.dy >= 0.05 ? '↑ ' + state.comp.dy.toFixed(1)
+            : (state.comp.dy <= -0.05 ? '↓ ' + Math.abs(state.comp.dy).toFixed(1) : '0.0');
+        if (lh) lh.textContent = state.comp.dx >= 0.05 ? '→ ' + state.comp.dx.toFixed(1)
+            : (state.comp.dx <= -0.05 ? '← ' + Math.abs(state.comp.dx).toFixed(1) : '0.0');
+        updateOerstedCard();
+        updateOerstedField();
+        updateOerstedTip();
+    }
+
+    function updateOerstedField() {
+        if (state.mode !== 'oersted') return;
+        const vf = document.getElementById('val-field');
+        const c = compasses[0];
+        if (vf) vf.textContent = (c ? oerstedB(c.pos.x, c.pos.y, c.pos.z) : 0).toFixed(1);
+    }
+
+    function updateOerstedCard() {
+        if (state.mode !== 'oersted') return;
+        const vh = document.getElementById('val-hand');
+        if (!vh) return;
+        const dy = state.comp.dy, dx = state.comp.dx;
+        const v = Math.abs(dy) < 0.035 ? '↕ 0.0' : (dy > 0 ? '↑ ' : '↓ ') + Math.abs(dy).toFixed(1);
+        const h = Math.abs(dx) < 0.035 ? '' : ' · ' + (dx > 0 ? '→ ' : '← ') + Math.abs(dx).toFixed(1);
+        vh.textContent = v + h;
+    }
+
+    function updateOerstedTip() {
+        if (state.mode !== 'oersted' || state.handOn || !cfg) return;
+        const tipEl = document.getElementById('guide-tooltip');
+        if (!tipEl) return;
+        const dy = state.comp.dy, dx = state.comp.dx;
+        tipEl.textContent = (Math.abs(dy) < 0.12 && Math.abs(dx) > 0.18)
+            ? '도선과 같은 높이 옆 — 자기장이 위아래로 향해 나침반 바늘이 거의 돌지 않아요'
+            : cfg.tip;
+        tipEl.style.opacity = '1';
+    }
 
     function clearGroup(g) {
         while (g.children.length) {
@@ -1468,13 +1918,22 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         [conductorGroup, flowGroup, fieldGroup, compassGroup, labelGroup, handHolder].forEach(clearGroup);
         handPivot = null; handMeshes = []; compasses = []; arrows = [];
         flowDots = []; poleLabels = [];
+        switchLever = null; oerstedNeedle = null; cmpGuide = null; cmpGuideRing = null;
+        oerstedArrows = [];
 
         const m = state.mode;
         cfg = MODE[m];
         const center = CENTER[m];
+        document.body.classList.toggle('oersted-mode', m === 'oersted');
+        updateDataLabels();
 
         /* ---------- 도선 ---------- */
-        if (m === 'straight') {
+        if (m === 'oersted') {
+            buildOerstedCircuit();
+            makeOerstedCompass();
+            ensureCompassGuide();
+            applyCompassPos();
+        } else if (m === 'straight') {
             const wireH = 5.6;
             const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, wireH, 20), wireMat);
             wire.position.set(0, wireH / 2 + 0.05, 0);
@@ -1587,8 +2046,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         }
 
         /* ---------- 전류 흐름 점 ---------- */
-        const dotCount = (m === 'coil') ? 18 : (m === 'loop' ? 14 : 10);
-        const dotGeo = new THREE.SphereGeometry(0.1, 12, 10);
+        const dotCount = (m === 'oersted' || m === 'coil') ? 18 : (m === 'loop' ? 14 : 10);
+        const dotGeo = new THREE.SphereGeometry(m === 'oersted' ? 0.052 : 0.1, 12, 10);
         for (let i = 0; i < dotCount; i++) {
             const d = new THREE.Mesh(dotGeo, flowMat);
             d.userData.phase = i / dotCount;
@@ -1600,7 +2059,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         buildFieldLines();
 
         /* ---------- N/S 극 라벨 ---------- */
-        if (m !== 'straight') {
+        if (m === 'loop' || m === 'coil') {
             const bc = fieldVec(center.x, center.y, center.z, 1);
             const zSign = bc.z >= 0 ? 1 : -1;
             const dist = (m === 'loop') ? 3.25 : 3.6;
@@ -1617,6 +2076,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         updateFieldVisibility();
         compassGroup.visible = state.showCompass;
         flowGroup.visible = state.on;
+        if (m === 'oersted') { syncCompassUI(); updateOerstedTip(); }
     }
 
     /* ============================================================
@@ -1879,11 +2339,11 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         handPivot.add(arcHead);
 
         // 라벨
-        const thumbLabel = makeLabel(state.mode === 'straight' ? '엄지 = 전류' : '엄지 = N극', '#ff3b30', 0.72, 'rgba(255,255,255,0.92)');
+        const thumbLabel = makeLabel((state.mode === 'straight' || state.mode === 'oersted') ? '엄지 = 전류' : '엄지 = N극', '#ff3b30', 0.72, 'rgba(255,255,255,0.92)');
         thumbLabel.position.copy(thumbEnd.clone().addScaledVector(tDir, 0.55));
         handPivot.add(thumbLabel);
 
-        const fingLabel = makeLabel(state.mode === 'straight' ? '손가락 = 자기장' : '손가락 = 전류', '#0a84ff', 0.72, 'rgba(255,255,255,0.92)');
+        const fingLabel = makeLabel((state.mode === 'straight' || state.mode === 'oersted') ? '손가락 = 자기장' : '손가락 = 전류', '#0a84ff', 0.72, 'rgba(255,255,255,0.92)');
         fingLabel.position.copy(arcEnd.clone().addScaledVector(arcTan, 0.45));
         handPivot.add(fingLabel);
 
@@ -1912,6 +2372,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
     function handThumbDir() {
         if (state.mode === 'straight') return new THREE.Vector3(0, state.dir, 0);
+        if (state.mode === 'oersted') return new THREE.Vector3(0, 0, state.dir);
         const c = CENTER[state.mode];
         const b = fieldVec(c.x, c.y, c.z, state.dir);
         if (b.length() < 1e-9) return new THREE.Vector3(0, 0, 1);
@@ -1933,7 +2394,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const base = (state.mode === 'straight') ? 0 : Math.PI / 2;
         const thumb = handThumbDir();
         const flip = (thumb.dot(handAxisAfterBase()) < 0) ? Math.PI : 0;
-        handPivot.rotation.set(base + flip, 0, 0);
+        handPivot.rotation.set(base + flip, state.mode === 'oersted' ? -1.9 : 0, 0);
         const hs = cfg ? cfg.handScale : 1;
         handPivot.scale.setScalar(hs);
         handLabelSprites.forEach(sp => {
@@ -1947,7 +2408,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 : (pos.z >= 0 ? '+' : '') + pos.z.toFixed(1);
         }
         const vh = document.getElementById('val-hand');
-        if (vh) {
+        if (vh && state.mode !== 'oersted') {
             vh.textContent = (state.mode === 'straight')
                 ? ('높이 ' + pos.y.toFixed(1))
                 : ('축 ' + (pos.z >= 0 ? '+' : '') + pos.z.toFixed(1));
@@ -1978,6 +2439,12 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         fieldGroup.visible = state.showField && state.on;
     }
 
+    function updateDataLabels() {
+        const lp = document.getElementById('lbl-pos');
+        if (lp) lp.textContent = (state.mode === 'oersted') ? '나침반' : '오른손';
+        updateOerstedCard();
+    }
+
     function updateReadouts() {
         const vc = document.getElementById('val-current');
         if (vc) {
@@ -1986,11 +2453,16 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         }
         const vf = document.getElementById('val-field');
         if (vf) {
-            const ref = (state.mode === 'straight')
-                ? fieldVec(1.0, 2.4, 0, 1)
-                : fieldVec(CENTER[state.mode].x, CENTER[state.mode].y, CENTER[state.mode].z, 1);
-            const val = ref.length() * state.current * (state.on ? 1 : 0);
-            vf.textContent = val.toFixed(1);
+            if (state.mode === 'oersted') {
+                const c = compasses[0];
+                vf.textContent = (c ? oerstedB(c.pos.x, c.pos.y, c.pos.z) : 0).toFixed(1);
+            } else {
+                const ref = (state.mode === 'straight')
+                    ? fieldVec(1.0, 2.4, 0, 1)
+                    : fieldVec(CENTER[state.mode].x, CENTER[state.mode].y, CENTER[state.mode].z, 1);
+                const val = ref.length() * state.current * (state.on ? 1 : 0);
+                vf.textContent = val.toFixed(1);
+            }
         }
         const lc = document.getElementById('lbl-current');
         if (lc) lc.textContent = state.current.toFixed(1) + ' A';
@@ -2095,19 +2567,21 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const tipEl = document.getElementById('guide-tooltip');
         if (tipEl) {
             tipEl.textContent = state.handOn
-                ? '✋ 손을 잡고 축을 따라 움직여 보세요'
+                ? (cfg.handTip || '✋ 손을 잡고 축을 따라 움직여 보세요')
                 : cfg.tip;
             tipEl.style.opacity = '1';
         }
+        if (state.mode === 'oersted' && !state.handOn) updateOerstedTip();
     }
 
     function setCameraPreset() {
-        const p = cfg.camPos, t = cfg.target;
+        const p = cfg.camPos;
+        const t = (window.innerWidth < 760 && cfg.mobileTarget) ? cfg.mobileTarget : cfg.target;
         camera.position.set(p[0], p[1], p[2]);
         controls.target.set(t[0], t[1], t[2]);
         if (window.innerWidth < 760) {
             // 세로 화면에서는 실험 전체가 들어오도록 조금 물러난다
-            const off = camera.position.clone().sub(controls.target).multiplyScalar(1.55);
+            const off = camera.position.clone().sub(controls.target).multiplyScalar(cfg.mobileFit || 1.55);
             camera.position.copy(controls.target).add(off);
         }
         controls.update();
@@ -2119,6 +2593,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             btn.classList.add('active');
             state.mode = btn.dataset.mode;
             state.handT = 0.5;
+            needleInit = false;
             const rng = document.getElementById('rng-hand');
             if (rng) rng.value = 0.5;
             buildMode();
@@ -2155,7 +2630,25 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const center = CENTER[m];
         const I = Math.max(0.5, state.current);
 
-        if (m === 'straight') {
+        if (m === 'oersted') {
+            /* 도선을 둘러싼 동심원 자기장선 — 전류가 셀수록 선을 두껍게 */
+            const Y = OER.wireY;
+            const radii = [0.5, 0.9, 1.35];
+            const zs = [-1.35, 0, 1.35];
+            radii.forEach((r, ri) => zs.forEach(z => {
+                const torus = new THREE.Mesh(new THREE.TorusGeometry(r, 0.010 + I * 0.0011, 6, 60), fieldMat);
+                torus.position.set(0, Y, z);
+                fieldGroup.add(torus);
+                for (let k = 0; k < 3; k++) {
+                    const a = k * Math.PI * 2 / 3 + ri * 0.45 + z * 0.55;
+                    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.15, 9), arrowMat);
+                    cone.userData.tan = new THREE.Vector3(-Math.sin(a), Math.cos(a), 0);
+                    cone.position.set(Math.cos(a) * r, Y + Math.sin(a) * r, z);
+                    fieldGroup.add(cone);
+                    arrows.push(cone);
+                }
+            }));
+        } else if (m === 'straight') {
             // 비오-사바르/앙페르 법칙 B = k * (I / r): 전류 세기가 강해질수록 자기력선 밀도 증가(간격 좁아짐)
             const numRings = Math.round(2 + I * 1.2); // 0.5A: 3개 -> 2.0A: 5개 -> 5.0A: 8개
             const rMin = 0.52;
@@ -2227,6 +2720,51 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         compassGroup.visible = state.showCompass;
     });
 
+    /* ---------- 외르스테드: 나침반 위치 컨트롤 ---------- */
+    const CMP_STEP = 0.15;
+    const cmpBind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    cmpBind('cmp-up', () => setCompassPos(null, state.comp.dy + CMP_STEP));
+    cmpBind('cmp-down', () => setCompassPos(null, state.comp.dy - CMP_STEP));
+    cmpBind('cmp-left', () => setCompassPos(state.comp.dx - CMP_STEP, null));
+    cmpBind('cmp-right', () => setCompassPos(state.comp.dx + CMP_STEP, null));
+    cmpBind('cmp-above', () => setCompassPos(0, 0.9));
+    cmpBind('cmp-below', () => setCompassPos(0, -0.9));
+    cmpBind('cmp-farleft', () => setCompassPos(-1.4, 0));
+    cmpBind('cmp-farright', () => setCompassPos(1.4, 0));
+    const rngCmpV = document.getElementById('rng-cmp-v');
+    const rngCmpH = document.getElementById('rng-cmp-h');
+    if (rngCmpV) rngCmpV.addEventListener('input', e => setCompassPos(null, parseFloat(e.target.value)));
+    if (rngCmpH) rngCmpH.addEventListener('input', e => setCompassPos(parseFloat(e.target.value), null));
+
+    /* ---------- 외르스테드: 나침반 직접 끌기 ---------- */
+    let cmpDragging = false;
+    const cmpPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -OER.compZ);
+    const cmpHitPt = new THREE.Vector3();
+    renderer.domElement.addEventListener('pointerdown', e => {
+        if (state.mode !== 'oersted' || !state.showCompass || !compasses.length) return;
+        setPointer(e);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(compassGroup, true);
+        if (hits.length) {
+            if (dragging) dragging = false;    // 손 끌기와 겹치면 나침반을 우선한다
+            cmpDragging = true;
+            controls.enabled = false;
+            e.stopPropagation();
+            e.preventDefault();
+        }
+    }, true);
+    renderer.domElement.addEventListener('pointermove', e => {
+        if (!cmpDragging) return;
+        setPointer(e);
+        raycaster.setFromCamera(pointer, camera);
+        if (!raycaster.ray.intersectPlane(cmpPlane, cmpHitPt)) return;
+        setCompassPos(cmpHitPt.x, cmpHitPt.y - OER.wireY);
+        e.preventDefault();
+    }, { passive: false });
+    window.addEventListener('pointerup', () => {
+        if (cmpDragging) { cmpDragging = false; controls.enabled = true; }
+    });
+
     document.getElementById('rng-hand').addEventListener('input', e => {
         state.handT = parseFloat(e.target.value);
         updateHandTransform();
@@ -2245,6 +2783,9 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         state.showField = true;
         state.showCompass = true;
         state.handT = 0.5;
+        state.comp.dx = 0;
+        state.comp.dy = -0.9;
+        needleInit = false;
         document.getElementById('rng-current').value = 2.0;
         document.getElementById('rng-hand').value = 0.5;
         document.getElementById('btn-power').textContent = '켜짐';
@@ -2278,10 +2819,18 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
        ============================================================ */
     const clock = new THREE.Clock();
 
+    /* 스위치는 전원 상태에 맞춰 부드럽게 닫히고 열린다 */
+    function updateSwitch(dt) {
+        if (!switchLever) return;
+        const target = state.on ? 0 : -0.92;
+        switchLever.rotation.x += (target - switchLever.rotation.x) * Math.min(1, dt * 9);
+    }
+
     function animate() {
         requestAnimationFrame(animate);
         const dt = Math.min(clock.getDelta(), 0.05);
         updateFlow(dt);
+        updateSwitch(dt);
         updateCompasses(dt);
         controls.update();
         renderer.render(scene, camera);
@@ -2301,6 +2850,17 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         updateReadouts();
         animate();
     }
+
+    /* 검사용 핸들 (내부 상태 없이 읽기만) */
+    window.__oersted = {
+        state: state,
+        OER: OER,
+        compasses: function () { return compasses; },
+        needleAngle: function () { return needleAngle; },
+        field: oerstedB,
+        needleDir: oerstedNeedleDir,
+        setPos: setCompassPos
+    };
 
     if (document.fonts && document.fonts.load) {
         Promise.race([

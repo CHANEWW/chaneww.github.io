@@ -4238,3 +4238,23 @@ Object.assign(window.SVL_I18N_DICT, {
   "네 가지 시험을 해 보세요.": ["Try all four tests.", "4つの試験をしてみましょう。", "试试四种试验。", "Prueba las cuatro pruebas."],
   "네 가지 성질을 모두 확인했습니다.": ["You have checked all four properties.", "4つの性質をすべて確認しました。", "已确认全部四种性质。", "Has comprobado las cuatro propiedades."]
 });
+/* 전류에 의한 자기장 3D — 외르스테드 실험 모드 (전지·스위치·직선 도선 + 움직이는 나침반) */
+Object.assign(window.SVL_I18N_DICT, {
+  "외르스테드": ["Oersted", "エルステッド", "奥斯特", "Oersted"],
+  "나침반": ["Compass", "方位磁針", "指南针", "Brújula"],
+  "🧭 나침반 위치": ["🧭 Compass position", "🧭 方位磁針の位置", "🧭 指南针位置", "🧭 Posición de la brújula"],
+  "⬆ 도선 위": ["⬆ Above the wire", "⬆ 導線の上", "⬆ 导线上方", "⬆ Sobre el cable"],
+  "⬇ 도선 아래": ["⬇ Below the wire", "⬇ 導線の下", "⬇ 导线下方", "⬇ Bajo el cable"],
+  "⬅ 왼쪽": ["⬅ Left", "⬅ 左", "⬅ 左", "⬅ Izquierda"],
+  "➡ 오른쪽": ["➡ Right", "➡ 右", "➡ 右", "➡ Derecha"],
+  "상하 높이": ["Height", "上下の高さ", "上下高度", "Altura"],
+  "좌우 거리": ["Side distance", "左右の距離", "左右距离", "Distancia lateral"],
+  "3D 화면에서 나침반을 직접 끌어 옮겨도 됩니다.": ["You can also drag the compass in the 3D view.", "3D画面で方位磁針を直接ドラッグしても動かせます。", "也可以在 3D 画面中直接拖动指南针。", "También puedes arrastrar la brújula en la vista 3D."],
+  "외르스테드 실험 — 전류가 흐르면 나침반 바늘이 도선 주위 자기장 쪽으로 돌아요": ["Oersted's experiment — when current flows, the compass needle turns toward the magnetic field around the wire.", "エルステッドの実験 — 電流が流れると方位磁針の針が導線のまわりの磁場の向きに回ります。", "奥斯特实验 — 通电后指南针会转向导线周围的磁场方向。", "Experimento de Oersted: al circular corriente, la brújula gira hacia el campo magnético alrededor del cable."],
+  "도선과 같은 높이 옆 — 자기장이 위아래로 향해 나침반 바늘이 거의 돌지 않아요": ["Beside the wire at the same height — the field points up or down, so the needle barely turns.", "導線と同じ高さの横 — 磁場が上下を向くため針はほとんど回りません。", "与导线同高的侧面 — 磁场朝向上下，指针几乎不转。", "Al lado del cable a la misma altura: el campo apunta arriba o abajo y la aguja apenas gira."],
+  "✋ 손을 도선에 감아 보세요 — 엄지 = 전류, 네 손가락 = 자기장": ["✋ Wrap your hand around the wire — thumb = current, fingers = magnetic field", "✋ 導線に手を巻いてみましょう — 親指＝電流、四本の指＝磁場", "✋ 把手绕在导线上 — 拇指＝电流，四指＝磁场", "✋ Envuelve el cable con la mano: pulgar = corriente, dedos = campo"],
+  "나침반을 위로": ["Move the compass up", "方位磁針を上へ", "指南针上移", "Mover la brújula arriba"],
+  "나침반을 아래로": ["Move the compass down", "方位磁針を下へ", "指南针下移", "Mover la brújula abajo"],
+  "나침반을 왼쪽으로": ["Move the compass left", "方位磁針を左へ", "指南针左移", "Mover la brújula a la izquierda"],
+  "나침반을 오른쪽으로": ["Move the compass right", "方位磁針を右へ", "指南针右移", "Mover la brújula a la derecha"]
+});
