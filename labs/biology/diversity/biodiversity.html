@@ -3183,16 +3183,30 @@ let paused = false;
 document.addEventListener('visibilitychange', () => { paused = document.hidden; if (!paused) clock.getDelta(); });
 /* 자동 화질 조절: 느린 기기에서는 해상도 → 그림자 순으로 낮춤 */
 let perfN = 0, perfT = 0, perfLv = 0;
+/* ---------- 식생 밀도 조절 ----------
+   첫 화면은 조금 성기게 그려 빨리 뜨게 하고, 기기가 충분히 빠르면 잠시 뒤
+   원래 밀도로 채운다. 느린 기기에서는 성기게 둔 채 부드럽게 움직인다.
+   (InstancedMesh.count 만 바꾸므로 장면 구성·배치는 그대로다) */
+const VEG = [];
+scene.traverse(o => { if (o.isInstancedMesh && o.count > 40) VEG.push({ im: o, full: o.count }); });
+function vegDensity(k) {
+  VEG.forEach(v => { v.im.count = Math.max(1, Math.round(v.full * k)); });
+}
+let vegFull = false;
+vegDensity(.7);
+
 function perfCheck(rawDt) {
   if (perfLv >= 3 || gTime < 2) return;
   perfN++; perfT += rawDt;
-  if (perfN >= 90) {
+  if (perfN >= 45) {
     const fps = perfN / perfT; perfN = 0; perfT = 0;
+    if (!vegFull && fps >= 50) { vegFull = true; vegDensity(1); }
     if (fps < 32) {
       perfLv++;
       if (perfLv === 1) renderer.setPixelRatio(1);
       else if (perfLv === 2) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
       else THIN.forEach(im => { im.count = Math.floor(im.count * .45); });
+      if (perfLv >= 2) vegDensity(.5);
     }
   }
 }
@@ -3222,7 +3236,9 @@ function animate() {
   if (cp.y < gy) cp.y = gy;
   renderer.render(scene, camera);
 }
-animate();
+/* 첫 3D 프레임은 안내 UI가 화면에 한 번 그려진 뒤에 그린다.
+   (기기가 느릴 때 첫 프레임이 오래 걸려도 빈 화면 대신 화면 구성이 먼저 보인다) */
+requestAnimationFrame(() => requestAnimationFrame(animate));
 window.__bio = { creatures, scene, camera, controls, renderer, select, view, applyTheme };
 
 </script>

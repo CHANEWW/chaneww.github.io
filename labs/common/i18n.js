@@ -4188,3 +4188,53 @@ Object.assign(window.SVL_I18N_DICT, {
   "폐와 기관지를 만드는 중…": ["Building the lungs and bronchi…", "肺と気管支を作っています…", "正在制作肺和支气管…", "Creando los pulmones y los bronquios…"],
   "화면을 준비하는 중…": ["Preparing the scene…", "画面を準備しています…", "正在准备画面…", "Preparando la escena…"]
 });
+
+/* 인체 순환 3D — 3D 캔버스 라벨 · 가스교환 화살표 · 동적 문구 (5개 국어) */
+Object.assign(window.SVL_I18N_DICT, {
+  "관상동맥": ["Coronary artery", "冠動脈", "冠状动脉", "Arteria coronaria"],
+  "상대정맥": ["Superior vena cava", "上大静脈", "上腔静脉", "Vena cava superior"],
+  "하대정맥": ["Inferior vena cava", "下大静脈", "下腔静脉", "Vena cava inferior"],
+  "(머리·팔)": ["(head · arms)", "（頭・腕）", "（头部・手臂）", "(cabeza · brazos)"],
+  "(몸통·다리)": ["(torso · legs)", "（胴・脚）", "（躯干・腿）", "(tronco · piernas)"],
+  "폐 (폐포)": ["Lungs (alveoli)", "肺（肺胞）", "肺（肺泡）", "Pulmones (alvéolos)"],
+  "기관": ["Trachea", "気管", "气管", "Tráquea"],
+  "폐의 모세혈관": ["Pulmonary capillaries", "肺の毛細血管", "肺部毛细血管", "Capilares pulmonares"],
+  "온몸의 모세혈관": ["Systemic capillaries", "全身の毛細血管", "全身毛细血管", "Capilares sistémicos"],
+  "온몸 (조직 세포)": ["Body (tissue cells)", "全身（組織細胞）", "全身（组织细胞）", "Cuerpo (células tisulares)"],
+  "심실중격": ["Interventricular septum", "心室中隔", "室间隔", "Tabique interventricular"],
+  "건삭·유두근": ["Chordae tendineae · papillary muscles", "腱索・乳頭筋", "腱索・乳头肌", "Cuerdas tendinosas · músculos papilares"],
+  "좌심실 벽": ["Left ventricular wall", "左心室壁", "左心室壁", "Pared del ventrículo izquierdo"],
+  "(가장 두꺼움)": ["(thickest)", "（最も厚い）", "（最厚）", "(la más gruesa)"],
+  "반월판 (앞쪽)": ["Semilunar valve (front)", "半月弁（前）", "半月瓣（前）", "Válvula semilunar (anterior)"],
+  "산소 → 혈액": ["Oxygen → blood", "酸素 → 血液", "氧气 → 血液", "Oxígeno → sangre"],
+  "혈액 → 이산화 탄소": ["Blood → carbon dioxide", "血液 → 二酸化炭素", "血液 → 二氧化碳", "Sangre → dióxido de carbono"],
+  "산소·영양소 → 세포": ["Oxygen · nutrients → cells", "酸素・栄養素 → 細胞", "氧气・营养 → 细胞", "Oxígeno · nutrientes → células"],
+  "세포 → 이산화 탄소·노폐물": ["Cells → carbon dioxide · waste", "細胞 → 二酸化炭素・老廃物", "细胞 → 二氧化碳・废物", "Células → dióxido de carbono · desechos"],
+  "심장 내부": ["Inside the heart", "心臓の内部", "心脏内部", "Interior del corazón"],
+  "심방→심실": ["Atrium → ventricle", "心房→心室", "心房→心室", "Aurícula → ventrículo"],
+  "좌심실→대동맥": ["Left ventricle → aorta", "左心室→大動脈", "左心室→主动脉", "Ventrículo izquierdo → aorta"],
+  "우심실→폐동맥": ["Right ventricle → pulmonary artery", "右心室→肺動脈", "右心室→肺动脉", "Ventrículo derecho → arteria pulmonar"],
+  "심실→동맥 (좌·우 동시)": ["Ventricles → arteries (both at once)", "心室→動脈（左右同時）", "心室→动脉（左右同时）", "Ventrículos → arterias (ambos a la vez)"],
+  "심방 수축 · 쿵": ["Atrial contraction · thump", "心房収縮・ドクン", "心房收缩・咚", "Sístole auricular · pum"],
+  "심방 수축 · 짝": ["Atrial contraction · snap", "心房収縮・パチッ", "心房收缩・啪", "Sístole auricular · clic"],
+  "심실 수축 · 쿵": ["Ventricular contraction · thump", "心室収縮・ドクン", "心室收缩・咚", "Sístole ventricular · pum"],
+  "심실 수축 · 짝": ["Ventricular contraction · snap", "心室収縮・パチッ", "心室收缩・啪", "Sístole ventricular · clic"],
+  "이완기 · 쿵": ["Diastole · thump", "拡張期・ドクン", "舒张期・咚", "Diástole · pum"],
+  "이완기 · 짝": ["Diastole · snap", "拡張期・パチッ", "舒张期・啪", "Diástole · clic"]
+});
+
+/* 암석의 순환과 광물 감별 — 동적 상태·안내 문구 (5개 국어) */
+Object.assign(window.SVL_I18N_DICT, {
+  "냉각 진행 중": ["Cooling in progress", "冷却中", "冷却中", "Enfriamiento en curso"],
+  "풍화·퇴적 진행 중": ["Weathering · deposition in progress", "風化・堆積中", "风化・沉积中", "Meteorización · depósito en curso"],
+  "열·압력 진행 중": ["Heat · pressure in progress", "熱・圧力中", "热・压力中", "Calor · presión en curso"],
+  "용융 진행 중": ["Melting in progress", "溶融中", "熔融中", "Fusión en curso"],
+  "냉각 완료": ["Cooling complete", "冷却完了", "冷却完成", "Enfriamiento completado"],
+  "풍화·퇴적 완료": ["Weathering · deposition complete", "風化・堆積完了", "风化・沉积完成", "Meteorización · depósito completado"],
+  "열·압력 완료": ["Heat · pressure complete", "熱・圧力完了", "热・压力完成", "Calor · presión completado"],
+  "용융 완료": ["Melting complete", "溶融完了", "熔融完成", "Fusión completada"],
+  "없음 (반응 없음)": ["None (no reaction)", "なし（反応なし）", "无（无反应）", "Ninguno (sin reacción)"],
+  "{0} / {1}": ["{0} / {1}", "{0} / {1}", "{0} / {1}", "{0} / {1}"],
+  "네 가지 시험을 해 보세요.": ["Try all four tests.", "4つの試験をしてみましょう。", "试试四种试验。", "Prueba las cuatro pruebas."],
+  "네 가지 성질을 모두 확인했습니다.": ["You have checked all four properties.", "4つの性質をすべて確認しました。", "已确认全部四种性质。", "Has comprobado las cuatro propiedades."]
+});

@@ -872,6 +872,18 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         return { t: v % 1000, s: Math.floor(v / 1000) % 1000 };
     }
 
+    /* 주차 응답이 비어 있을 때 화면이 깨지지 않도록 쓰는 '빈 주차' 객체 */
+    function emptyWeek() { return { start: '', perDay: [0, 0, 0, 0, 0, 0, 0], cells: [], chg: null, chgCount: null }; }
+    /* 주차 시작일(YYYY-MM-DD) 문자열 — 없으면 '' */
+    function weekStartStr(wk) {
+        var s = wk && wk.start;
+        return (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s)) ? s : '';
+    }
+    /* Worker 원본 주차가 실제로 그릴 수 있는 상태인가(시작일 + 시간표 칸) */
+    function rawWeekReady(wk) {
+        return !!(weekStartStr(wk) && wk.grid && wk.grid.length);
+    }
+
     function Data(d) {
         this.raw = d;
         this.teachers = d.teachers || [];
@@ -882,7 +894,7 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         for (var k in d.weeks) {
             var w = d.weeks[k];
             this.weeks[k] = {
-                start: w.start, perDay: w.perDay, cells: this.build(w.grid),
+                start: w.start, perDay: w.perDay, cells: this.build(w.grid || []),
                 /* 컴시간에서 이미 변경된 교시 (Worker 새버전만 내려준다 → 없으면 null) */
                 chg: this.buildChg(w.changed),
                 chgCount: (typeof w.changedCount === 'number' ? w.changedCount : null)
@@ -908,7 +920,8 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         }
         return out;
     };
-    Data.prototype.week = function (w) { return this.weeks[String(w)] || this.weeks['1']; };
+    /* 요청한 주차만 돌려준다 — 다른 주차로 대신 채우면 그 주차 날짜에 엉뚱한 시간표가 겹쳐 보인다 */
+    Data.prototype.week = function (w) { return this.weeks[String(w)] || emptyWeek(); };
 
     /* Worker 의 weeks[주].changed — grid 와 같은 학급 순서의 '0/1' 문자열 배열.
        필드가 없는 구버전 Worker 응답이면 null 을 돌려주고 화면은 지금과 똑같이 동작한다. */
@@ -1674,8 +1687,23 @@ body.dark .cell.opp-swap{color:#c4b5fd}
     /* ============================================================
        3. 날짜 표기
        ============================================================ */
+    /* 주차 시작일 — 응답이 비어 있으면 다른 주차에서 ±7일로 계산한다.
+       (예전에는 '2026-11-16' 하드코딩이라, 빈 1주차 응답 때 2주 전 주차를 '이번 주'로 보여 줬다) */
     function weekStart(w) {
-        var s = ST.data.week(w).start || '2026-11-16';
+        var D = ST.data, s = weekStartStr(D && D.weeks[String(w)]);
+        if (!s) {
+            var other = weekStartStr(D && D.weeks[String(+w === 2 ? 1 : 2)]);
+            if (other) {
+                var m0 = other.match(/(\d{4})-(\d{2})-(\d{2})/);
+                var dt0 = new Date(+m0[1], +m0[2] - 1, +m0[3]);
+                dt0.setDate(dt0.getDate() + (+w === 2 ? 7 : -7));
+                return dt0;
+            }
+            /* 어느 주차도 없으면 오늘(Asia/Seoul)이 속한 주의 월요일 기준으로 그린다 */
+            var t = seoulToday();
+            t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+            return t;
+        }
         var m = s.match(/(\d{4})-(\d{2})-(\d{2})/);
         return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
     }
@@ -3382,7 +3410,10 @@ body.dark .cell.opp-swap{color:#c4b5fd}
         var who = isDG() ? (optLabel(D, ST.teacher)) : D.teacherLabel(ST.teacher);
         var cum = (ST.applied || []).filter(function (st) { return st.w === ST.week; }).length;
         var chgN = D.myChangedCount(ST.teacher, ST.week);
-        $('#mySub').textContent = who + ' · ' + w.start + ' 주 · 주 ' + cnt + '시간' +
+        var ws = weekStartStr(w);
+        /* 시작일이 없는 주차를 'undefined 주'나 엉뚱한 날짜로 보여 주지 않는다 */
+        if (!ws) { $('#mySub').textContent = (who ? who + ' · ' : '') + weekShort(ST.week) + ' 데이터 없음'; return; }
+        $('#mySub').textContent = (who ? who + ' · ' : '') + ws + ' 주 · 주 ' + cnt + '시간' +
             (chgN ? ' · 컴시간 변경 ' + chgN + '교시' : '') +
             (cum ? ' · 누적 ' + cum + '단계 반영' : '');
     }
@@ -3394,6 +3425,44 @@ body.dark .cell.opp-swap{color:#c4b5fd}
             try { var j = JSON.parse(body); msg = (j && (j.error || j.message)) || ''; } catch (e) {}
             throw new Error(msg ? String(msg) : 'HTTP ' + r.status);
         }, function () { throw new Error('HTTP ' + r.status); });
+    }
+
+    /* week=all 응답이 1주차를 빈 값(start:"", grid:[])으로 내려주는 일이 있다.
+       그대로 쓰면 화면이 2주 전 주차를 '이번 주'로 그리므로, 빠진 주차는
+       ?week=1 · ?week=2 단독 요청(항상 정상 응답)으로 다시 받아 채운다. */
+    function repairEmptyWeeks(j, sch, pin) {
+        var bad = [], w;
+        for (w = 1; w <= 2; w++) if (!rawWeekReady((j.weeks || {})[String(w)])) bad.push(w);
+        if (!bad.length) return Promise.resolve([]);
+        return Promise.all(bad.map(function (n) {
+            var u = ST.workerUrl + (ST.workerUrl.indexOf('?') > -1 ? '&' : '?') +
+                'week=' + n + '&school=' + encodeURIComponent(ST.school) + '&code=' + encodeURIComponent(sch.code);
+            return fetch(u, { headers: { 'X-Pin': pin }, cache: 'no-store' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (r) {
+                    var ks = r && r.weeks ? Object.keys(r.weeks) : [];
+                    var one = ks.length ? (r.weeks[String(n)] || r.weeks[ks[0]]) : null;
+                    if (!rawWeekReady(one)) return null;
+                    j.weeks = j.weeks || {};
+                    j.weeks[String(n)] = one;
+                    return n;
+                })
+                .catch(function () { return null; });
+        })).then(function (got) {
+            return got.filter(function (x) { return x != null; });
+        });
+    }
+
+    /* 적재 마무리 — 빠진 주차가 있으면 2주 전 주차 대신 '데이터 없음 + 다시 시도' 안내 */
+    function finishLoad(j) {
+        var miss = [], w;
+        for (w = 1; w <= 2; w++) if (!rawWeekReady((j.weeks || {})[String(w)])) miss.push(w);
+        if (!miss.length) { hideLoadFail(); return; }
+        if (miss.length === 2) {
+            showLoadFail('시간표 데이터가 비어 있습니다.<br><span class="lf-sub">Worker가 빈 응답을 보냈습니다. 잠시 뒤 ‘다시 시도’를 눌러 주세요.</span>');
+        } else {
+            showLoadFail(weekShort(miss[0]) + ' 시간표가 비어 있습니다.<br><span class="lf-sub">주차를 잘못 짚지 않도록 비워 두었습니다. ‘다시 시도’를 눌러 다시 받아 주세요.</span>');
+        }
     }
 
     function loadLive(manual) {
@@ -3417,11 +3486,14 @@ body.dark .cell.opp-swap{color:#c4b5fd}
             if (String(j.schoolCode) !== String(sch.code)) {
                 throw new Error('다른 학교 응답(' + (j.school || j.schoolCode) + ')');
             }
-            ST.liveData = j;
-            applyData(j, true);
-            hideLoadFail();
-            workerHint('');
-            if (manual) wStatus('실시간 시간표를 받았습니다 · ' + (j.school || '') + ' · ' + (j.updated || ''), 'ok');
+            /* 빈 주차를 채우지 못했으면 화면에 엉뚱한 주차를 그리지 않는다 */
+            return repairEmptyWeeks(j, sch, pin).then(function () {
+                ST.liveData = j;
+                applyData(j, true);
+                finishLoad(j);
+                workerHint('');
+                if (manual) wStatus('실시간 시간표를 받았습니다 · ' + (j.school || '') + ' · ' + (j.updated || ''), 'ok');
+            });
         }).catch(function (e) {
             clearTimeout(timer);
             var msg = String(e && e.message || e);

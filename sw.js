@@ -7,7 +7,7 @@
    · 캐시 대상: 메인 2종, 매니페스트·아이콘, 공통 라이브러리(Three.js 등)
      방문한 실험 HTML·이미지도 런타임에 함께 캐시해 오프라인에서 다시 열 수 있다.
    ============================================================ */
-var CACHE_NAME = 'svl-offline-v1';
+var CACHE_NAME = 'svl-offline-v2';
 var OFFLINE_PAGE = '/index.html';
 
 var PRECACHE = [
@@ -32,6 +32,11 @@ var PRECACHE = [
     '/labs/common/hall-of-fame.js',
     '/labs/common/game-core.js',
     '/labs/common/live-weather.js',
+    '/labs/common/haptics.js',
+    '/labs/common/work-tool.js',
+    '/labs/common/work-tool.css',
+    '/labs/common/lib/qrcode.min.js',
+    '/labs/common/lib/jsQR.js',
     '/labs/common/svl-safe.js',
     /* 서울남산체 (jsDelivr CORS 허용) — 오프라인에서도 같은 글꼴로 보이게 */
     'https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff'
