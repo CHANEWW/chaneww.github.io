@@ -4165,3 +4165,26 @@ Object.assign(window.SVL_I18N_DICT, {
     "Diapositivas de clase ordenadas por curso y unidad del currículo revisado de 2022. Abre una unidad y proyéctala."
   ]
 });
+
+/* 인체 순환 3D(circulatorysystem) — 로딩·조작 안내 문구 (영·일·중·스페인어) */
+Object.assign(window.SVL_I18N_DICT, {
+  "이름표를 붙이는 중…": ["Attaching labels…", "ラベルを付けています…", "正在添加标签…", "Colocando etiquetas…"],
+  "드래그하여 회전 · 심장/폐/혈관을 누르면 설명이 나와요": ["Drag to rotate · tap the heart, lungs or vessels for an explanation", "ドラッグで回転・心臓/肺/血管を押すと説明が出ます", "拖动旋转 · 点击心脏/肺/血管可查看说明", "Arrastra para girar · toca el corazón, los pulmones o los vasos para ver la explicación"],
+  "드래그: 회전 · 휠/지침: 확대/축소 · 우클릭: 이동 · 탭: 부위 설명": ["Drag: rotate · Wheel/pinch: zoom · Right-click: move · Tap: part info", "ドラッグ: 回転・ホイール/ピンチ: 拡大縮小・右クリック: 移動・タップ: 部位の説明", "拖动：旋转 · 滚轮/捏合：缩放 · 右键：平移 · 点击：部位说明", "Arrastrar: girar · Rueda/pellizcar: zoom · Clic derecho: mover · Toque: info de la parte"]
+});
+
+/* 인체 순환 3D — 안내 문구(💡 포함 키)와 로딩 단계 문구 */
+Object.assign(window.SVL_I18N_DICT, {
+  "💡 드래그하여 회전 · 심장/폐/혈관을 누르면 설명이 나와요": ["💡 Drag to rotate · tap the heart, lungs or vessels for an explanation", "💡 ドラッグで回転・心臓/肺/血管を押すと説明が出ます", "💡 拖动旋转 · 点击心脏/肺/血管可查看说明", "💡 Arrastra para girar · toca el corazón, los pulmones o los vasos para ver la explicación"],
+  "혈액과 기체 교환을 배치하는 중…": ["Placing blood and gas exchange…", "血液と気体交換を配置しています…", "正在放置血液与气体交换…", "Colocando la sangre y el intercambio de gases…"]
+});
+
+/* 인체 순환 3D — 단계별 로딩 문구 */
+Object.assign(window.SVL_I18N_DICT, {
+  "심장 모양을 조각하는 중…": ["Sculpting the heart…", "心臓の形を作っています…", "正在雕刻心脏形状…", "Esculpiendo la forma del corazón…"],
+  "심장을 덮는 관상혈관을 붙이는 중…": ["Attaching the coronary vessels…", "心臓を覆う冠状血管を付けています…", "正在贴上覆盖心脏的冠状血管…", "Colocando los vasos coronarios…"],
+  "큰 혈관을 잇는 중…": ["Connecting the major vessels…", "太い血管をつないでいます…", "正在连接大血管…", "Conectando los vasos principales…"],
+  "판막과 심장 속을 만드는 중…": ["Building the valves and heart interior…", "弁と心臓の内部を作っています…", "正在制作瓣膜和心脏内部…", "Creando las válvulas y el interior del corazón…"],
+  "폐와 기관지를 만드는 중…": ["Building the lungs and bronchi…", "肺と気管支を作っています…", "正在制作肺和支气管…", "Creando los pulmones y los bronquios…"],
+  "화면을 준비하는 중…": ["Preparing the scene…", "画面を準備しています…", "正在准备画面…", "Preparando la escena…"]
+});
