@@ -15,6 +15,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
 <style>
 
 @font-face {
@@ -451,7 +452,11 @@ window.SVL = (function () {
     fill.position.set(-7, 6, -6);
     scene.add(fill);
 
-    var benchMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f3, roughness: 0.94, metalness: 0.02 });
+    var benchMat = (function () {
+        var m = new THREE.MeshStandardMaterial({ map: SVLReal.benchTexture('light', [14, 10]), color: 0xdbe4ee, roughness: 0.6, metalness: 0.03 });
+        SVLReal.useEnv(m, 0.3);
+        return m;
+    })();
     var bench = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), benchMat);
     bench.rotation.x = -Math.PI / 2;
     bench.receiveShadow = true;
@@ -575,6 +580,7 @@ window.SVL = (function () {
 (function () {
     'use strict';
     var S = window.SVL, $ = S.$, scene = S.scene, camera = S.camera, controls = S.controls;
+    if (window.SVLReal) SVLReal.init(S.renderer);
 
     var state = { angle: 60, highlight: false, auto: false, autoT: 0 };
 
@@ -711,20 +717,41 @@ window.SVL = (function () {
     /* ============================================================
        1. 재질 (사실적인 뼈·근육·힘줄·피부)
        ============================================================ */
-    var boneTex = canvasTex(256, 256, function (g, w, h) {
-        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-        for (var i = 0; i < 900; i++) { g.fillStyle = 'rgba(150,120,80,' + rr(0.04, 0.12).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(0.8, 2.5), 0, 7); g.fill(); }
-    }, [3, 3]);
+    /* 뼈: 치밀질의 미세한 골소공 · 골소강 · 가로 줄무늬 (절차적 노이즈) */
+    var boneTex = (function () {
+        var n = SVLReal.noise(256, 256, [[6, 0.45], [28, 0.3], [120, 0.25]], 17);
+        var c = SVLReal.paint(256, 256, function (x, y) {
+            var v = n[y * 256 + x], lam = Math.sin((y * 0.55 + v * 26)) * 5;
+            var k = 236 + (v - 0.5) * 26 + lam;
+            return [k, k * 0.965, k * 0.905];
+        });
+        var g = c.getContext('2d');
+        for (var i = 0; i < 420; i++) {                    // 골소강(작은 구멍)
+            var x = rnd() * 256, y = rnd() * 256, rad = rr(0.7, 2.6);
+            g.fillStyle = 'rgba(140,112,78,' + rr(0.10, 0.3).toFixed(2) + ')';
+            g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+        for (var j = 0; j < 26; j++) {                     // 하버스관(가는 혈관 통로)
+            g.strokeStyle = 'rgba(150,120,86,0.16)'; g.lineWidth = rr(0.6, 1.1);
+            var sx = rnd() * 256, sy = rnd() * 256, a = rnd() * 6.28;
+            g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * rr(16, 54), sy + Math.sin(a) * rr(16, 54)); g.stroke();
+        }
+        var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 4;
+        return t;
+    })();
     var fiberTex = canvasTex(256, 512, function (g, w, h) {
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
         for (var x = 0; x < w; x += 3) { g.strokeStyle = 'rgba(70,10,15,' + rr(0.08, 0.28).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.8); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rr(-4, 4), h * 0.33, x + rr(-4, 4), h * 0.66, x + rr(-2, 2), h); g.stroke(); }
         for (var i = 0; i < 60; i++) { g.fillStyle = 'rgba(255,220,220,0.08)'; g.fillRect(rnd() * w, rnd() * h, rr(4, 14), rr(20, 80)); }
+        /* 근섬유 다발 사이의 얇은 막(근주막) 결 */
+        for (var k = 0; k < 34; k++) { g.fillStyle = 'rgba(255,190,190,0.10)'; g.fillRect(rnd() * w, 0, rr(1, 3), h); }
     }, [3, 1]);
-    var boneMat = new THREE.MeshPhysicalMaterial({ color: 0xf3ead6, map: boneTex, roughness: 0.48, clearcoat: 0.35, clearcoatRoughness: 0.5 });
-    var boneEndMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe9ef, roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2 });   // 관절 연골
-    var muscleMatA = new THREE.MeshPhysicalMaterial({ color: 0xc23a33, map: fiberTex, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.28, side: THREE.DoubleSide });
-    var muscleMatB = new THREE.MeshPhysicalMaterial({ color: 0xa8322c, map: fiberTex, roughness: 0.44, clearcoat: 0.7, clearcoatRoughness: 0.28, side: THREE.DoubleSide });
-    var tendonMat = new THREE.MeshStandardMaterial({ color: 0xf8f5eb, roughness: 0.28, metalness: 0.08 });
+    var boneMat = new THREE.MeshPhysicalMaterial({ color: 0xf3ead6, map: boneTex, bumpMap: boneTex, bumpScale: 0.008, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.5 });
+    var boneEndMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe9ef, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.16 });   // 관절 연골
+    var muscleMatA = new THREE.MeshPhysicalMaterial({ color: 0xc23a33, map: fiberTex, bumpMap: fiberTex, bumpScale: 0.01, roughness: 0.4, clearcoat: 0.75, clearcoatRoughness: 0.24, side: THREE.DoubleSide });
+    var muscleMatB = new THREE.MeshPhysicalMaterial({ color: 0xa8322c, map: fiberTex, bumpMap: fiberTex, bumpScale: 0.01, roughness: 0.42, clearcoat: 0.75, clearcoatRoughness: 0.24, side: THREE.DoubleSide });
+    var tendonMat = new THREE.MeshStandardMaterial({ color: 0xf8f5eb, roughness: 0.26, metalness: 0.08 });
+    [boneMat, boneEndMat, muscleMatA, muscleMatB, tendonMat].forEach(function (m, i) { SVLReal.useEnv(m, [0.55, 0.9, 0.75, 0.75, 0.6][i]); });
     var jointMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.0, roughness: 0.2, metalness: 0.05, depthWrite: false });
 
     var arm = new THREE.Group();
@@ -957,9 +984,24 @@ window.SVL = (function () {
     jointLabel.visible = false;
     tendonLabel.visible = false;
 
+    /* 손목 고리: 금속 링 + 미끄럼 방지 고무 그립 (손으로 잡는 부분) */
     var handleMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.1 });
-    var handle = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.065, 12, 32), handleMat);
+    var handle = new THREE.Group();
+    var ringMetal = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.036, 16, 40), SVLReal.metal('chrome'));
+    var gripTex = SVLReal.ropeTexture(0x2f86b5, { repeat: [10, 1] });
+    var gripMat = new THREE.MeshStandardMaterial({ color: 0x2f86b5, map: gripTex, bumpMap: gripTex, bumpScale: 0.012, roughness: 0.75, metalness: 0, emissive: 0x0b3244, emissiveIntensity: 0.5 });
+    var ringGrip = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.062, 14, 40), gripMat);
+    /* 고무 그립은 손이 닿는 아래쪽 절반만 */
+    ringGrip.geometry = (function () {
+        var g = new THREE.TorusGeometry(0.3, 0.062, 14, 40, Math.PI);
+        g.rotateZ(Math.PI);
+        return g;
+    })();
+    handle.add(ringMetal); handle.add(ringGrip);
     handle.rotation.y = Math.PI / 2;
+    var handleSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.1, 16), SVLReal.metal('steel'));
+    handleSocket.position.set(0, 0.3, 0);
+    handle.add(handleSocket);
     forearm.add(handle);
     var handleHit = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10),
         new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));

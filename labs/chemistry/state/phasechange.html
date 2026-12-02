@@ -923,6 +923,18 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
         const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
         camera.position.set(0, 6.2, 10.5);
+        // 화면 비율에 맞춰 카메라 거리 조정 (좁은 휴대폰 화면에서도 세 용기가 다 들어온다)
+        function fitCamera() {
+            const aspect = Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight));
+            const vFov = camera.fov * Math.PI / 180;
+            const dH = 5.3 / (Math.tan(vFov / 2) * aspect);
+            const dV = 4.4 / Math.tan(vFov / 2);
+            const d = Math.max(12.2, dH + 1.2, dV + 0.6);
+            camera.position.set(0, 6.2 * d / 12.2, 10.5 * d / 12.2);
+            camera.lookAt(0, 0, 0);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -949,14 +961,34 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         dirLight.shadow.mapSize.height = 2048;
         scene.add(dirLight);
 
-        // --- 3. Floor Grid ---
+        // --- 3. Floor & lab bench ---
         const floorGeo = new THREE.PlaneGeometry(25, 25);
         const floorMat = SVLReal.bench('light', [4, 4]);
         const floor = new THREE.Mesh(floorGeo, floorMat);
         floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -0.05;
+        floor.position.y = -0.62;
         floor.receiveShadow = true;
         scene.add(floor);
+
+        // 어두운 에폭시 상판 실험대 (유리 기구가 또렷이 보이는 바탕)
+        const benchTopMat = new THREE.MeshStandardMaterial({
+            map: SVLReal.benchTexture('light', [6, 4]), color: 0x767c84, roughness: 0.58, metalness: 0.03
+        });
+        SVLReal.useEnv(benchTopMat, 0.25);
+        const benchEdgeMat = SVLReal.metal('black', { roughness: 0.45 });
+        const benchSlab = new THREE.Mesh(
+            new THREE.BoxGeometry(12.0, 0.44, 8.6),
+            [benchEdgeMat, benchEdgeMat, benchTopMat, benchEdgeMat, benchEdgeMat, benchEdgeMat]
+        );
+        benchSlab.position.set(0, -0.22, -0.3);
+        benchSlab.receiveShadow = true;
+        benchSlab.castShadow = true;
+        scene.add(benchSlab);
+        // 상판 앞쪽 라운드 엣지
+        const benchLip = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 12.0, 12), benchEdgeMat);
+        benchLip.rotation.z = Math.PI / 2;
+        benchLip.position.set(0, 0, 3.93);
+        scene.add(benchLip);
 
         // --- 4. Triangle Node Positions (Equilateral Layout Matching Sketch) ---
         const R = 3.8;
@@ -997,33 +1029,149 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             }
         };
 
-        // --- 5. Particle Containers ---
-        const sphereGeo = new THREE.SphereGeometry(1.25, 32, 32);
-        function createContainerSphere(pos, colorHex) {
-            const mat = new THREE.MeshPhysicalMaterial({
-                color: colorHex,
-                transparent: true,
-                opacity: 0.18,
-                roughness: 0.1,
-                transmission: 0.85
-            });
-            const mesh = new THREE.Mesh(sphereGeo, mat);
-            mesh.position.copy(pos);
-            scene.add(mesh);
-
-            const ringGeo = new THREE.RingGeometry(1.25, 1.32, 32);
-            const ringMat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.4 });
-            const ring = new THREE.Mesh(ringGeo, ringMat);
-            ring.rotation.x = Math.PI / 2;
-            ring.position.set(pos.x, 0.01, pos.z);
-            scene.add(ring);
-
-            return mesh;
+        // --- 5. Particle Containers: 실제 유리 기구 (결정화 접시 · 비커 · 플라스크) ---
+        const glassMat = SVLReal.glass({ color: 0xcfe7fb, opacity: 0.22, edge: 1.6 });
+        const glassRimMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdbeeff, transparent: true, opacity: 0.55, roughness: 0.06, metalness: 0,
+            clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: false
+        });
+        SVLReal.useEnv(glassRimMat, 1.6);
+        const warmGlowTex = SVLReal.glowTexture('rgba(255,236,200,0.9)', 'rgba(255,150,60,0.35)');
+        // 용기 입구 테두리(유리 두께)와 바닥 그림자
+        function addRim(px, pz, r, y, thick) {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(r, thick || 0.022, 8, 72), glassRimMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.set(px, y, pz);
+            scene.add(rim);
+            const foot = new THREE.Mesh(new THREE.RingGeometry(r * 0.92, r * 1.06, 56),
+                new THREE.MeshBasicMaterial({ color: 0x8ea6bb, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+            foot.rotation.x = -Math.PI / 2;
+            foot.position.set(px, 0.015, pz);
+            scene.add(foot);
         }
 
-        createContainerSphere(nodePositions.solid, 0xff3b30);
-        createContainerSphere(nodePositions.liquid, 0x007aff);
-        createContainerSphere(nodePositions.gas, 0x34c759);
+        // (가) 고체 — 결정이 담긴 유리 용기 + 얼음 결정 받침
+        (function buildSolidGlass() {
+            const px = nodePositions.solid.x, pz = nodePositions.solid.z;
+            const dish = new THREE.Mesh(SVLReal.beakerGeometry(1.08, 1.55, { wall: 0.05, segments: 64 }), glassMat);
+            dish.position.set(px, 0.02, pz);
+            scene.add(dish);
+            addRim(px, pz, 1.075, 1.585);
+
+            // 얼음 덩어리 받침 (반투명 · 젖은 광택)
+            const iceMat = new THREE.MeshPhysicalMaterial({
+                color: 0x92cbe6, roughness: 0.32, metalness: 0, transparent: true, opacity: 0.8,
+                clearcoat: 1, clearcoatRoughness: 0.12
+            });
+            SVLReal.useEnv(iceMat, 1.0);
+            const ice = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.92, 0.34, 44, 1), iceMat);
+            ice.position.set(px, 0.31, pz);
+            ice.castShadow = true;
+            scene.add(ice);
+            // 얼음 표면의 젖은 광택 테두리
+            const iceTop = new THREE.Mesh(new THREE.CircleGeometry(0.82, 44),
+                new THREE.MeshPhysicalMaterial({ color: 0xe7f8ff, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.3 }));
+            iceTop.rotation.x = -Math.PI / 2;
+            iceTop.position.set(px, 0.485, pz);
+            scene.add(iceTop);
+
+            // 차가운 김 (얼음 표면)
+            for (let i = 0; i < 6; i++) {
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: warmGlowTex, color: 0xdff3ff, transparent: true, opacity: 0.10,
+                    depthWrite: false, blending: THREE.AdditiveBlending
+                }));
+                sp.scale.set(0.7, 0.7, 1);
+                sp.position.set(px + (Math.random() - 0.5) * 0.9, 0.55 + Math.random() * 0.3, pz + (Math.random() - 0.5) * 0.9);
+                scene.add(sp);
+            }
+        })();
+
+        // (나) 액체 — 물이 담긴 유리 비커 (수면 잔물결 · 눈금)
+        const liquidWaterMat = SVLReal.water(0x2d7fbf, 0.3, { ripple: 0.2, side: THREE.DoubleSide });
+        const liquidSurfaceMat = SVLReal.water(0x6fc0e8, 0.42, { ripple: 0.16, side: THREE.DoubleSide });
+        const liquidBeaker = new THREE.Mesh(SVLReal.beakerGeometry(1.18, 2.4, { wall: 0.045, segments: 72 }), glassMat);
+        liquidBeaker.position.set(nodePositions.liquid.x, 0.02, nodePositions.liquid.z);
+        scene.add(liquidBeaker);
+        (function buildLiquidWater() {
+            const px = nodePositions.liquid.x, pz = nodePositions.liquid.z;
+            addRim(px, pz, 1.185, 2.425);
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(1.13, 1.13, 1.8, 56, 1, true), liquidWaterMat);
+            body.position.set(px, 0.95, pz);
+            scene.add(SVLReal.animateWater(body, 0.8));
+            const surf = new THREE.Mesh(new THREE.CircleGeometry(1.13, 56), liquidSurfaceMat);
+            surf.rotation.x = -Math.PI / 2;
+            surf.position.set(px, 1.85, pz);
+            scene.add(SVLReal.animateWater(surf, 1.2));
+            // 물 높이를 보여 주는 수면 테두리
+            const waterLine = new THREE.Mesh(new THREE.TorusGeometry(1.128, 0.012, 6, 72),
+                new THREE.MeshBasicMaterial({ color: 0xd8f2ff, transparent: true, opacity: 0.65, depthWrite: false }));
+            waterLine.rotation.x = Math.PI / 2;
+            waterLine.position.set(px, 1.85, pz);
+            scene.add(waterLine);
+            // 비커 눈금 (앞쪽에 짧은 눈금선)
+            const tickMat = new THREE.MeshStandardMaterial({ color: 0x2f4a5e, roughness: 0.6, transparent: true, opacity: 0.75 });
+            for (let i = 1; i <= 8; i++) {
+                const major = i % 2 === 0;
+                const tick = new THREE.Mesh(new THREE.BoxGeometry(major ? 0.17 : 0.1, 0.012, 0.006), tickMat);
+                const a = 0.46;
+                tick.position.set(px + Math.sin(a) * 1.19, 0.18 + i * 0.22, pz + Math.cos(a) * 1.19);
+                tick.rotation.y = a;
+                scene.add(tick);
+            }
+        })();
+
+        // (다) 기체 — 가열판 위의 유리 플라스크 (고무마개 · 수증기)
+        const gasSteam = [];
+        (function buildGasFlask() {
+            const px = nodePositions.gas.x, pz = nodePositions.gas.z;
+
+            // 가열판
+            const plateBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 2.0), SVLReal.metal('black', { brushed: true }));
+            plateBody.position.set(px, 0.08, pz);
+            plateBody.castShadow = true; plateBody.receiveShadow = true;
+            scene.add(plateBody);
+            const plateTop = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.03, 48),
+                new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.32, metalness: 0.8, emissive: 0x5a1c00, emissiveIntensity: 0.35 }));
+            plateTop.position.set(px, 0.165, pz);
+            scene.add(plateTop);
+            const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 24), SVLReal.metal('alu'));
+            knob.position.set(px, 0.17, pz + 0.86);
+            scene.add(knob);
+            const hotGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: warmGlowTex, color: 0xff9a3c, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }));
+            hotGlow.scale.set(1.9, 1.9, 1);
+            hotGlow.position.set(px, 0.2, pz);
+            scene.add(hotGlow);
+
+            // 유리 가스 집기병 (가열한 기체를 모으는 용기) + 유리 덮개
+            const jar = new THREE.Mesh(SVLReal.beakerGeometry(1.05, 2.05, { wall: 0.05, segments: 64 }), glassMat);
+            jar.position.set(px, 0.17, pz);
+            scene.add(jar);
+            addRim(px, pz, 1.045, 2.235);
+            const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.14, 0.05, 56), glassMat);
+            lid.position.set(px, 2.28, pz);
+            scene.add(lid);
+            const lidKnob = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glassRimMat);
+            lidKnob.position.set(px, 2.38, pz);
+            scene.add(lidKnob);
+
+            // 집기병 속 수증기
+            for (let i = 0; i < 10; i++) {
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: warmGlowTex, color: 0xe9fbff, transparent: true, opacity: 0.12,
+                    depthWrite: false, blending: THREE.AdditiveBlending
+                }));
+                const a = Math.random() * Math.PI * 2, rr = Math.random() * 0.7;
+                sp.position.set(px + Math.cos(a) * rr, 0.5 + Math.random() * 1.4, pz + Math.sin(a) * rr);
+                sp.scale.set(0.8, 0.8, 1);
+                sp.userData = { base: sp.position.y, ph: Math.random() * 6.28 };
+                scene.add(sp);
+                gasSteam.push(sp);
+            }
+        })();
+
+        // 상태 이름표가 유리 기구 위로 뜨도록 높이 보정
+        const nodeLabelLift = { solid: 1.9, liquid: 2.75, gas: 2.7 };
 
         // --- Particle Simulation Setup ---
         const particleGeo = new THREE.SphereGeometry(0.12, 20, 16);
@@ -1047,6 +1195,9 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
         // Solid Particles
         const solidParticles = [];
+        // 결정 격자 연결 막대 (입자가 규칙적으로 배열된 얼음 결정임을 보여 준다)
+        const latticeMat = new THREE.MeshStandardMaterial({ color: 0xd7f1ff, roughness: 0.35, metalness: 0.05, transparent: true, opacity: 0.35 });
+        const latticeGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1);
         const spacing = 0.35;
         for (let x = -1; x <= 1; x++) {
             for (let y = -1; y <= 1; y++) {
@@ -1064,18 +1215,33 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 }
             }
         }
+        // 격자 막대: 이웃한 입자끼리 연결 (x · y · z 방향)
+        solidParticles.forEach(function (pa) {
+            solidParticles.forEach(function (pb) {
+                const d = pa.basePos.clone().sub(pb.basePos);
+                if (Math.abs(d.length() - spacing) > 0.001) return;
+                if (d.x + d.y + d.z < 0) return;                       // 같은 쌍을 두 번 그리지 않는다
+                const mid = pa.basePos.clone().add(pb.basePos).multiplyScalar(0.5);
+                const bar = new THREE.Mesh(latticeGeo, latticeMat);
+                bar.position.copy(mid);
+                bar.scale.y = spacing;
+                bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+                scene.add(bar);
+            });
+        });
 
         // Liquid Particles
+        const liquidCenter = nodePositions.liquid.clone().add(new THREE.Vector3(0, 0.16, 0));
         const liquidParticles = [];
         for (let i = 0; i < 28; i++) {
             const mesh = new THREE.Mesh(particleGeo, pMatLiquid);
-            const r = Math.random() * 0.95;
+            const r = Math.random() * 0.74;
             const theta = Math.random() * Math.PI * 2;
             const phi = Math.acos(2 * Math.random() - 1);
             const pos = new THREE.Vector3(
-                nodePositions.liquid.x + r * Math.sin(phi) * Math.cos(theta),
-                nodePositions.liquid.y + r * Math.sin(phi) * Math.sin(theta) - 0.2,
-                nodePositions.liquid.z + r * Math.cos(phi)
+                liquidCenter.x + r * Math.sin(phi) * Math.cos(theta),
+                liquidCenter.y + r * Math.sin(phi) * Math.sin(theta),
+                liquidCenter.z + r * Math.cos(phi)
             );
             mesh.position.copy(pos);
             mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
@@ -1089,16 +1255,17 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         }
 
         // Gas Particles
+        const gasCenter = nodePositions.gas.clone().add(new THREE.Vector3(0, 0.34, 0));
         const gasParticles = [];
         for (let i = 0; i < 22; i++) {
             const mesh = new THREE.Mesh(particleGeo, pMatGas);
-            const r = Math.random() * 1.0;
+            const r = Math.random() * 0.8;
             const theta = Math.random() * Math.PI * 2;
             const phi = Math.acos(2 * Math.random() - 1);
             const pos = new THREE.Vector3(
-                nodePositions.gas.x + r * Math.sin(phi) * Math.cos(theta),
-                nodePositions.gas.y + r * Math.sin(phi) * Math.sin(theta),
-                nodePositions.gas.z + r * Math.cos(phi)
+                gasCenter.x + r * Math.sin(phi) * Math.cos(theta),
+                gasCenter.y + r * Math.sin(phi) * Math.sin(theta),
+                gasCenter.z + r * Math.cos(phi)
             );
             mesh.position.copy(pos);
             attachHalo(mesh, 0xb6ffc8, 0.42, 0.34);
@@ -1147,7 +1314,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             start.add(perp);
             end.add(perp);
 
-            const margin = 1.35;
+            const margin = 1.5;
             const realStart = start.clone().add(dir.clone().multiplyScalar(margin));
             const realEnd = end.clone().sub(dir.clone().multiplyScalar(margin));
 
@@ -1179,9 +1346,9 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             };
 
             // Update State Node Label Positions
-            const pSolid = proj(nodePositions.solid.clone().add(new THREE.Vector3(0, 1.45, 0)), 62, 104);
-            const pLiquid = proj(nodePositions.liquid.clone().add(new THREE.Vector3(0, 1.45, 0)), 62, 104);
-            const pGas = proj(nodePositions.gas.clone().add(new THREE.Vector3(0, 1.45, 0)), 62, 104);
+            const pSolid = proj(nodePositions.solid.clone().add(new THREE.Vector3(0, nodeLabelLift.solid, 0)), 62, 104);
+            const pLiquid = proj(nodePositions.liquid.clone().add(new THREE.Vector3(0, nodeLabelLift.liquid, 0)), 62, 104);
+            const pGas = proj(nodePositions.gas.clone().add(new THREE.Vector3(0, nodeLabelLift.gas, 0)), 62, 104);
 
             const btnSolid = document.getElementById('btn-state-solid');
             const btnLiquid = document.getElementById('btn-state-liquid');
@@ -1324,8 +1491,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         });
 
         document.getElementById('btn-align').addEventListener('click', () => {
-            camera.position.set(0, 6.2, 10.5);
-            controls.target.set(0, 0, 0);
+            fitCamera();
         });
 
         document.getElementById('theme-toggle').addEventListener('click', () => {
@@ -1340,7 +1506,9 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            fitCamera();
         });
+        fitCamera();
 
         // --- 8. Particle Kinetic Animation Loop ---
         const clock = new THREE.Clock();
@@ -1368,10 +1536,11 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 p.mesh.rotation.x += p.spin.x * 0.016;
                 p.mesh.rotation.y += p.spin.y * 0.016;
                 p.mesh.rotation.z += p.spin.z * 0.016;
-                const dist = p.mesh.position.distanceTo(nodePositions.liquid);
-                if (dist > 0.95) {
-                    const normal = new THREE.Vector3().subVectors(p.mesh.position, nodePositions.liquid).normalize();
+                const dist = p.mesh.position.distanceTo(liquidCenter);
+                if (dist > 0.78) {
+                    const normal = new THREE.Vector3().subVectors(p.mesh.position, liquidCenter).normalize();
                     p.vel.reflect(normal).multiplyScalar(0.85);
+                    p.mesh.position.copy(liquidCenter).addScaledVector(normal, 0.78);
                 }
             });
 
@@ -1381,10 +1550,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 p.mesh.position.addScaledVector(p.vel, 0.022);
                 p.mesh.rotation.x += 0.4 * 0.016;
                 p.mesh.rotation.z += 0.3 * 0.016;
-                const dist = p.mesh.position.distanceTo(nodePositions.gas);
-                if (dist > 1.15) {
-                    const normal = new THREE.Vector3().subVectors(p.mesh.position, nodePositions.gas).normalize();
-                    p.mesh.position.copy(nodePositions.gas).addScaledVector(normal, 1.15);
+                const dist = p.mesh.position.distanceTo(gasCenter);
+                if (dist > 0.86) {
+                    const normal = new THREE.Vector3().subVectors(p.mesh.position, gasCenter).normalize();
+                    p.mesh.position.copy(gasCenter).addScaledVector(normal, 0.86);
                     p.vel.reflect(normal);
                     gasSparks.burst(p.mesh.position, 0xd8ffe4, 2, 0.075, 0.55);
                 }
@@ -1395,6 +1564,12 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             });
             gasTrails.update();
             gasSparks.update(0.016);
+
+            // D. 플라스크 속 수증기: 천천히 떠오르며 흐려진다
+            gasSteam.forEach(function (sp, i) {
+                sp.position.y = sp.userData.base + ((time * 0.09 + i * 0.11) % 1.1);
+                sp.material.opacity = 0.16 * (1 - ((time * 0.09 + i * 0.11) % 1.1) / 1.1);
+            });
 
             controls.update();
             renderer.render(scene, camera);
