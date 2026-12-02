@@ -1193,6 +1193,72 @@ controls.minPolarAngle = 0.15;
 controls.maxPolarAngle = 1.62;
 controls.enablePan = true;
 
+/* ============================================================
+   시작 화면 맞춤 프레이밍
+   비커가 상·하단 UI 및 우측 시약대·조절 패널에 가리지 않고
+   데스크톱·모바일 어느 화면에서도 여유 있게 들어오도록
+   시점 방향은 그대로 두고 카메라 거리와 타깃만 계산한다.
+   ============================================================ */
+const FRAME_START_ELEV = 10.8;   // 시작 시점의 상하 각도(°)
+let frameElev = FRAME_START_ELEV;
+let frameAspect = 0;             // 마지막으로 맞춘 화면 비율
+
+// 비커 윤곽(위·아래 테두리를 따라 돈 점들) — 화면에 반드시 들어와야 하는 대상
+const BEAKER_RIM = (function () {
+    const pts = [];
+    const r = 1.19;
+    for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.88, z));
+    }
+    return pts;
+})();
+
+// 상·하단 UI와 우측 패널을 비켜 둔 안전 영역(px)
+function frameSafeArea() {
+    const W = window.innerWidth, H = window.innerHeight;
+    if (W <= 900) return { l: W * 0.06, r: W * 0.94, t: H * 0.24, b: H * 0.70 };
+    return { l: W * 0.15, r: W * 0.57, t: H * 0.285, b: H * 0.825 };
+}
+
+function applyFraming(elevDeg) {
+    if (typeof elevDeg === 'number') frameElev = elevDeg;
+    const W = window.innerWidth, H = window.innerHeight;
+    const safe = frameSafeArea();
+    const cx = (safe.l + safe.r) / 2, cy = (safe.t + safe.b) / 2;
+    const e = frameElev * Math.PI / 180;
+    const sinE = Math.sin(e), cosE = Math.cos(e);
+    const center = new THREE.Box3().setFromPoints(BEAKER_RIM).getCenter(new THREE.Vector3());
+    const t = center.clone();
+    const v = new THREE.Vector3();
+    let dist = 6.4;
+    for (let it = 0; it < 8; it++) {
+        camera.position.set(t.x, t.y + sinE * dist, t.z + cosE * dist);
+        camera.lookAt(t);
+        camera.updateMatrixWorld(true);
+        camera.updateProjectionMatrix();
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (let i = 0; i < BEAKER_RIM.length; i++) {
+            v.copy(BEAKER_RIM[i]).project(camera);
+            const sx = (v.x * 0.5 + 0.5) * W;
+            const sy = (-v.y * 0.5 + 0.5) * H;
+            if (sx < x0) x0 = sx; if (sx > x1) x1 = sx;
+            if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+        }
+        const need = Math.max((x1 - x0) / (safe.r - safe.l), (y1 - y0) / (safe.b - safe.t));
+        dist = Math.max(controls.minDistance + 0.2, Math.min(controls.maxDistance - 0.5, dist * Math.max(0.6, Math.min(1.6, need))));
+        const pxPerUnit = (H / 2) / (dist * Math.tan(camera.fov * Math.PI / 360));
+        t.x += ((x0 + x1) / 2 - cx) / pxPerUnit;
+        t.y -= ((y0 + y1) / 2 - cy) / pxPerUnit;
+    }
+    camera.position.set(t.x, t.y + sinE * dist, t.z + cosE * dist);
+    camera.lookAt(t);
+    controls.target.copy(t);
+    controls.update();
+    frameAspect = camera.aspect;
+}
+
 scene.add(new THREE.HemisphereLight(0xffffff, 0xd8e2ee, 0.85));
 const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
 keyLight.position.set(3.5, 6.5, 4.5);
@@ -2037,6 +2103,8 @@ window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    // 화면 비율이 실제로 바뀔 때(회전·창 크기 변경)만 다시 맞춤 — 모바일 주소창 변화로 시점이 튀지 않게
+    if (Math.abs(camera.aspect - frameAspect) > 0.01) applyFraming();
 });
 
 /* ---------- 애니메이션 루프 ---------- */
@@ -2066,6 +2134,7 @@ function start() {
     updateWater();
     updateHud();
     renderEquations();
+    applyFraming(FRAME_START_ELEV);
     if (window.innerWidth <= 900) {
         // 좁은 화면에서는 3D를 가리는 패널을 닫아 둔다
         panels.shelf.classList.remove('show');

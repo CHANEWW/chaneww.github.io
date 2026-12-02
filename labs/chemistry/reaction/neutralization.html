@@ -658,13 +658,13 @@
         <button class="drop-action-btn" id="btnDrop1">💧 NaOH 1방울 투입 (반응 관찰)</button>
         <button class="drop-action-btn" id="btnDrop5" style="background:linear-gradient(135deg, #e0f2fe, #bae6fd); color:#0369a1; border-color:rgba(2,132,199,0.3);">⚡ 다음 단계로 바로 진행</button>
         <div class="ctrl-grid">
-            <button class="ctrl-tab-btn active" id="tabSubIon">📊 이온 그래프</button>
+            <button class="ctrl-tab-btn" id="tabSubIon">📊 이온 그래프</button>
             <button class="ctrl-tab-btn" id="tabSubIndicator">🎨 지시약 선택</button>
         </div>
     </div>
 
     <!-- 도킹 서브패널: 실시간 이온 수 그래프 -->
-    <div class="sub-panel glass-panel show" id="panelIon">
+    <div class="sub-panel glass-panel" id="panelIon">
         <div class="sub-head">
             <span class="sub-panel-title">📊 용액 속 이온 수 변화</span>
             <button class="sub-close" id="closeIon">✕</button>
@@ -754,6 +754,75 @@
         controls.minDistance = 6;
         controls.maxDistance = 60;
         controls.target.set(0, 0, 0);
+
+        /* ============================================================
+           시작 화면 맞춤 프레이밍
+           비커(원기둥)가 상·하단 UI와 우측 패널에 가리지 않고
+           데스크톱·모바일 어느 화면에서도 여유 있게 들어오도록
+           시점 방향은 그대로 두고 카메라 거리와 타깃만 계산한다.
+           ============================================================ */
+        const FRAME_START_ELEV = 11.8;   // 시작 시점의 상하 각도(°)
+        const FRAME_ALIGN_ELEV = 2.6;    // '시점정렬' 수평 뷰 각도(°)
+        let frameElev = FRAME_START_ELEV;
+        let frameAspect = 0;             // 마지막으로 맞춘 화면 비율
+
+        // 비커 윤곽(위·아래 테두리를 따라 돈 점들) — 화면에 반드시 들어와야 하는 대상
+        const BEAKER_RIM = (function () {
+            const pts = [];
+            const r = 4.2;
+            for (let i = 0; i < 36; i++) {
+                const a = (i / 36) * Math.PI * 2;
+                const x = Math.cos(a) * r, z = Math.sin(a) * r;
+                pts.push(new THREE.Vector3(x, -5.4, z), new THREE.Vector3(x, 3.35, z));
+            }
+            return pts;
+        })();
+
+        // 상·하단 UI와 우측 조절 패널을 비켜 둔 안전 영역(px)
+        function frameSafeArea() {
+            const W = window.innerWidth, H = window.innerHeight;
+            if (W <= 900) return { l: W * 0.05, r: W * 0.95, t: H * 0.235, b: H * 0.635 };
+            return { l: W * 0.15, r: W * 0.80, t: H * 0.27, b: H * 0.86 };
+        }
+
+        function applyFraming(elevDeg) {
+            if (typeof elevDeg === 'number') frameElev = elevDeg;
+            const W = window.innerWidth, H = window.innerHeight;
+            const safe = frameSafeArea();
+            const cx = (safe.l + safe.r) / 2, cy = (safe.t + safe.b) / 2;
+            const e = frameElev * Math.PI / 180;
+            const sinE = Math.sin(e), cosE = Math.cos(e);
+            const center = new THREE.Box3().setFromPoints(BEAKER_RIM).getCenter(new THREE.Vector3());
+            const t = center.clone();
+            const v = new THREE.Vector3();
+            let dist = 24;
+            for (let it = 0; it < 8; it++) {
+                camera.position.set(t.x, t.y + sinE * dist, t.z + cosE * dist);
+                camera.lookAt(t);
+                camera.updateMatrixWorld(true);
+                camera.updateProjectionMatrix();
+                let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+                for (let i = 0; i < BEAKER_RIM.length; i++) {
+                    v.copy(BEAKER_RIM[i]).project(camera);
+                    const sx = (v.x * 0.5 + 0.5) * W;
+                    const sy = (-v.y * 0.5 + 0.5) * H;
+                    if (sx < x0) x0 = sx; if (sx > x1) x1 = sx;
+                    if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+                }
+                const need = Math.max((x1 - x0) / (safe.r - safe.l), (y1 - y0) / (safe.b - safe.t));
+                dist = Math.max(controls.minDistance + 0.5, Math.min(controls.maxDistance - 1, dist * Math.max(0.6, Math.min(1.6, need))));
+                const pxPerUnit = (H / 2) / (dist * Math.tan(camera.fov * Math.PI / 360));
+                t.x += ((x0 + x1) / 2 - cx) / pxPerUnit;
+                t.y -= ((y0 + y1) / 2 - cy) / pxPerUnit;
+            }
+            camera.position.set(t.x, t.y + sinE * dist, t.z + cosE * dist);
+            camera.lookAt(t);
+            controls.target.copy(t);
+            controls.update();
+            frameAspect = camera.aspect;
+        }
+
+        applyFraming(FRAME_START_ELEV);
 
         /* ---------- 조명 ---------- */
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
@@ -1334,16 +1403,12 @@
             $('btnBtb').classList.add('active');
             $('btnPhenol').classList.remove('active');
             resetParticles();
-            camera.position.set(0, 5, 24);
-            controls.target.set(0, 0, 0);
-            controls.update();
+            applyFraming(FRAME_START_ELEV);
             $('centerTooltip').textContent = '💡 뷰렛에서 NaOH 수용액을 떨어뜨려 수소 이온과 수산화 이온의 중화반응을 관찰해 보세요.';
         });
 
         $('btnAlign').addEventListener('click', () => {
-            camera.position.set(0, 1, 22);
-            controls.target.set(0, 0, 0);
-            controls.update();
+            applyFraming(FRAME_ALIGN_ELEV);
         });
 
         /* ---------- 다크 모드 토글 ---------- */
@@ -1360,6 +1425,8 @@
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            // 화면 비율이 실제로 바뀔 때(회전·창 크기 변경)만 다시 맞춤 — 모바일 주소창 변화로 시점이 튀지 않게
+            if (Math.abs(camera.aspect - frameAspect) > 0.01) applyFraming();
         });
 
         /* ---------- 모바일 및 전체화면 핸들러 ---------- */
@@ -1409,7 +1476,15 @@
             }
 
             ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) {
-                document.addEventListener(ev, function () { setUI(); setTimeout(() => renderer.setSize(window.innerWidth, window.innerHeight), 120); });
+                document.addEventListener(ev, function () {
+                    setUI();
+                    setTimeout(function () {
+                        camera.aspect = window.innerWidth / window.innerHeight;
+                        camera.updateProjectionMatrix();
+                        renderer.setSize(window.innerWidth, window.innerHeight);
+                        if (Math.abs(camera.aspect - frameAspect) > 0.01) applyFraming();
+                    }, 120);
+                });
             });
             setUI();
         })();
