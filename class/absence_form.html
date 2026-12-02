@@ -241,7 +241,6 @@
     var TYPES = ['인정결석', '질병결석', '기타결석', '인정조퇴', '인정결과', '인정지각'];
     var EVID = ['의사소견서', '진료확인서', '처방전', '담임교사 확인', '기타증빙서류'];
     var TEMPLATE_URL = 'absence_form_template.hwpx';
-    var HP = 'http://www.hancom.co.kr/hwpml/2011/paragraph';
     var TEACHER_KEY = 'svl_absence_teacher';
     var WEEK = '일월화수목금토';
 
@@ -288,23 +287,24 @@
         };
     }
 
-    /* ---------- 파생 값 (한글 양식의 문장 형식과 동일) ---------- */
+    /* ---------- 파생 값 (한글 원본 양식의 글자 모양과 띄어쓰기 그대로) ---------- */
     function derive(s) {
-        var hasDate = !!s.start;
         var st = parseD(s.start), en = parseD(s.end || s.start);
-        var days = hasDate && st && en && en >= st ? schoolDays(st, en) : 1;
+        var hasDate = !!(st && en);
+        var days = hasDate ? (en >= st ? schoolDays(st, en) : 1) : '';
         var paren = s.period ? '( ' + s.period + '교시부터 )' : '( ' + days + '일간)';
-        var sub = parseD(s.submit) || (en ? nextSchoolDay(en) : null);
+        var sub = parseD(s.submit) || (hasDate ? nextSchoolDay(en) : null);
+        var year = sub ? sub.getFullYear() : new Date().getFullYear();
+        var sm = sub ? sub.getMonth() + 1 : '', sd = sub ? sub.getDate() : '';
         return {
-            periodLine: hasDate
-                ? '    ' + (st.getMonth() + 1) + '월 ' + st.getDate() + '일    ~    ' + (en.getMonth() + 1) + '월 ' + en.getDate() + '일까지 ' + paren
-                : '',
-            subA: sub ? sub.getFullYear() + ' 년   ' + (sub.getMonth() + 1) + '월     ' + sub.getDate() + '일' : '',
-            subB: sub ? sub.getFullYear() + '년    ' + (sub.getMonth() + 1) + '월    ' + sub.getDate() + '일' : '',
-            classText: (s.grade || s.cls || s.num) ? (s.grade + '학년    ' + s.cls + '반     ' + s.num + '번') : '',
+            periodLine: '    ' + (hasDate ? st.getMonth() + 1 : '') + '월 ' + (hasDate ? st.getDate() : '') + '일    ~    ' +
+                (hasDate ? en.getMonth() + 1 : '') + '월 ' + (hasDate ? en.getDate() : '') + '일까지 ' + paren,
+            subA: year + ' 년   ' + sm + '월     ' + sd + '일',
+            subB: year + '년    ' + sm + '월    ' + sd + '일',
+            classText: s.grade + '학년    ' + s.cls + '반     ' + s.num + '번',
             reasonB: s.reason + (s.note ? '(' + s.note + ')' : ''),
             teacherLine: '담임 :        ' + (s.teacher || '') + '    (인)  ',
-            guardianLine: s.guardian ? '보호자 :        ' + s.guardian + '    (인)  ' : ''
+            guardianLine: '보호자 :' + (s.guardian ? '        ' + s.guardian + '    ' : '            ') + '(인)  '
         };
     }
 
@@ -352,87 +352,79 @@
         '</div>';
     }
 
-    /* ---------- HWPX 생성 (원본 양식 XML의 글자만 교체) ---------- */
-    function ch(el, name) { return Array.prototype.filter.call(el.children, function (c) { return c.localName === name; }); }
-    function tNodes(el) { return Array.prototype.slice.call(el.getElementsByTagNameNS(HP, 't')); }
-    function norm(s) { return s.replace(/\s/g, ''); }
-    function cellsOf(tr) { return ch(tr, 'tc'); }
-    function cellText(el) { return tNodes(el).map(function (t) { return t.textContent; }).join(''); }
-    function setCell(tc, v) { var ts = tNodes(tc); if (!ts.length) throw new Error('빈 셀 없음'); ts[ts.length - 1].textContent = v; }
-    function setLast(p, v) { var ts = tNodes(p); if (!ts.length) throw new Error('문단 없음'); ts[ts.length - 1].textContent = v; }
-    function setMarkers(tc, opts, sel) {
-        var arrs = tNodes(tc).map(function (t) { return { t: t, a: Array.from(t.textContent) }; });
-        var marksArr = [];
-        arrs.forEach(function (o) { o.a.forEach(function (c, i) { if (c === '□' || c === '■') marksArr.push([o, i]); }); });
-        if (marksArr.length !== opts.length) throw new Error('체크칸 개수 불일치 ' + marksArr.length + '/' + opts.length);
-        marksArr.forEach(function (m, k) { m[0].a[m[1]] = (opts[k] === sel) ? '■' : '□'; });
-        arrs.forEach(function (o) { o.t.textContent = o.a.join(''); });
+    /* ---------- HWPX 생성: 한글에서 저장한 양식의 글자 자리({{토큰}})만 문자열로 바꾼다 ---------- */
+    /* 한글이 저장한 원본과 같은 파일 순서·압축 방식으로 묶는다 */
+    var PKG_ORDER = [
+        ['mimetype', 'STORE'], ['version.xml', 'STORE'], ['Contents/header.xml', 'DEFLATE'], ['Contents/section0.xml', 'DEFLATE'],
+        ['Preview/PrvText.txt', 'DEFLATE'], ['settings.xml', 'DEFLATE'], ['Preview/PrvImage.png', 'STORE'],
+        ['META-INF/container.rdf', 'DEFLATE'], ['Contents/content.hpf', 'DEFLATE'], ['META-INF/container.xml', 'DEFLATE'],
+        ['META-INF/manifest.xml', 'DEFLATE']
+    ];
+    function clean(v) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001F￾￿]/g, ''); }
+    function xmlEsc(v) { return clean(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function tokenMap(s, e) {
+        var d = derive(s);
+        var m = {
+            NAME: e(s.name), CLASS: e(d.classText), PHONE: e(s.phone), REASON: e(s.reason), REASON_B: e(d.reasonB),
+            PERIOD: e(d.periodLine), DATE_A: e(d.subA), DATE_B: e(d.subB), GUARDIAN: e(d.guardianLine), TEACHER_LINE: e(d.teacherLine)
+        };
+        TYPES.forEach(function (t, i) { m['T' + (i + 1)] = (t === s.type) ? '■' : '□'; });
+        EVID.forEach(function (v, i) { var c = (v === s.evid) ? '■' : '□'; m['E' + (i + 1)] = c; m['F' + (i + 1)] = c; });
+        return m;
     }
-    function findRow(tbl, label) {
-        return ch(tbl, 'tr').find(function (r) { var c = cellsOf(r); return c.length && norm(cellText(c[0])) === label; });
+    function fillTokens(text, map) {
+        return text.replace(/\{\{([A-Z0-9_]+)\}\}/g, function (_, k) {
+            if (!Object.prototype.hasOwnProperty.call(map, k)) throw new Error('양식 토큰을 찾지 못했습니다: ' + k);
+            return map[k];
+        });
     }
-    function rowCells(tbl, label) {
-        var r = findRow(tbl, label); if (!r) throw new Error('양식 행 없음: ' + label); return cellsOf(r);
-    }
-    function fillForm(tblA, tblB, s, d) {
-        var a = function (l) { return rowCells(tblA, l); };
-        setCell(a('성명')[1], s.name);
-        setCell(a('성명')[2], d.classText);
-        setCell(a('성명')[4], s.phone);
-        setMarkers(a('종류')[1], TYPES, s.type);
-        setCell(a('사유')[1], s.reason);
-        setCell(a('기간')[1], d.periodLine);
-        setMarkers(a('증빙서류')[1], EVID, s.evid);
-        var pa = Array.prototype.slice.call(tblA.getElementsByTagNameNS(HP, 'p'));
-        var sig = pa.find(function (p) { return cellText(p).indexOf('보호자') >= 0; });
-        if (!sig) throw new Error('보호자 문단 없음');
-        setLast(sig.previousElementSibling, d.subA);
-        if (d.guardianLine) setLast(sig, d.guardianLine);
-
-        var b = function (l) { return rowCells(tblB, l); };
-        setCell(b('확인내용')[1], d.reasonB);
-        setMarkers(b('증빙서류')[1], EVID, s.evid);
-        var pb = Array.prototype.slice.call(tblB.getElementsByTagNameNS(HP, 'p'));
-        var tp = pb.find(function (p) { var x = cellText(p); return x.indexOf('(인)') >= 0 && x.indexOf('담임') >= 0; });
-        if (!tp) throw new Error('담임 문단 없음');
-        setLast(tp.previousElementSibling, d.subB);
-        setLast(tp, d.teacherLine);
+    /* 손상 파일이 내려가지 않도록 저장 전에 XML 을 검사한다 */
+    function checkXml(xml) {
+        if (xml.indexOf('{{') >= 0) throw new Error('채워지지 않은 칸이 남아 있습니다');
+        if ((xml.match(/<\?xml/g) || []).length !== 1) throw new Error('XML 선언이 중복되었습니다');
+        var doc = new DOMParser().parseFromString(xml, 'application/xml');
+        if (doc.getElementsByTagName('parsererror').length) throw new Error('XML 형식 오류');
     }
     function buildHwpx(s) {
-        var d = derive(s);
         return fetch(TEMPLATE_URL, { cache: 'no-store' }).then(function (r) {
             if (!r.ok) throw new Error('양식 파일을 불러오지 못했습니다 (' + r.status + ')');
             return r.arrayBuffer();
         }).then(function (buf) {
             return JSZip.loadAsync(buf);
-        }).then(function (zip) {
-            return zip.file('Contents/section0.xml').async('string').then(function (xml) {
-                var doc = new DOMParser().parseFromString(xml, 'application/xml');
-                if (doc.getElementsByTagName('parsererror').length) throw new Error('양식 XML 해석 실패');
-                var root = doc.documentElement;
-                var paras = ch(root, 'p');
-                for (var i = paras.length - 1; i >= 4; i--) root.removeChild(paras[i]);
-                var tblA = paras[0].getElementsByTagNameNS(HP, 'tbl')[0];
-                var tblB = paras[3].getElementsByTagNameNS(HP, 'tbl')[0];
-                fillForm(tblA, tblB, s, d);
-                // 줄 배치 캐시(linesegarray)는 글자 길이가 바뀌면 원래 위치 정보가 어긋나 파일이 손상된 것으로 판단되므로 전부 제거
-                Array.prototype.slice.call(root.getElementsByTagNameNS(HP, 'linesegarray')).forEach(function (n) { n.parentNode.removeChild(n); });
-                zip.file('Contents/section0.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + new XMLSerializer().serializeToString(doc), { createFolders: false });
-                zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE', createFolders: false });
-                return zip.generateAsync({ type: 'blob', mimeType: 'application/hwp+zip', compression: 'DEFLATE' });
+        }).then(function (src) {
+            var missing = PKG_ORDER.filter(function (p) { return !src.file(p[0]); }).map(function (p) { return p[0]; });
+            if (missing.length) throw new Error('양식 파일에 없는 항목: ' + missing.join(', '));
+            return Promise.all(PKG_ORDER.map(function (p) { return src.file(p[0]).async('uint8array'); }));
+        }).then(function (datas) {
+            var dec = new TextDecoder('utf-8'), enc = new TextEncoder();
+            PKG_ORDER.forEach(function (p, i) {
+                if (p[0] === 'Contents/section0.xml') {
+                    var xml = fillTokens(dec.decode(datas[i]), tokenMap(s, xmlEsc));
+                    checkXml(xml);
+                    datas[i] = enc.encode(xml);
+                } else if (p[0] === 'Preview/PrvText.txt') {
+                    datas[i] = enc.encode(fillTokens(dec.decode(datas[i]), tokenMap(s, clean)));
+                }
             });
+            var out = new JSZip();
+            PKG_ORDER.forEach(function (p, i) {
+                out.file(p[0], datas[i], { compression: p[1], createFolders: false, binary: true });
+            });
+            return out.generateAsync({ type: 'blob', mimeType: 'application/hwp+zip', compression: 'DEFLATE', platform: 'DOS' });
         });
     }
     function downloadHwpx() {
         var s = readForm();
         if (!s.start) { setStatus('시작일을 입력해 주세요.', true); return; }
         buildHwpx(s).then(function (blob) {
+            var name = '결석신고서_' + (clean(s.name) || '이름없음') + '_' + s.start + '.hwpx';
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
             a.href = url;
-            a.download = '결석신고서_' + (s.name || '이름없음') + '_' + s.start + '.hwpx';
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+            a.download = name;
+            a.style.display = 'none';
+            document.body.appendChild(a); a.click();
+            setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 4000);
             setStatus('HWPX 파일을 저장했습니다.', false);
         }).catch(function (e) { setStatus('HWPX 생성 실패: ' + (e && e.message || e), true); });
     }
