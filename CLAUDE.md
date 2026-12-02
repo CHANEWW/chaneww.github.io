@@ -54,13 +54,13 @@
 
 ## 4. 수업 자료실 — 인터랙티브 수업 슬라이드 (`class/lessons.html`, `class/lessons/`)
 
-어떤 단원의 PPT가 들어와도 **원문의 줄글을 그대로 옮기지 않고, 맥락과 핵심만 추려** 한 장에 한 메시지씩 담는 인터랙티브 HTML 슬라이드로 다시 만듭니다. 이 절은 특정 단원에 매이지 않는 공통 규칙이며, 기준 구현은 **`class/lessons/sample_template.html`**(예시본 16장)입니다.
+어떤 단원의 PPT가 들어와도 **원문의 줄글을 그대로 옮기지 않고, 맥락과 핵심만 추려** 한 장에 한 메시지씩 담는 인터랙티브 HTML 슬라이드로 다시 만듭니다. 이 절은 특정 단원에 매이지 않는 공통 규칙이며, 기준 구현은 **`class/lessons/magnetic_field_current_v2_slides.html`**(「전류에 의한 자기장」 16장)입니다.
 
 **작업 순서**
 
 1. 원본 PPT·교과서에서 단원 목표, 핵심 개념, 탐구, 생활 사례를 뽑아 4~5개 파트로 묶습니다.
-2. 아래 4.2의 16장 뼈대에 **장별 한 줄 메시지**를 먼저 적습니다(내용을 채우기 전에 표부터).
-3. `sample_template.html`을 복제해 `class/lessons/<단원>_slides.html`로 저장합니다. **구조·클래스명·수치·JS는 그대로** 두고 글자·이미지·링크만 바꿉니다.
+2. 아래 4.2의 참고 뼈대(16장 예시)에 **장별 한 줄 메시지**를 먼저 적습니다(내용을 채우기 전에 표부터). 장수는 단원에 맞게 늘리거나 줄여도 됩니다.
+3. 기준 슬라이드 `magnetic_field_current_v2_slides.html`을 복제해 `class/lessons/<단원>_slides.html`로 저장합니다. **구조·클래스명·수치·JS는 그대로** 두고 글자·이미지·링크만 바꿉니다.
 4. 장별 내용과 사진을 교체합니다.
 5. 4.7 QA를 통과시킵니다.
 6. `class/lessons.html`의 해당 학년·단원 카드에 제목·설명·장 수·`href`를 등록합니다.
@@ -131,14 +131,14 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 .grad{background:linear-gradient(135deg,var(--sky-500),var(--sky-700));-webkit-background-clip:text;background-clip:text;color:transparent}
 ```
 
-- **타이포 스케일**(고정값, 임의 변경 금지): `h2{font-size:clamp(25px,3vw,40px)}` · `h3{font-size:clamp(17px,1.6vw,22px)}` · 본문 `p{font-size:clamp(15px,1.32vw,18px);line-height:1.6}` · 보조 `.small{font-size:clamp(13px,1.05vw,15px);color:var(--muted)}` · `.eyebrow`(앞에 7px 점). 제목·본문 모두 `word-break:keep-all`.
+- **타이포 스케일**(고정값, 임의 변경 금지): 제목 `h2{font-size:clamp(25px,3vw,40px)}` · `h3{font-size:clamp(17px,1.6vw,22px)}` · 본문 `p{font-size:clamp(16px,1.36vw,19px);line-height:1.6}` · 보조 `.small{font-size:clamp(14.5px,1.12vw,16px);color:var(--muted)}` · `.eyebrow`·`.badge{font-size:clamp(14px,1.1vw,16px)}`(앞에 7px 점). 작은 글씨도 교실 프로젝터에서 읽히도록 **본문 16~19px, 보조·캡션 14~16px, 칩·라벨 13~15px, 하단 바 14~16px** 범위를 지킵니다. 세부: `.cover-lead{clamp(16px,1.46vw,20px)}` · `.figcap{clamp(14px,1.1vw,16px)}` · `.keybox p{clamp(14.5px,1.2vw,17px)}` · `.rstep{clamp(14px,1.18vw,16px)}` · `.idx{14px}` · `.navbtn{16px}` · `.labhint{clamp(13.5px,1.06vw,15px)}`. 제목·본문 모두 `word-break:keep-all`.
 - **성능**: `blur()`, `backdrop-filter`, 큰 `drop-shadow` 금지. 전환은 `opacity` + `translate3d`만 사용합니다(윈도우 60Hz 프로젝터에서 버벅임 방지).
 
-### 4.2 구성 원칙 — 14~16장, 한 장 1메시지
+### 4.2 구성 원칙 — 장수는 유연하게, 한 장 1메시지
 
-- **분량**: 표지·간지·목표·마무리를 포함해 **14~16장**. 넘치면 잘라서 2차시로 나눕니다. 표지·도입 질문·학습 목표·마무리는 14장으로 줄여도 반드시 남깁니다.
+- **분량**: 장수를 특정 숫자로 묶지 않습니다. 단원 분량과 흐름에 따라 **필요한 만큼 유연하게** 정하되, 한 화면에 내용을 몰지 않고 **1메시지씩 여유 있게** 나눕니다. 10장이어도 20장이어도 괜찮습니다. 표지·도입 질문·학습 목표·마무리는 장수와 관계없이 반드시 남기고, 넘치는 분량은 장수를 줄이기보다 2차시로 나눕니다.
 - **한 장 1메시지**: 제목(h2) 하나가 그 장의 메시지 전체여야 합니다. 카드 3개 이상 + 긴 문단 2개 이상이 한 장에 있으면 **분리**하세요. 원본 PPT의 한 슬라이드가 결과 한 장이 될 필요는 없습니다.
-- **표준 16장 뼈대** (주제가 달라도 이 순서를 유지):
+- **참고 뼈대(16장 예시)**: 아래 표는 「전류에 의한 자기장」에서 쓴 **한 가지 참고 예시**일 뿐, 장수 제한이나 고정 목차가 아닙니다. 단원에 맞게 합치거나 더 나누면 되고, 도입 → 개념 → 탐구 → 적용 → 마무리 흐름만 유지합니다.
 
 | 장 | 유형 | 내용 |
 |---|---|---|
@@ -171,7 +171,7 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 
 ### 4.3 프레임 규격 — 복붙용 마크업
 
-**(1) 문서 머리 — PIN 게이트 + 검색 제외** (`class/lessons/` 안의 모든 슬라이드 공통. `sample_template.html`과 동일하게 둘 것)
+**(1) 문서 머리 — PIN 게이트 + 검색 제외** (`class/lessons/` 안의 모든 슬라이드 공통. `magnetic_field_current_v2_slides.html`과 동일하게 둘 것)
 
 ```html
 <!DOCTYPE html>
@@ -251,7 +251,7 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 - 진행률 바: 트랙 `rgba(3,105,161,.16)`, 채움 `linear-gradient(90deg,#38BDF8,#0277B8)`, `width = (i+1)/n*100 + '%'`, `transition:width .5s var(--ease)`. 첫 장은 `이전` 비활성, 마지막 장은 `다음` 비활성.
 - 560px 이하: `이전/다음`은 글자를 숨기고 46px 원형 아이콘만, `.sect`는 숨김.
 
-**(4) 전체 보기 모달 + 토스트** — `#overview`(4열 썸네일, 현재 장 강조, `Esc` 닫기), `#toast`(`aria-live="polite"`, 1.8초). 마크업은 `sample_template.html` 하단부를 그대로 복사합니다.
+**(4) 전체 보기 모달 + 토스트** — `#overview`(4열 썸네일, 현재 장 강조, `Esc` 닫기), `#toast`(`aria-live="polite"`, 1.8초). 마크업은 기준 슬라이드(`magnetic_field_current_v2_slides.html`) 하단부를 그대로 복사합니다.
 
 **(5) 슬라이드 컨테이너** — 각 장은 `<section class="slide" data-title="표지" data-sub="부제">`. `data-title`은 하단 바·전체 보기 카드·진행률 `aria-valuetext`에 그대로 쓰이므로 **짧은 명사형**으로 씁니다.
 
