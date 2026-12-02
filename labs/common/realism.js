@@ -125,7 +125,7 @@
     m.onBeforeCompile = function (shader, renderer) {
       if (prev) prev.call(this, shader, renderer);
       shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>',
-        'float svlFr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);\n' +
+        'float svlFr = pow(max(0.0, 1.0 - abs(dot(normalize(vViewPosition), normal))), 2.5);\n' +
         'gl_FragColor.a = mix(gl_FragColor.a, min(0.95, gl_FragColor.a * ' + edge.toFixed(3) + '), svlFr);\n#include <tonemapping_fragment>');
     };
     m.customProgramCacheKey = function () { return key + edge.toFixed(3); };
