@@ -236,7 +236,7 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 - `.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.92);box-shadow:var(--shadow-sm)}` (560px 이하 40px).
 - **효과음은 Web Audio API 2음 차임**: `OscillatorNode` 사인파, 이동 시 `1046.5Hz → 1568Hz`(0.05s 간격, gain 0.035), 첫 장은 `880Hz` 1음. on/off는 `localStorage['svl_slide_sound']`에 저장.
 
-**(3) 하단 바** — 진행률 + `← 이전` / `다음 →`. 화살표는 상단 `← 수업`과 **같은 패스**(`M19 12H6` + `m11 18-6-6 6-6`), 오른쪽은 그 거울상(`M5 12h13` + `m13 6 6 6-6 6`). 모두 `stroke-width="2"`, `stroke-linecap/linejoin:round`, 17px.
+**(3) 하단 바** — 진행률 + **화살표만 있는 원형 버튼 2개**(`←` / `→`). 버튼에는 **글자(이전·다음)를 넣지 않고** `aria-label`로만 이름을 붙입니다. 화살표는 상단 `← 수업`과 **같은 패스**(`M19 12H6` + `m11 18-6-6 6-6`), 오른쪽은 그 거울상(`M5 12h13` + `m13 6 6 6-6 6`). 모두 `stroke-width="2"`, `stroke-linecap/linejoin:round`, 17px.
 
 ```html
 <footer class="bottombar">
@@ -249,17 +249,17 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
   <div class="bar" role="progressbar" aria-label="진행률" aria-valuemin="1" aria-valuemax="16" aria-valuenow="1" id="bar"><i id="barFill"></i></div>
   <div class="nav">
     <button class="navbtn" id="btnPrev" type="button" aria-label="이전 장" disabled>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6"/><path d="m11 18-6-6 6-6"/></svg><span class="txt">이전</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6"/><path d="m11 18-6-6 6-6"/></svg>
     </button>
     <button class="navbtn primary" id="btnNext" type="button" aria-label="다음 장">
-      <span class="txt">다음</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>
     </button>
   </div>
 </footer>
 ```
 
 - 진행률 바: 트랙 `rgba(3,105,161,.16)`, 채움 `linear-gradient(90deg,#38BDF8,#0277B8)`, `width = (i+1)/n*100 + '%'`, `transition:width .5s var(--ease)`. 첫 장은 `이전` 비활성, 마지막 장은 `다음` 비활성.
-- 560px 이하: `이전/다음`은 글자를 숨기고 46px 원형 아이콘만, `.sect`는 숨김.
+- **모든 화면 공통**: `이전/다음`은 글자 없이 46px 원형 화살표 버튼만 씁니다(`.navbtn{padding:0;width:46px;height:46px}`, `.navbtn .txt{display:none}`). 560px 이하에서는 `.sect`도 숨김.
 
 **(4) 전체 보기 모달 + 토스트** — `#overview`(4열 썸네일, 현재 장 강조, `Esc` 닫기), `#toast`(`aria-live="polite"`, 1.8초). 마크업은 기준 슬라이드(`magnetic_field_current_v2_slides.html`) 하단부를 그대로 복사합니다.
 
@@ -457,7 +457,7 @@ function reveal(slide) {
 4. **도입 토글**: 클릭 시 정답 카드가 펼쳐지고 **장이 넘어가지 않음**, 다른 장을 갔다 오면 접혀 있음.
 5. **사진**: 실제 사진 4종 이상 `naturalWidth>0`, 캡션 존재.
 6. **가상실험**: 해당 장 진입 시 iframe `src`가 채워지고 내부 문서 타이틀·`canvas` 로드, 로딩 마스크 사라짐, 콘솔 0.
-7. **넘김 4종**: 클릭/키보드/스와이프/버튼 모두 동작, 첫 장 `이전` 비활성·마지막 장 `다음` 비활성.
+7. **넘김 4종**: 클릭/키보드/스와이프/버튼 모두 동작, 첫 장 `←` 비활성·마지막 장 `→` 비활성(글자 없이 화살표로 확인).
 8. **내용**: 원본 PPT의 핵심 개념·탐구가 빠짐없이 들어갔고, 한 장에 메시지가 2개 남지 않았는가. 장 수가 바뀌면 `class/lessons.html` 카드의 장 수 표기도 함께 고칩니다.
 
 ```js
