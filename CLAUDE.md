@@ -52,16 +52,25 @@
 
 ---
 
-## 4. 수업 자료실 · 인터랙티브 HTML 슬라이드 (`class/lessons.html`, `class/lessons/`)
+## 4. 수업 자료실 — 인터랙티브 수업 슬라이드 (`class/lessons.html`, `class/lessons/`)
 
-> **기준 파일은 `class/lessons/sample_template.html` (중2 과학 「전류에 의한 자기장」 · 16장)입니다.**
-> 새 단원 슬라이드는 **이 파일을 복제해 글자와 사진만 바꾸는 방식**이 가장 안전합니다. 아래 규격은 모두 이 파일에서 그대로 추출한 값이며, 새로 만들 때도 **토씨 하나 바꾸지 말고 같은 구조·같은 클래스명·같은 수치**를 쓰세요.
-> **작업 순서**: ① 교과서 단원·핵심 개념 정리 → ② 아래 4.2의 16장 구성표 작성 → ③ `sample_template.html` 복제 → ④ 장별 내용 교체 → ⑤ 4.8 QA → ⑥ `class/lessons.html` 카드 등록 → ⑦ `git commit & push`.
+어떤 단원의 PPT가 들어와도 **원문의 줄글을 그대로 옮기지 않고, 맥락과 핵심만 추려** 한 장에 한 메시지씩 담는 인터랙티브 HTML 슬라이드로 다시 만듭니다. 이 절은 특정 단원에 매이지 않는 공통 규칙이며, 기준 구현은 **`class/lessons/sample_template.html`**(예시본 16장)입니다.
 
-### 4.1 컨셉 · 디자인 토큰 (그대로 복사)
+**작업 순서**
+
+1. 원본 PPT·교과서에서 단원 목표, 핵심 개념, 탐구, 생활 사례를 뽑아 4~5개 파트로 묶습니다.
+2. 아래 4.2의 16장 뼈대에 **장별 한 줄 메시지**를 먼저 적습니다(내용을 채우기 전에 표부터).
+3. `sample_template.html`을 복제해 `class/lessons/<단원>_slides.html`로 저장합니다. **구조·클래스명·수치·JS는 그대로** 두고 글자·이미지·링크만 바꿉니다.
+4. 장별 내용과 사진을 교체합니다.
+5. 4.7 QA를 통과시킵니다.
+6. `class/lessons.html`의 해당 학년·단원 카드에 제목·설명·장 수·`href`를 등록합니다.
+7. `git pull` → commit → push.
+
+### 4.1 디자인 토큰 (고정값 · 그대로 복사)
 
 - **컨셉**: "맑은 하늘 위에 놓인 학습 카드". 배경은 다층 radial 그라데이션 + 아주 느린 구름 드리프트, 모든 콘텐츠는 **흰 카드 + 옅은 하늘 테두리 + 부드러운 그림자**로 얹습니다. 유리 효과(`blur`)·강한 그림자·어두운 배경은 쓰지 않습니다.
-- **색**: 포인트는 하늘색 계열 3단(`#0EA5E9` → `#0284C7` → `#0369A1`), 글자는 `#0F172A` / `#334155` / `#64748B` 3단. 과학적 의미색(빨강 N극 `#E11D48`, 파랑 S극 `#3B82F6`·`#2563EB`, 정답 초록 `#0E9F6E`, 오답 `#E11D48`)은 반드시 유지합니다.
+- **포인트 색**: 하늘색 3단 `#0EA5E9 → #0284C7 → #0369A1`, 글자는 `#0F172A / #334155 / #64748B` 3단.
+- **의미색**: 서로 대비되는 두 대상(예: N극·S극, +극·−극)은 빨강 `#E11D48`와 파랑 `#3B82F6`·`#2563EB`, 정답은 초록 `#0E9F6E`, 오답은 `#E11D48`로 고정합니다. 주제에 따라 역할만 바꾸고 색은 바꾸지 않습니다.
 
 ```css
 :root{
@@ -79,10 +88,10 @@
 ```
 
 ```css
-/* 폰트 — 이 한 줄만. L/B/EB는 404이므로 금지 */
+/* 폰트 — 이 한 줄만. L/B/EB는 CDN에 없어 404이므로 금지 */
 @font-face{font-family:'SeoulNamsanM';src:url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff') format('woff');font-weight:normal;font-style:normal;font-display:swap}
 body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}
-/* head 에는 preconnect + preload 를 함께 둔다 */
+/* <head>에는 preconnect + preload 를 함께 둔다 */
 /* <link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
    <link rel="preload" href="https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin> */
 ```
@@ -122,42 +131,42 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 .grad{background:linear-gradient(135deg,var(--sky-500),var(--sky-700));-webkit-background-clip:text;background-clip:text;color:transparent}
 ```
 
-- **타이포 스케일**(고정값, 임의 변경 금지): `h2{font-size:clamp(25px,3vw,40px)}` · `h3{font-size:clamp(17px,1.6vw,22px)}` · 본문 `p{font-size:clamp(15px,1.32vw,18px);line-height:1.6}` · 보조 `.small{font-size:clamp(13px,1.05vw,15px);color:var(--muted)}` · `.eyebrow`(앞에 7px 점).
-- **성능**: `blur()`, `backdrop-filter`, 큰 `drop-shadow` 금지. 전환은 `opacity` + `translate3d`만 사용(윈도우 60Hz 프로젝터에서 버벅임 방지).
+- **타이포 스케일**(고정값, 임의 변경 금지): `h2{font-size:clamp(25px,3vw,40px)}` · `h3{font-size:clamp(17px,1.6vw,22px)}` · 본문 `p{font-size:clamp(15px,1.32vw,18px);line-height:1.6}` · 보조 `.small{font-size:clamp(13px,1.05vw,15px);color:var(--muted)}` · `.eyebrow`(앞에 7px 점). 제목·본문 모두 `word-break:keep-all`.
+- **성능**: `blur()`, `backdrop-filter`, 큰 `drop-shadow` 금지. 전환은 `opacity` + `translate3d`만 사용합니다(윈도우 60Hz 프로젝터에서 버벅임 방지).
 
-### 4.2 슬라이드 구성 · 교육학 패턴
+### 4.2 구성 원칙 — 14~16장, 한 장 1메시지
 
-- **분량**: 한 덱 **14~16장**. 표지·간지·목표·마무리를 포함한 숫자입니다. 16장을 넘기면 잘라서 2차시로 나눕니다.
-- **한 장에 1메시지**: 제목(h2) 하나가 그 장의 메시지 전체여야 합니다. 카드 3개 이상 + 긴 문단 2개 이상이 한 장에 있으면 **분리**하세요. (예: 학습 목표를 표지에 몰지 않고 04장으로 분리, 확인 퀴즈는 1장 1문제)
-- **표준 16장 뼈대** (그대로 따르기):
+- **분량**: 표지·간지·목표·마무리를 포함해 **14~16장**. 넘치면 잘라서 2차시로 나눕니다. 표지·도입 질문·학습 목표·마무리는 14장으로 줄여도 반드시 남깁니다.
+- **한 장 1메시지**: 제목(h2) 하나가 그 장의 메시지 전체여야 합니다. 카드 3개 이상 + 긴 문단 2개 이상이 한 장에 있으면 **분리**하세요. 원본 PPT의 한 슬라이드가 결과 한 장이 될 필요는 없습니다.
+- **표준 16장 뼈대** (주제가 달라도 이 순서를 유지):
 
 | 장 | 유형 | 내용 |
 |---|---|---|
 | 01 | 표지 | 대단원 제목(한 줄) + 도입 질문 한 문장 + 대표 이미지 |
 | 02 | 도입 질문 | 상황 카드 + 「생각해 보기 · 정답 확인」 토글 |
-| 03 | 복습 | 이전 학년 개념 2개 카드(실제 사진) |
+| 03 | 복습 | 이전 학년·전 차시 개념 2개 카드(실제 사진) |
 | 04 | 학습 목표 | 목표 1문장 + 4걸음 로드맵 |
 | 05 | PART 01 간지 | 큰 번호 `01` + 한 줄 핵심 + 태그 3개 |
-| 06 | 개념 ① | 좌: 정의·대비쌍 / 우: 실제 사진 |
-| 07 | 개념 ② | 좌: 실제 사진(+작은 인셋) / 우: 정의 + 핵심 상자 |
+| 06 | 개념 ① | 텍스트(정의·대비쌍) + 실제 사진 |
+| 07 | 개념 ② | 실제 사진(+작은 인셋) + 정의 + 핵심 상자 |
 | 08 | PART 02 간지 | `02` |
-| 09 | 탐구 1 | 3단계 카드 + 관찰 결과 + 안전 팁 |
-| 10 | 탐구 2 | 실제 사진 + 변화량 막대 + 핵심 상자 |
-| 11 | 비교 | A/B 실제 사진 2장 + 자기력선 오버레이 + VS 배지 |
+| 09 | 탐구 ① | 3단계 카드 + 관찰 결과 + 안전·주의 팁 |
+| 10 | 탐구 ② | 실제 사진 + 변화량 막대/표 + 핵심 상자 |
+| 11 | 비교 | A/B 실제 사진 2장 + 공통 기준 오버레이 + VS 배지 |
 | 12 | PART 03 간지 | `03` |
-| 13 | 가상실험 | `labs/` 실제 실험 iframe + `새 창으로 크게 열기` |
+| 13 | 가상실험 | 해당 단원 `labs/` 실험 iframe + `새 창으로 크게 열기` |
 | 14 | PART 04 간지 | `04` |
 | 15 | 적용 | 생활 속 사례 3카드(아이콘) |
 | 16 | 마무리 | 확인 퀴즈 1문제 + 핵심 한 줄 + 도입 질문 회수 |
 
 - **표지 규칙(엄수)**:
-  - 배지는 `Ⅶ. 전기와 자기 · 중학교 2학년 과학`처럼 **단원 + 학년**까지만. **교과서 쪽수(`264~265쪽`) 표기 금지**.
+  - 배지는 `단원명 · 학교급/학년`까지만. **교과서 쪽수 표기 금지**.
   - `시작하기` 같은 CTA 버튼 **금지**(화면 아무 곳이나 눌러 넘어가는 구조).
   - 대단원 제목은 `clamp(30px,4.3vw,62px)` + `white-space:nowrap`으로 **한 줄 유지**(390px 이하에서만 줄바꿈 허용).
-  - 오른쪽 대표 이미지: `border-radius:24px`, `max-width:520px`, base64 WebP 내장.
-- **도입 질문 패턴**: 상황 카드로 맥락을 주고, **바로 아래 「생각해 보기 · 정답 확인」 토글 버튼**으로 학생이 30초 생각한 뒤 교사가 한 번 눌러 답을 펼칩니다. 답을 처음부터 노출하지 마세요.
+  - 오른쪽 대표 이미지: `border-radius:24px`, `max-width:520px`, WebP base64 내장.
+- **도입 질문 패턴**: 상황 카드로 맥락을 주고, 바로 아래 **「생각해 보기 · 정답 확인」 토글 버튼**으로 학생이 30초 생각한 뒤 교사가 한 번 눌러 답을 펼칩니다. 답을 처음부터 노출하지 마세요.
 - **PART 간지**: 큰 번호 + 한 줄 핵심 + 그 파트의 키워드 태그 3개. 파트가 바뀔 때 반드시 넣습니다.
-- **퀴즈**: 4지선다 1문제, 정답/오답 즉시 색 + 해설 문장 + `다시 풀기`.
+- **퀴즈**: 4지선다 1문제, 정답/오답 즉시 색 + 해설 문장 + `다시 풀기`. 한 장에 문제 1개.
 - **문체**: 학생에게 말 걸듯 `~해요/~이에요` 존댓말. 한 문장 25자 내외, `word-break:keep-all` 유지.
 
 ### 4.3 프레임 규격 — 복붙용 마크업
@@ -184,7 +193,7 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 <link rel="preload" href="https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 ```
 
-**(2) 상단 바** — 좌측 `← 수업` 캡슐 + 브랜드, 우측 3버튼. 화살표 SVG는 **아래 패스 그대로**(상단·하단 동일).
+**(2) 상단 바** — 좌측 `← 수업` 캡슐 + 브랜드(단원명·차시), 우측 3버튼(효과음·전체 보기·전체 화면). 화살표는 **아래 패스 그대로**.
 
 ```html
 <header class="topbar">
@@ -204,7 +213,7 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
       <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="M16 8.6a4.6 4.6 0 0 1 0 6.8"/><path d="M18.6 6a8 8 0 0 1 0 12"/></svg>
       <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="m16.5 9.5 5 5m0-5-5 5"/></svg>
     </button>
-    <button class="iconbtn" id="btnOverview" type="button" aria-label="전체 보기" title="전체 보기 (16장 한눈에)">
+    <button class="iconbtn" id="btnOverview" type="button" aria-label="전체 보기" title="전체 보기">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
     </button>
     <button class="iconbtn" id="btnFull" type="button" aria-label="전체 화면" title="전체 화면">
@@ -214,10 +223,10 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 </header>
 ```
 
-- 버튼 규격: `.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.92);box-shadow:var(--shadow-sm)}` (560px 이하에서 40px).
-- **효과음은 Web Audio API 2음 차임** — `OscillatorNode` 사인파, 이동 시 `1046.5Hz→1568Hz`(0.05s 간격, gain 0.035), 첫 장은 `880Hz` 1음. 소리 on/off는 `localStorage['svl_slide_sound']`에 저장.
+- `.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.92);box-shadow:var(--shadow-sm)}` (560px 이하 40px).
+- **효과음은 Web Audio API 2음 차임**: `OscillatorNode` 사인파, 이동 시 `1046.5Hz → 1568Hz`(0.05s 간격, gain 0.035), 첫 장은 `880Hz` 1음. on/off는 `localStorage['svl_slide_sound']`에 저장.
 
-**(3) 하단 바** — 진행률 + `이전/다음`. 화살표 SVG는 상단 `← 수업`과 **같은 패스 + `stroke-width="2"`**.
+**(3) 하단 바** — 진행률 + `← 이전` / `다음 →`. 화살표는 상단 `← 수업`과 **같은 패스**(`M19 12H6` + `m11 18-6-6 6-6`), 오른쪽은 그 거울상(`M5 12h13` + `m13 6 6 6-6 6`). 모두 `stroke-width="2"`, `stroke-linecap/linejoin:round`, 17px.
 
 ```html
 <footer class="bottombar">
@@ -239,29 +248,29 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 </footer>
 ```
 
-- 진행률 바: 트랙 `rgba(3,105,161,.16)`, 채움 `linear-gradient(90deg,#38BDF8,#0277B8)`, `width = (i+1)/n*100 + '%'`, `transition:width .5s var(--ease)`.
+- 진행률 바: 트랙 `rgba(3,105,161,.16)`, 채움 `linear-gradient(90deg,#38BDF8,#0277B8)`, `width = (i+1)/n*100 + '%'`, `transition:width .5s var(--ease)`. 첫 장은 `이전` 비활성, 마지막 장은 `다음` 비활성.
 - 560px 이하: `이전/다음`은 글자를 숨기고 46px 원형 아이콘만, `.sect`는 숨김.
 
 **(4) 전체 보기 모달 + 토스트** — `#overview`(4열 썸네일, 현재 장 강조, `Esc` 닫기), `#toast`(`aria-live="polite"`, 1.8초). 마크업은 `sample_template.html` 하단부를 그대로 복사합니다.
 
-**(5) 슬라이드 컨테이너** — 각 장은 `<section class="slide" data-se-id="p0" data-title="표지" data-sub="부제">`. `data-title`이 하단 바와 전체 보기 카드에 그대로 쓰이므로 **짧은 명사형**으로 씁니다.
+**(5) 슬라이드 컨테이너** — 각 장은 `<section class="slide" data-title="표지" data-sub="부제">`. `data-title`은 하단 바·전체 보기 카드·진행률 `aria-valuetext`에 그대로 쓰이므로 **짧은 명사형**으로 씁니다.
 
 ### 4.4 장 유형별 패턴 (복붙용)
 
 **(a) 표지**
 
 ```html
-<section class="slide cover active" data-se-id="p0" data-title="표지" data-sub="전류에 의한 자기장">
+<section class="slide cover active" data-title="표지" data-sub="단원 제목">
   <div class="wrap">
     <div class="cover-grid">
       <div class="cover-copy">
-        <p class="badge" data-step>Ⅶ. 전기와 자기 · 중학교 2학년 과학</p>
-        <h1 class="cover-title" data-step>전류에 의한 <span class="grad">자기장</span></h1>
-        <p class="cover-lead" data-step>MRI 촬영실에는 왜 ‘금속 물질 반입 불가’ 안내가 붙어 있을까요?</p>
+        <p class="badge" data-step>단원 · 학교급/학년</p>
+        <h1 class="cover-title" data-step>대단원 <span class="grad">제목</span></h1>
+        <p class="cover-lead" data-step>이 단원을 여는 도입 질문 한 문장?</p>
         <p class="cover-hint" data-step><kbd>←</kbd><kbd>→</kbd> 키 또는 화면을 눌러 넘겨요</p>
       </div>
       <div class="cover-art" data-step>
-        <img src="data:image/webp;base64,…" alt="…" width="860" height="573">
+        <img src="data:image/webp;base64,…" alt="단원 대표 이미지 설명" width="860" height="573">
       </div>
     </div>
   </div>
@@ -305,39 +314,39 @@ if (slides[i] !== answerSlide) setAnswer(false);
 <div class="wrap section-slide">
   <p class="section-kicker" data-step>PART 01</p>
   <div class="section-num" data-step>01</div>
-  <h2 class="section-title" data-step>자기력과 자기장</h2>
-  <p class="section-key" data-step>자석 주위에서 벌어지는 일부터 짚고 갑니다</p>
-  <p class="section-tags" data-step><span>자기력</span><span>자기장</span><span>나침반 N극</span></p>
+  <h2 class="section-title" data-step>파트 제목</h2>
+  <p class="section-key" data-step>이 파트에서 짚고 갈 한 줄</p>
+  <p class="section-tags" data-step><span>키워드1</span><span>키워드2</span><span>키워드3</span></p>
 </div>
 ```
 
-**(d) 개념 좌우 분할** — `.split`(텍스트 좌) / `.split.rev`(사진 좌). 텍스트 카드는 `.card.txtcard`, 사진은 `.card.photocard`(아래 4.5) — 정의 1문장 + 대비쌍(`.pairs` + `.pk`) + 핵심 상자(`.keybox`)까지가 한 장의 상한입니다.
+**(d) 개념 좌우 분할** — `.split`(텍스트 좌) / `.split.rev`(사진 좌). 텍스트 카드는 `.card.txtcard`, 사진은 `.card.photocard`(4.5) — 정의 1문장 + 대비쌍(`.pairs` + `.pk`) + 핵심 상자(`.keybox`)까지가 한 장의 상한입니다.
 
-**(e) 탐구 단계** — `.steps`에 3단계 카드(`.step` + 번호 `.sn`), 아래 `.keybox`(관찰 결과)·`.tipbox`(안전). 단계는 **행동 동사로 시작**("장치 연결", "전류 흘리기", "바늘 그리기").
+**(e) 탐구 단계** — `.steps`에 3단계 카드(`.step` + 번호 `.sn`), 아래 `.keybox`(관찰 결과)·`.tipbox`(안전·주의). 단계는 **행동 동사로 시작**("장치 연결", "전류 흘리기", "기록하기").
 
-**(f) 비교(A vs B)** — 실제 사진 2장을 나란히, 위에 같은 모양의 **자기력선 오버레이**(4.5), 가운데 `.vsbadge`, 아래 `.keybox`.
+**(f) 비교(A vs B)** — 실제 사진 2장을 나란히 두고, **같은 모양의 공통 기준 도식**(힘·선·흐름 등)을 두 사진에 똑같이 겹칩니다. 가운데 `.vsbadge`, 아래 `.keybox`.
 
-**(g) 가상실험 연동** — `labs/`에 관련 실험이 있으면 **자체 간이 시뮬을 만들지 말고 실제 실험을 iframe으로 직접 연동**합니다.
+**(g) 가상실험 연동** — `labs/`에 해당 단원 실험이 있으면 **자체 간이 시뮬을 만들지 말고 실제 실험을 iframe으로 직접 연동**합니다.
 
 ```html
 <div class="labwrap" data-step>
   <div class="labhead">
-    <span class="labtag"><span class="dot" aria-hidden="true"></span>전류에 의한 자기장 3D <span class="labdim">· 3D 가상실험</span></span>
-    <a class="labopen" href="../../labs/physics/electric/oersted.html" target="_blank" rel="noopener">
+    <span class="labtag"><span class="dot" aria-hidden="true"></span>실험 이름 <span class="labdim">· 3D 가상실험</span></span>
+    <a class="labopen" href="../../labs/<영역>/<단원>/<실험>.html" target="_blank" rel="noopener">
       새 창으로 크게 열기
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5.4A1.6 1.6 0 0 1 17.4 21H5.6A1.6 1.6 0 0 1 4 19.4V7.6A1.6 1.6 0 0 1 5.6 6H11"/></svg>
     </a>
   </div>
   <div class="labframe">
-    <iframe id="labFrame" title="전류에 의한 자기장 3D 가상실험" data-src="../../labs/physics/electric/oersted.html" allow="fullscreen" allowfullscreen></iframe>
+    <iframe id="labFrame" title="실험 이름 3D 가상실험" data-src="../../labs/<영역>/<단원>/<실험>.html" allow="fullscreen" allowfullscreen></iframe>
     <div class="labmask" id="labMask" aria-hidden="true"><span class="spinner"></span><span>가상실험을 불러오는 중…</span></div>
     <div class="labposter">   <!-- 휴대폰(≤560px)에서만 보이는 대체 화면 -->
-      <img src="data:image/webp;base64,…" alt="전류에 의한 자기장 3D 가상실험 화면" width="640" height="403">
+      <img src="data:image/webp;base64,…" alt="실험 이름 3D 가상실험 화면" width="640" height="403">
       <p>휴대폰에서는 실험 화면이 좁아요. 새 창으로 열면 화면에 꼭 맞게 쓸 수 있어요.</p>
-      <a class="labopen" href="../../labs/physics/electric/oersted.html" target="_blank" rel="noopener">가상실험 새 창으로 열기</a>
+      <a class="labopen" href="../../labs/<영역>/<단원>/<실험>.html" target="_blank" rel="noopener">가상실험 새 창으로 열기</a>
     </div>
   </div>
-  <p class="labhint">전류의 방향과 세기를 바꿔 보세요. 실험 화면을 조작해도 슬라이드는 넘어가지 않아요 — 넘기려면 <b>다음</b> 버튼이나 화면 바깥 여백을 누르세요.</p>
+  <p class="labhint">실험 화면을 조작해도 슬라이드는 넘어가지 않아요 — 넘기려면 <b>다음</b> 버튼이나 화면 바깥 여백을 누르세요.</p>
 </div>
 ```
 
@@ -357,18 +366,16 @@ if (slides[i] !== answerSlide) setAnswer(false);
 ```
 
 ```js
-/* ① 이 장에 처음 들어올 때 한 번만 로드 (lazy) ② 로드 후 로딩 마스크 제거
+/* ① 이 장에 처음 들어올 때 한 번만 로드 ② 로드 후 마스크 제거
    ③ iframe 안의 '⬅ 메인' 버튼이 슬라이드 프레임을 다른 페이지로 데려가지 않게 감춘다 */
 function loadLab(){
   if(!labFrame || labFrame.getAttribute('src')) return;
-  /* 휴대폰(≤560px)은 실험 UI가 좁아 iframe 을 불러오지 않고 포스터로 대체한다 */
   if (window.matchMedia && window.matchMedia('(max-width:560px)').matches) { labMask.classList.add('hide'); return; }
   var s = labFrame.getAttribute('data-src'); if (s) labFrame.setAttribute('src', s);
 }
 window.addEventListener('resize', function(){ if (window.innerWidth > 560) loadLab(); });
 labFrame.addEventListener('load', function(){
   setTimeout(function(){ labMask.classList.add('hide'); }, 260);
-  /* 실험 페이지의 '⬅ 메인' 이 iframe 을 다른 페이지로 데려가지 않게 — CSS !important 에도 이기도록 */
   try {
     var b = labFrame.contentDocument.querySelector('.top-left-bar .back-btn');
     if (b) { b.removeAttribute('href'); b.style.setProperty('display','none','important'); }
@@ -378,15 +385,13 @@ if (slides[i].querySelector('#labFrame')) loadLab();
 ```
 
 - iframe 격리: 클릭·터치·휠은 iframe 문서 안에서 처리되어 부모로 전파되지 않습니다. 다만 **화면 넘김 예외 목록에 `.askcard`, `.labwrap`을 추가**해 여백 클릭으로 장이 넘어가지 않게 합니다.
-- **휴대폰 대체 화면**: 560px 이하에서는 실험 UI가 뭉개지므로 iframe을 띄우지 않고, **실험 실제 화면을 캡처한 포스터(640px WebP) + `가상실험 새 창으로 열기` 버튼**을 보여 줍니다. 창을 넓히면(`resize`) 그때 iframe을 불러옵니다.
+- **휴대폰 대체 화면**: 560px 이하에서는 실험 UI가 뭉개지므로 iframe을 띄우지 않고, **실험 실제 화면을 캡처한 포스터(640px WebP) + `가상실험 새 창으로 열기` 버튼**을 보여 줍니다. 창을 넓힐 때(`resize`) iframe을 불러옵니다.
 - `src`는 반드시 `../../labs/...` 상대경로. `labs/`에 해당 단원 실험이 없을 때만 간이 조작 패널(슬라이더)을 만들고, 그때도 `data-step`·`aria` 규칙은 동일하게 적용합니다.
-
-(현재 단원별 연결 실험 예: 전류와 자기장 → `labs/physics/electric/oersted.html`)
 
 ### 4.5 시각 자료 규칙 — 사진 우선, 도형 최소
 
-- **금지**: 나침반·전자석·자석·실험 장치를 **단순 도형 SVG로 그려 넣는 것**(뚜껑·바늘·코일을 원과 선으로 흉내 낸 그림). 학생이 실물과 연결하지 못합니다.
-- **원칙**: 실제 실험 사진/실사풍 이미지를 **WebP base64로 HTML 안에 내장**합니다(오프라인 수업 파일 하나로 들고 다니기 위함).
+- **금지**: 실험 기구·자연 현상·장치를 **단순 도형 SVG로 흉내 내는 것**(원과 선으로 그린 기구). 학생이 실물과 연결하지 못합니다.
+- **원칙**: 실제 실험 사진이나 실사풍 이미지를 **WebP base64로 HTML 안에 내장**합니다(오프라인 수업 파일 하나로 들고 다니기 위함).
   - 크기: 폭 **560~640px**, 품질 **q82**, `method=6` (카드 1장당 13~85KB, 덱 전체 300~500KB 유지)
   - Pillow 변환 예:
 
@@ -398,13 +403,10 @@ im.save('out.webp', 'WEBP', quality=82, method=6)
 ```
 
   - 삽입: `<img src="data:image/webp;base64,…" alt="…" width="640" height="358">` — `width/height`를 꼭 적어 레이아웃 흔들림(CLS)을 막습니다.
-- **자기력·자기장 설명**:
-  - "자기력이 미치는 공간"은 **철가루 실험 사진**으로 보여 줍니다(철가루가 퍼진 범위 = 자기장). 이때 **임의의 화살표·곡선을 덧그리지 마세요** — 학생이 그것을 '자기력선'으로 오해합니다.
-  - 방향을 알려야 할 때만 **N극 → S극으로 흐르는 얇은 점선(흰 테두리 + `stroke-dasharray`)과 방향 화살표**를 사진 위에 얹습니다. 막대자석과 코일 **두 장에 똑같은 오버레이**를 써서 "모양이 같다"가 한눈에 보이게 합니다.
-  - 오버레이는 사진과 같은 좌표계의 `<svg viewBox="0 0 W H">`를 `position:absolute;inset:0`으로 겹칩니다(사진 비율을 바꾸면 오버레이도 함께 바뀌므로 `object-fit`으로 사진을 자르지 말 것).
-  - 코일은 어느 쪽이 N극인지 **전류 방향이 정한다**는 점을 문장으로 남깁니다(사진에 N/S를 단정해 쓰지 않음).
-- **사진 캡션**: 사진 아래 `.figcap` 한 줄로 "무엇을 보는 사진인지"를 반드시 적습니다(예: `자석 끝으로 철가루가 몰려요 — 자기력이 눈에 보이는 순간`).
-- **표지·삽화 인셋**: 작은 나침반·기기 사진은 `border-radius:50%` + 흰 테두리 3px 원형 인셋(`.compassinset`)으로 얹습니다.
+- **캡션**: 사진 아래 `.figcap` 한 줄로 "무엇을 보는 사진인지"를 반드시 적습니다(예: `잎 뒷면의 기공이 열려 있어요 — 구조가 눈에 보이는 순간`).
+- **오버레이**: 방향·힘·흐름을 알려야 할 때만 **얇은 점선(흰 테두리 + `stroke-dasharray`)과 방향 화살표**를 사진 위에 얹습니다. 임의의 화살표·곡선을 덧그려 학생이 그것을 법칙으로 오해하게 하지 마세요. 두 대상을 비교할 때는 **같은 모양의 공통 기준 도식**을 두 사진에 똑같이 겹쳐 "모양이 같다/다르다"가 한눈에 보이게 합니다. 사진만으로 단정할 수 없는 것(방향·극성 등)은 **문장으로** 남깁니다.
+- **오버레이 좌표**: 사진과 같은 좌표계의 `<svg viewBox="0 0 W H">`를 `position:absolute;inset:0`으로 겹칩니다. 사진 비율을 바꾸면 오버레이도 함께 바뀌므로 `object-fit`으로 사진을 자르지 마세요.
+- **표지·삽화 인셋**: 작은 기구·표본 사진은 `border-radius:50%` + 흰 테두리 3px 원형 인셋(`.compassinset`)으로 얹습니다.
 
 ### 4.6 애니메이션 · 인터랙션 · 접근성
 
@@ -436,7 +438,6 @@ function reveal(slide) {
   - 스와이프: 가로 이동 55px 이상 + 세로의 1.4배 이상일 때만.
   - 휠: 한 번에 한 장, 620ms 스로틀, 슬라이드 내부가 스크롤 중이면 양보.
 - **접근성**: 아이콘 버튼 `aria-label`, 토글 `aria-expanded`, 퀴즈 결과 `aria-live="polite"`, 진행률 `role="progressbar"` + `aria-valuenow`, 포커스 링 `outline:3px solid #8CCBFA`.
-- **교사용 편집 모드 연동**: 모든 `<section class="slide">`에 **고정 `data-se-id`**(`p0`, `p1`, …)를 부여하고, 각 HTML의 `LESSON` 설정 스크립트가 `slide_editor.js`보다 **먼저** 실행되게 배치합니다. 장 수가 바뀌면 `class/lessons.html` 카드의 장 수 표기도 함께 수정합니다.
 
 ### 4.7 완성 전 QA (필수)
 
@@ -447,7 +448,7 @@ function reveal(slide) {
 5. **사진**: 실제 사진 4종 이상 `naturalWidth>0`, 캡션 존재.
 6. **가상실험**: 해당 장 진입 시 iframe `src`가 채워지고 내부 문서 타이틀·`canvas` 로드, 로딩 마스크 사라짐, 콘솔 0.
 7. **넘김 4종**: 클릭/키보드/스와이프/버튼 모두 동작, 첫 장 `이전` 비활성·마지막 장 `다음` 비활성.
-8. **편집 모드**: `data-se-id` 16개 모두 존재, `slide_editor.js`에서 장 목록이 정상 표시.
+8. **내용**: 원본 PPT의 핵심 개념·탐구가 빠짐없이 들어갔고, 한 장에 메시지가 2개 남지 않았는가. 장 수가 바뀌면 `class/lessons.html` 카드의 장 수 표기도 함께 고칩니다.
 
 ```js
 /* 넘침 자동 점검 예시 (Playwright evaluate) */
