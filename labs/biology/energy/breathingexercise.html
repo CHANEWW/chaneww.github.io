@@ -15,6 +15,7 @@
     <!-- Three.js 및 OrbitControls 3D 엔진 라이브러리 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -847,6 +848,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
+        if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -1103,15 +1105,153 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             return g;
         }
         const WHITE_TEX = canvasTex(4, 4, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); });
+
+        /* ===== 사실적 재질 텍스처 (절차적 캔버스 · 이미지 파일 없이) ===== */
+        // 뼈: 치밀질의 가는 결 · 골소공(작은 구멍) · 살짝 누런 기운
+        const boneTex = (function () {
+            const W = 256, H = 256, n = SVLReal.noise(W, H, [[6, 0.4], [22, 0.3], [90, 0.3]], 17);
+            const cv = SVLReal.paint(W, H, (x, y) => {
+                const v = n[y * W + x], lam = Math.sin(y * 0.5 + v * 18) * 3, k = 236 + (v - 0.5) * 24 + lam;
+                return [k, k * 0.968, k * 0.905];
+            });
+            const g = cv.getContext('2d');
+            for (let i = 0; i < 340; i++) {                     // 골소공
+                const x = rnd() * W, y = rnd() * H, rad = rr(0.7, 2.4);
+                g.fillStyle = 'rgba(150,120,84,' + rr(0.12, 0.32).toFixed(2) + ')';
+                g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+                g.fillStyle = 'rgba(255,250,236,0.5)';
+                g.beginPath(); g.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.6, 0, 7); g.fill();
+            }
+            for (let i = 0; i < 22; i++) {                      // 하버스관
+                g.strokeStyle = 'rgba(150,118,80,0.16)'; g.lineWidth = rr(0.6, 1.1);
+                const x = rnd() * W, y = rnd() * H, a = rnd() * 6.28;
+                g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * rr(18, 52), y + Math.sin(a) * rr(18, 52)); g.stroke();
+            }
+            return SVLReal.tex(cv, 2, 2);
+        })();
+        // 연골: 청백색으로 매끈하고 약간 비치는 표면 · 연골세포 자국
+        const cartTex = (function () {
+            const W = 128, H = 128, n = SVLReal.noise(W, H, [[5, 0.4], [18, 0.35], [60, 0.25]], 29);
+            const cv = SVLReal.paint(W, H, (x, y) => {
+                const v = n[y * W + x], k = 226 + (v - 0.5) * 22;
+                return [k * 0.92, k * 0.97, k];
+            });
+            const g = cv.getContext('2d');
+            for (let i = 0; i < 90; i++) {                      // 연골세포(세포단지)
+                const x = rnd() * W, y = rnd() * H, rad = rr(1.6, 3.4);
+                g.strokeStyle = 'rgba(140,170,190,0.26)'; g.lineWidth = 0.7;
+                g.beginPath(); g.ellipse(x, y, rad, rad * 0.7, rnd() * 3, 0, 7); g.stroke();
+            }
+            return SVLReal.tex(cv, 2, 2);
+        })();
+        // 폐 표면(허파가슴막): 소엽 경계의 그물 + 잔 폐포 결
+        const lungPleuraTex = (function () {
+            const W = 512, H = 512, n = SVLReal.noise(W, H, [[7, 0.4], [26, 0.35], [90, 0.25]], 63);
+            const cv = SVLReal.paint(W, H, (x, y) => {
+                const v = n[y * W + x], k = 222 + (v - 0.5) * 34;
+                return [k, k * 0.60, k * 0.64];
+            });
+            const g = cv.getContext('2d');
+            for (let i = 0; i < 1500; i++) {                    // 잔 폐포
+                const x = rnd() * W, y = rnd() * H, rad = rr(2, 6);
+                const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 0.4, x, y, rad);
+                gr.addColorStop(0, 'rgba(255,232,234,0.55)'); gr.addColorStop(0.7, 'rgba(214,140,150,0.25)'); gr.addColorStop(1, 'rgba(120,50,62,0.3)');
+                g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+            }
+            // 소엽 경계 — 굵은 불규칙 그물
+            const pts = [];
+            for (let i = 0; i < 26; i++) pts.push([rnd() * W, rnd() * H]);
+            for (let i = 0; i < pts.length; i++) {
+                for (let k = 0; k < 3; k++) {
+                    const j = (i + 1 + ((rnd() * 4) | 0)) % pts.length;
+                    g.strokeStyle = 'rgba(110,44,56,0.16)'; g.lineWidth = rr(1.2, 2.4);
+                    g.beginPath(); g.moveTo(pts[i][0], pts[i][1]);
+                    g.quadraticCurveTo((pts[i][0] + pts[j][0]) / 2 + rr(-30, 30), (pts[i][1] + pts[j][1]) / 2 + rr(-30, 30), pts[j][0], pts[j][1]);
+                    g.stroke();
+                }
+            }
+            return SVLReal.tex(cv, 2, 2);
+        })();
+        // 폐포 다발: 포도송이처럼 둥근 주머니가 모인 표면
+        const alveoliTex = (function () {
+            const W = 128, H = 128;
+            const cv = SVLReal.paint(W, H, () => [242, 176, 184]);
+            const g = cv.getContext('2d');
+            for (let i = 0; i < 120; i++) {
+                const x = rnd() * W, y = rnd() * H, rad = rr(3, 8);
+                const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.35, 0.4, x, y, rad);
+                gr.addColorStop(0, 'rgba(255,242,242,0.9)'); gr.addColorStop(0.65, 'rgba(236,158,168,0.6)'); gr.addColorStop(1, 'rgba(146,66,80,0.5)');
+                g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+            }
+            return SVLReal.tex(cv, 2, 2);
+        })();
+        // 가로막: 중심 힘줄(uv v<0.3)에서 방사형으로 뻗는 근섬유 (u = 둘레, v = 반지름)
+        const diaphragmTex = (function () {
+            const W = 512, H = 256;
+            const cv = SVLReal.paint(W, H, () => [252, 250, 248]);
+            const g = cv.getContext('2d');
+            for (let i = 0; i < 520; i++) {                     // 방사형 근섬유 (같은 각도 = 세로줄)
+                const x = rnd() * W, w = rr(0.8, 2.6);
+                g.strokeStyle = 'rgba(150,44,44,' + rr(0.06, 0.2).toFixed(2) + ')';
+                g.lineWidth = w;
+                g.beginPath();
+                g.moveTo(x, H * 0.3 + rr(-4, 4));
+                g.bezierCurveTo(x + rr(-6, 6), H * 0.55, x + rr(-8, 8), H * 0.8, x + rr(-10, 10), H);
+                g.stroke();
+            }
+            for (let i = 0; i < 22; i++) {                      // 둘레 쪽 힘줄 다발
+                const y = H * (0.86 + i * 0.006);
+                g.strokeStyle = 'rgba(150,120,120,0.12)'; g.lineWidth = 1.2;
+                g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + rr(-4, 4), W * 0.7, y + rr(-4, 4), W, y); g.stroke();
+            }
+            // 중심 힘줄은 매끈한 막
+            const gr = g.createLinearGradient(0, 0, 0, H * 0.32);
+            gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(0, 0, W, H * 0.32);
+            return SVLReal.tex(cv, 1, 1);
+        })();
+        // 고무(풍선): 미세 입자 결 + 늘어난 자리의 미세 주름
+        const rubberTex = (function () {
+            const W = 256, H = 256, n = SVLReal.noise(W, H, [[30, 0.4], [90, 0.35], [200, 0.25]], 37);
+            const cv = SVLReal.paint(W, H, (x, y) => {
+                const v = n[y * W + x], k = 236 + (v - 0.5) * 18;
+                return [k, k * 0.95, k * 0.95];
+            });
+            const g = cv.getContext('2d');
+            for (let i = 0; i < 220; i++) {
+                g.strokeStyle = 'rgba(120,40,55,' + rr(0.05, 0.14).toFixed(2) + ')'; g.lineWidth = rr(0.5, 1.2);
+                const x = rnd() * W, y = rnd() * H;
+                g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-14, 14), y + rr(-6, 6)); g.stroke();
+            }
+            return SVLReal.tex(cv, 3, 3);
+        })();
+        // 고무막: 중심에서 뻗는 늘어남 결 + 천의 씨줄·날줄
+        const membraneTex = (function () {
+            const W = 256, H = 256;
+            const cv = SVLReal.paint(W, H, () => [248, 244, 242]);
+            const g = cv.getContext('2d');
+            for (let i = 0; i < W; i += 3) { g.strokeStyle = 'rgba(150,120,120,0.10)'; g.lineWidth = 1; g.beginPath(); g.moveTo(i, 0); g.lineTo(i, H); g.stroke(); }
+            for (let i = 0; i < H; i += 3) { g.strokeStyle = 'rgba(150,120,120,0.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, i); g.lineTo(W, i); g.stroke(); }
+            for (let i = 0; i < 160; i++) {
+                const a = rnd() * 6.28, r0 = rr(6, 20);
+                g.strokeStyle = 'rgba(170,90,80,' + rr(0.04, 0.12).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.6);
+                g.beginPath();
+                g.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0);
+                g.lineTo(128 + Math.cos(a) * 128, 128 + Math.sin(a) * 128);
+                g.stroke();
+            }
+            return SVLReal.tex(cv, 1, 1);
+        })();
         function mergeGeos(list) {
             let nv = 0, ni = 0;
             list.forEach(g => { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
-            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni);
+            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = new Float32Array(nv * 2), I = new Uint32Array(ni);
             let ov = 0, oi = 0;
             list.forEach(g => {
                 const c = g.attributes.position.count;
                 P.set(g.attributes.position.array, ov * 3);
                 if (g.attributes.normal) N.set(g.attributes.normal.array, ov * 3);
+                if (g.attributes.uv) UV.set(g.attributes.uv.array, ov * 2);
                 if (g.index) { const a = g.index.array; for (let k = 0; k < a.length; k++) I[oi + k] = a[k] + ov; oi += a.length; }
                 else { for (let k = 0; k < c; k++) I[oi + k] = ov + k; oi += c; }
                 ov += c; g.dispose();
@@ -1119,6 +1259,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             const m = new THREE.BufferGeometry();
             m.setAttribute('position', new THREE.BufferAttribute(P, 3));
             m.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+            m.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
             m.setIndex(new THREE.BufferAttribute(I, 1));
             return m;
         }
@@ -1183,9 +1324,9 @@ void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); floa
         humanGroup.add(torso);
 
         // ---- 뼈 · 연골 재질 ----
-        const boneMat = new THREE.MeshStandardMaterial({ color: 0xf0e2c4, roughness: 0.38 });
-        const cartMat = new THREE.MeshStandardMaterial({ color: 0xd3e0ea, roughness: 0.22 });
-        const discMat = new THREE.MeshStandardMaterial({ color: 0xc8d9e6, roughness: 0.28 });
+        const boneMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf0e2c4, map: boneTex, bumpMap: boneTex, bumpScale: 0.004, roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.4 }), 0.5);
+        const cartMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xd3e0ea, map: cartTex, bumpMap: cartTex, bumpScale: 0.002, roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.15 }), 0.8);
+        const discMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xc8d9e6, map: cartTex, bumpMap: cartTex, bumpScale: 0.002, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 0.6);
 
         // ---- 척추 (등뼈 12개 + 허리뼈 일부, 사이사이 추간판) ----
         (function buildSpine() {
@@ -1227,16 +1368,18 @@ void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); floa
         function mergeSkinned(list) {
             let nv = 0, ni = 0;
             list.forEach(g => { nv += g.attributes.position.count; ni += g.index.count; });
-            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4), I = new Uint32Array(ni);
+            const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = new Float32Array(nv * 2), SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4), I = new Uint32Array(ni);
             let ov = 0, oi = 0;
             list.forEach(g => {
                 P.set(g.attributes.position.array, ov * 3); N.set(g.attributes.normal.array, ov * 3);
+                if (g.attributes.uv) UV.set(g.attributes.uv.array, ov * 2);
                 SI.set(g.attributes.skinIndex.array, ov * 4); SW.set(g.attributes.skinWeight.array, ov * 4);
                 const a = g.index.array; for (let k = 0; k < a.length; k++) I[oi + k] = a[k] + ov;
                 oi += a.length; ov += g.attributes.position.count; g.dispose();
             });
             const m = new THREE.BufferGeometry();
             m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+            m.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
             m.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); m.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
             m.setIndex(new THREE.BufferAttribute(I, 1));
             return m;
@@ -1275,12 +1418,12 @@ void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); floa
         }
         const ribOf = (i, side) => RIBS.find(r => r.i === i && r.side === side);
         const ribSkeleton = new THREE.Skeleton([ribRoot].concat(ribBones));
-        const ribBoneMesh = new THREE.SkinnedMesh(mergeSkinned(ribBoneGeos), new THREE.MeshStandardMaterial({ color: 0xf0e2c4, roughness: 0.38, skinning: true }));
+        const ribBoneMesh = new THREE.SkinnedMesh(mergeSkinned(ribBoneGeos), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf0e2c4, map: boneTex, bumpMap: boneTex, bumpScale: 0.004, roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.4, skinning: true }), 0.5));
         ribBoneMesh.add(ribRoot);
         ribBoneMesh.bind(ribSkeleton);
         ribBoneMesh.frustumCulled = false;
         ribCage.add(ribBoneMesh);
-        const ribCartMesh = new THREE.SkinnedMesh(mergeSkinned(ribCartGeos), new THREE.MeshStandardMaterial({ color: 0xd3e0ea, roughness: 0.22, skinning: true }));
+        const ribCartMesh = new THREE.SkinnedMesh(mergeSkinned(ribCartGeos), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xd3e0ea, map: cartTex, bumpMap: cartTex, bumpScale: 0.002, roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.15, skinning: true }), 0.8));
         ribCartMesh.bind(ribSkeleton);
         ribCartMesh.frustumCulled = false;
         ribCage.add(ribCartMesh);
@@ -1367,7 +1510,7 @@ void main(){ vec3 n = normalize(vN); float ndv = clamp(dot(n, vV), 0., 1.); floa
             g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
             for (let i = 0; i < 220; i++) { const x = rnd() * w; g.strokeStyle = 'rgba(110,30,30,' + rr(0.08, 0.22).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.8); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + rr(-3, 3), h); g.stroke(); }
         }, [12, 1]);
-        const diaMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: fiberTex, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.3, side: THREE.DoubleSide });
+        const diaMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ vertexColors: true, map: diaphragmTex, bumpMap: diaphragmTex, bumpScale: 0.006, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.28, side: THREE.DoubleSide }), 0.45);
         const diaphragm = new THREE.Mesh(diaGeo, diaMat);
         diaphragm.castShadow = true;
         humanGroup.add(diaphragm);
@@ -1438,15 +1581,27 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
             if (out.y < d) out.y = d;
             return out;
         }
-        const lungTex = canvasTex(512, 512, (g, w, h) => {
-            g.fillStyle = '#ec8f97'; g.fillRect(0, 0, w, h);
-            for (let i = 0; i < 3200; i++) { g.fillStyle = rnd() < 0.55 ? 'rgba(140,50,75,0.2)' : 'rgba(255,220,220,0.26)'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(2, 9), 0, 7); g.fill(); }
-            g.strokeStyle = 'rgba(120,50,70,0.12)'; g.lineWidth = 1;
-            for (let i = 0; i < 90; i++) { g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); }
-        }, [2, 2]);
-        const lungMat = patchLung(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: lungTex, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3, transparent: true, opacity: 0.9, depthWrite: false }), 'surf');
-        const bronchMat = patchLung(new THREE.MeshStandardMaterial({ color: 0xeedccc, roughness: 0.5 }), 'bro');
-        const alvMat = patchLung(new THREE.MeshStandardMaterial({ color: 0xf2a9b1, roughness: 0.35 }), 'bro');
+        // 기관지 점막: 연골 고리 사이의 주름 + 섬모가 있는 윤기 나는 표면
+        const bronchusTex = (function () {
+            const W = 256, H = 64, cv = document.createElement('canvas');
+            cv.width = W; cv.height = H;
+            const g = cv.getContext('2d');
+            g.fillStyle = '#f6e8dc'; g.fillRect(0, 0, W, H);
+            for (let i = 0; i < 60; i++) {                      // 점막 주름
+                g.strokeStyle = 'rgba(190,140,120,' + rr(0.08, 0.2).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.6);
+                const y = rnd() * H;
+                g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + rr(-3, 3), W * 0.7, y + rr(-3, 3), W, y); g.stroke();
+            }
+            for (let i = 0; i < 5; i++) {                       // 연골 고리(결절)
+                const x = i * (W / 5) + 6;
+                g.fillStyle = 'rgba(214,206,190,0.35)'; g.fillRect(x, 0, W / 5 * 0.7, H);
+                g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x, 0, 2, H);
+            }
+            return SVLReal.tex(cv, 3, 1);
+        })();
+        const lungMat = patchLung(SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: lungPleuraTex, bumpMap: lungPleuraTex, bumpScale: 0.007, roughness: 0.4, clearcoat: 0.65, clearcoatRoughness: 0.26, transparent: true, opacity: 0.93, depthWrite: false }), 0.45), 'surf');
+        const bronchMat = patchLung(SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf3e2d4, map: bronchusTex, bumpMap: bronchusTex, bumpScale: 0.002, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 0.5), 'bro');
+        const alvMat = patchLung(SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffd0d6, map: alveoliTex, bumpMap: alveoliTex, bumpScale: 0.005, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22 }), 0.55), 'bro');
         function makeLung(side) {
             const g = new THREE.Group();
             g.position.copy(lungHilum[side]);
@@ -1467,7 +1622,7 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
                 let b = a.clone().addScaledVector(dir, len), tries = 0;
                 while (inside(b) > -0.12 && tries++ < 6) { len *= 0.75; b = a.clone().addScaledVector(dir, len); }
                 if (inside(b) > -0.06) return;
-                bro.push(tubeGeo([a, a.clone().lerp(b, 0.5).add(V3(rr(-.006, .006), rr(-.006, .006), rr(-.006, .006))), b], r, { rad: 6, seg: 6, rFn: u => 1 - 0.25 * u }));
+                bro.push(tubeGeo([a, a.clone().lerp(b, 0.5).add(V3(rr(-.006, .006), rr(-.006, .006), rr(-.006, .006))), b], r, { rad: 6, seg: 6, keepUV: true, rFn: u => 1 - 0.25 * u }));
                 if (gen >= (LOW_TIER ? 3 : 4)) {
                     for (let k = 0; k < 4; k++) {
                         const sg = new THREE.SphereGeometry(0.016 * rr(0.8, 1.2), 10, 8);
@@ -1522,7 +1677,7 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
         const JAR_BOTTOM = 1.0;
 
         // 받침 링 + 다리
-        const standMat = new THREE.MeshStandardMaterial({ color: 0x8d99ab, metalness: 0.6, roughness: 0.35 });
+        const standMat = SVLReal.metal('steel', { roughness: 0.3 });
         const standGroup = new THREE.Group();
         modelGroup.add(standGroup);
 
@@ -1546,18 +1701,7 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
             return pts.map(p => new THREE.Vector2(p[0], p[1]));
         })();
 
-        const jarMat = new THREE.MeshPhysicalMaterial({
-            color: 0xcfe8ff,
-            transparent: true,
-            opacity: 0.22,
-            roughness: 0.04,
-            metalness: 0.0,
-            clearcoat: 1,
-            clearcoatRoughness: 0.05,
-            envMapIntensity: 1.6,
-            side: THREE.DoubleSide,
-            depthWrite: false
-        });
+        const jarMat = SVLReal.glass({ color: 0xd6ebff, opacity: 0.14, roughness: 0.02, env: 1.15, edge: 1.1 });
 
         const jarGroup = new THREE.Group();
         modelGroup.add(jarGroup);
@@ -1588,16 +1732,16 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
             jar.geometry.computeBoundingSphere();
         }
 
-        // 마개
+        // 마개 (고무 마개: 표면 입자 결)
         const stopper = new THREE.Mesh(
             new THREE.CylinderGeometry(0.19, 0.2, 0.16, 32),
-            new THREE.MeshStandardMaterial({ color: 0x5b6779, roughness: 0.5 })
+            SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0x4b5563, map: rubberTex, bumpMap: rubberTex, bumpScale: 0.006, roughness: 0.62, clearcoat: 0.3, clearcoatRoughness: 0.5 }), 0.5)
         );
         stopper.position.y = JAR_BOTTOM + 1.62;
         modelGroup.add(stopper);
 
         // Y자 유리관
-        const tubeMat = new THREE.MeshPhysicalMaterial({ color: 0xe6f0fa, roughness: 0.08, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+        const tubeMat = SVLReal.glass({ color: 0xe8f5ff, opacity: 0.34, roughness: 0.03, env: 1.3, edge: 1.3 });
         const tubeMain = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.52, 16), tubeMat);
         tubeMain.position.y = JAR_BOTTOM + 1.35;
         modelGroup.add(tubeMain);
@@ -1610,11 +1754,11 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
         });
 
         // 풍선(폐) - Y자관 끝에 묶인 고무풍선 모양
-        const balloonMat = new THREE.MeshPhysicalMaterial({
-            color: 0xff6f8a, roughness: 0.32, metalness: 0.0, clearcoat: 0.9, clearcoatRoughness: 0.22,
+        const balloonMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({
+            color: 0xff6f8a, map: rubberTex, bumpMap: rubberTex, bumpScale: 0.003, roughness: 0.38, metalness: 0.0, clearcoat: 0.95, clearcoatRoughness: 0.18,
             transparent: false, opacity: 1.0, side: THREE.DoubleSide
-        });
-        const balloonTieMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6 });
+        }), 0.75);
+        const balloonTieMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xc0392b, map: rubberTex, bumpMap: rubberTex, bumpScale: 0.004, roughness: 0.55, clearcoat: 0.4 }), 0.4);
 
         const balloonProfile = [
             [0.0, -0.96], [0.09, -0.92], [0.165, -0.85], [0.215, -0.75],
@@ -1680,9 +1824,9 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
             return Math.pow(1 - u, 1.3);
         }
 
-        const membraneMat = new THREE.MeshStandardMaterial({
-            color: 0xe74c3c, roughness: 0.42, metalness: 0.04
-        });
+        const membraneMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({
+            color: 0xe74c3c, map: rubberTex, bumpMap: rubberTex, bumpScale: 0.004, roughness: 0.4, metalness: 0.04, clearcoat: 0.7, clearcoatRoughness: 0.25
+        }), 0.55);
 
         const membraneGroup = new THREE.Group();
         modelGroup.add(membraneGroup);
@@ -1703,9 +1847,9 @@ float diaY(vec2 xz, float t){ float rx = 0.52*(1.0+0.06*t), rz = 0.35*(1.0+0.08*
         membraneGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(memVertCount * 3), 3));
 
         // 고무막: 많이 늘어난 가운데는 얇아져 색이 옅어진다
-        const membraneSheetMat = new THREE.MeshPhysicalMaterial({
-            color: 0xffffff, vertexColors: true, map: WHITE_TEX, roughness: 0.38, metalness: 0.0, clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide
-        });
+        const membraneSheetMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({
+            color: 0xffffff, vertexColors: true, map: membraneTex, bumpMap: membraneTex, bumpScale: 0.003, roughness: 0.36, metalness: 0.0, clearcoat: 0.7, clearcoatRoughness: 0.26, side: THREE.DoubleSide
+        }), 0.5);
         const membrane = new THREE.Mesh(membraneGeo, membraneSheetMat);
         membrane.castShadow = true;
         membraneGroup.add(membrane);

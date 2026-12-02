@@ -15,6 +15,7 @@
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <link rel="stylesheet" href="../../common/qr-modal.css">
     <link rel="stylesheet" href="../../common/ui-layout.css">
     <style>
@@ -767,12 +768,13 @@
         scene = new THREE.Scene();
 
         camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.set(0, 3.5, 20.5);
+        camera.position.set(0, 2.4, 20.5);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         container.appendChild(renderer.domElement);
+        if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
         controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -837,18 +839,75 @@
         g.computeVertexNormals();
         return g;
     }
-    const cytoTex = (function () {            // 세포질의 오돌토돌한 알갱이 무늬
-        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    /* ===== 사실적 재질 텍스처 (절차적 캔버스) ===== */
+    // 세포질: 알갱이·소기관·섬유가 떠 있는 젤 같은 바탕
+    const cytoTex = (function () {
+        const W = 256, H = 256, n = SVLReal.noise(W, H, [[4, 0.35], [14, 0.3], [40, 0.35]], 5);
+        const cv = SVLReal.paint(W, H, function (x, y) {
+            const v = n[y * W + x], k = 246 + (v - 0.5) * 16;
+            return [k * 0.97, k, k * 0.98];
+        });
         const g = cv.getContext('2d');
-        g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(0,80,60,' + (0.03 + Math.random() * 0.08).toFixed(2) + ')'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 0, 7); g.fill(); }
-        const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+        for (let i = 0; i < 420; i++) {                    // 세포질 알갱이
+            g.fillStyle = 'rgba(0,80,60,' + (0.04 + Math.random() * 0.1).toFixed(2) + ')';
+            g.beginPath(); g.arc(Math.random() * W, Math.random() * H, 1 + Math.random() * 3, 0, 7); g.fill();
+        }
+        for (let i = 0; i < 60; i++) {                     // 작은 소기관(타원)
+            const x = Math.random() * W, y = Math.random() * H;
+            g.fillStyle = 'rgba(10,120,90,' + (0.05 + Math.random() * 0.08).toFixed(2) + ')';
+            g.beginPath(); g.ellipse(x, y, 2 + Math.random() * 4, 1 + Math.random() * 2, Math.random() * 3, 0, 7); g.fill();
+        }
+        for (let i = 0; i < 40; i++) {                     // 세포골격 섬유
+            g.strokeStyle = 'rgba(0,90,70,' + (0.04 + Math.random() * 0.06).toFixed(2) + ')'; g.lineWidth = 0.7;
+            const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.28, l = 10 + Math.random() * 26;
+            g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5 + Math.random() * 6, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 핵: 핵질에 풀린 염색질 가닥과 짙은 인
+    const nucleusTex = (function () {
+        const W = 128, H = 128;
+        const cv = SVLReal.paint(W, H, function () { return [226, 214, 244]; });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 40; i++) {                     // 염색질 가닥
+            g.strokeStyle = 'rgba(96,54,150,' + (0.08 + Math.random() * 0.14).toFixed(2) + ')'; g.lineWidth = 0.8 + Math.random();
+            let x = Math.random() * W, y = Math.random() * H;
+            g.beginPath(); g.moveTo(x, y);
+            for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 26; y += (Math.random() - 0.5) * 26; g.lineTo(x, y); }
+            g.stroke();
+        }
+        for (let i = 0; i < 260; i++) {                    // 과립
+            g.fillStyle = 'rgba(70,30,110,' + (0.05 + Math.random() * 0.12).toFixed(2) + ')';
+            g.beginPath(); g.arc(Math.random() * W, Math.random() * H, 0.8 + Math.random() * 2, 0, 7); g.fill();
+        }
+        const gr = g.createRadialGradient(W * 0.62, H * 0.42, 2, W * 0.62, H * 0.42, 16);
+        gr.addColorStop(0, 'rgba(58,20,92,0.75)'); gr.addColorStop(1, 'rgba(58,20,92,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(W * 0.62, H * 0.42, 16, 0, 7); g.fill();
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 한천(젤): 구멍이 송송하고 표면이 젖은 반투명 겔
+    const gelTex = (function () {
+        const W = 256, H = 256, n = SVLReal.noise(W, H, [[6, 0.4], [24, 0.3], [80, 0.3]], 9);
+        const cv = SVLReal.paint(W, H, function (x, y) {
+            const v = n[y * W + x], k = 244 + (v - 0.5) * 18;
+            return [k, k, k];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 420; i++) {                    // 젤 구멍
+            const x = Math.random() * W, y = Math.random() * H, rad = 1 + Math.random() * 3.2;
+            g.fillStyle = 'rgba(120,140,170,' + (0.05 + Math.random() * 0.1).toFixed(2) + ')';
+            g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+            g.fillStyle = 'rgba(255,255,255,0.5)';
+            g.beginPath(); g.arc(x - rad * 0.35, y - rad * 0.35, rad * 0.5, 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 2, 2);
     })();
     function cellMaterial() {
-        return new THREE.MeshPhysicalMaterial({ color: COLOR_CELL_GREEN, map: cytoTex, transparent: true, opacity: 0.45, roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, depthWrite: false });
+        const m = new THREE.MeshPhysicalMaterial({ color: COLOR_CELL_GREEN, map: cytoTex, bumpMap: cytoTex, bumpScale: 0.004, transparent: true, opacity: 0.46, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, depthWrite: false });
+        return SVLReal.useEnv(m, 0.8);
     }
-    const coreMat = new THREE.MeshPhysicalMaterial({ color: 0xf2fbf6, transparent: true, opacity: 0.55, roughness: 0.3, clearcoat: 0.6, depthWrite: false });
-    const nucleusMat = new THREE.MeshPhysicalMaterial({ color: 0x7c4dbb, roughness: 0.3, clearcoat: 0.8, transparent: true, opacity: 0.85 });
+    const coreMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf2fbf6, map: gelTex, bumpMap: gelTex, bumpScale: 0.003, transparent: true, opacity: 0.55, roughness: 0.28, clearcoat: 0.6, depthWrite: false }), 0.5);
+    const nucleusMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0x8b5cc9, map: nucleusTex, bumpMap: nucleusTex, bumpScale: 0.003, roughness: 0.28, clearcoat: 0.85, transparent: true, opacity: 0.86 }), 0.55);
     // 물질이 바깥에서 안쪽으로 스며드는 모습: 아직 물질이 닿지 않은 '중심부'가 점점 작아진다
     function addCore(cellMesh, size) {
         const core = new THREE.Mesh(roundedBox(size * 0.94, size * 0.12, 6), coreMat);
@@ -973,15 +1032,16 @@
 
             const sScale = size * 0.9;
             const outerGeo = roundedBox(sScale, Math.min(0.12, sScale * 0.08), 8);
-            const outerMat = new THREE.MeshPhysicalMaterial({
+            const outerMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({
                 color: 0xf43f5e, // 페놀프탈레인 반응 분홍색
+                map: gelTex, bumpMap: gelTex, bumpScale: 0.004,
                 transparent: true,
-                opacity: 0.6,
-                roughness: 0.12,
+                opacity: 0.62,
+                roughness: 0.1,
                 clearcoat: 1,
-                clearcoatRoughness: 0.08,
+                clearcoatRoughness: 0.06,
                 depthWrite: false
-            });
+            }), 0.9);
             const outerMesh = new THREE.Mesh(outerGeo, outerMat);
             agGroup.add(outerMesh);
 
@@ -991,9 +1051,9 @@
             // 미침투 중심부 흰색 큐브 (경계가 부드럽게 번지도록 두 겹)
             const innerMesh = new THREE.Mesh(
                 roundedBox(1, 0.12, 6),
-                new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, roughness: 0.25, clearcoat: 0.5 })
+                SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: gelTex, bumpMap: gelTex, bumpScale: 0.003, transparent: true, opacity: 0.92, roughness: 0.24, clearcoat: 0.6 }), 0.5)
             );
-            const innerHalo = new THREE.Mesh(roundedBox(1.12, 0.2, 6), new THREE.MeshPhysicalMaterial({ color: 0xffe4ea, transparent: true, opacity: 0.45, roughness: 0.3, depthWrite: false }));
+            const innerHalo = new THREE.Mesh(roundedBox(1.12, 0.2, 6), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffe4ea, transparent: true, opacity: 0.45, roughness: 0.3, clearcoat: 0.7, depthWrite: false }), 0.5));
             innerMesh.add(innerHalo);
             outerMesh.add(innerMesh);
 
@@ -1008,13 +1068,14 @@
         });
 
         // 한천 조각이 담긴 유리 접시와 용액
-        const dish = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.0, 0.5, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.25, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.0, 0.5, 64, 1, true), SVLReal.glass({ color: 0xe4f2ff, opacity: 0.14, roughness: 0.03, env: 1.2, edge: 0.8 }));
         dish.position.set(0.3, -2.35, 0);
         groupAgar.add(dish);
-        const dishBase = new THREE.Mesh(new THREE.CircleGeometry(9.0, 64), new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.35, roughness: 0.05, clearcoat: 1, depthWrite: false }));
+        const dishBase = new THREE.Mesh(new THREE.CircleGeometry(9.0, 64), SVLReal.glass({ color: 0xe8f4ff, opacity: 0.2, roughness: 0.04, env: 1.0, edge: 0.8 }));
         dishBase.rotation.x = -Math.PI / 2; dishBase.position.set(0.3, -2.58, 0);
         groupAgar.add(dishBase);
-        const liquid = new THREE.Mesh(new THREE.CircleGeometry(8.95, 64), new THREE.MeshPhysicalMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.3, roughness: 0.02, clearcoat: 1, depthWrite: false }));
+        const liquid = new THREE.Mesh(new THREE.CircleGeometry(8.95, 64), SVLReal.water(0xbfdbfe, 0.34, { ripple: 0.12 }));
+        SVLReal.animateWater(liquid, 0.6);
         liquid.rotation.x = -Math.PI / 2; liquid.position.set(0.3, -2.2, 0);
         groupAgar.add(liquid);
         agarMeshes.forEach(item => { item.agGroup.position.y = -2.58 + item.sScale / 2; });
@@ -1295,16 +1356,16 @@
 
     function resetCamera() {
         if (viewMode === 'compare') {
-            camera.position.set(0, 3.5, 20.5);
+            camera.position.set(0, 2.4, 20.5);
             controls.target.set(0, 0, 0);
         } else if (viewMode === 'focus1') {
-            camera.position.set(-6.2, 2.5, 12.5);
+            camera.position.set(-6.2, 1.5, 12.5);
             controls.target.set(-6.2, 0, 0);
         } else if (viewMode === 'focus8') {
-            camera.position.set(6.2, 2.5, 12.5);
+            camera.position.set(6.2, 1.5, 12.5);
             controls.target.set(6.2, 0, 0);
         } else if (viewMode === 'agar') {
-            camera.position.set(0, 3.0, 16.5);
+            camera.position.set(0, 2.0, 16.5);
             controls.target.set(0, 0, 0);
         }
         controls.update();
@@ -1334,7 +1395,7 @@
             ctrlAgar.style.display = 'none';
             document.getElementById('row-cell-gap').style.display = 'flex';
             document.getElementById('rng-gap').style.display = 'block';
-            camera.position.set(0, 3.5, 20.5);
+            camera.position.set(0, 2.4, 20.5);
             controls.target.set(0, 0, 0);
         } else if (mode === 'focus1') {
             groupLeft.visible = true;
@@ -1345,7 +1406,7 @@
             ctrlSim.style.display = 'flex';
             runBtn.style.display = 'flex';
             ctrlAgar.style.display = 'none';
-            camera.position.set(-6.2, 2.5, 12.5);
+            camera.position.set(-6.2, 1.5, 12.5);
             controls.target.set(-6.2, 0, 0);
         } else if (mode === 'focus8') {
             groupLeft.visible = true;
@@ -1356,7 +1417,7 @@
             ctrlSim.style.display = 'flex';
             runBtn.style.display = 'flex';
             ctrlAgar.style.display = 'none';
-            camera.position.set(6.2, 2.5, 12.5);
+            camera.position.set(6.2, 1.5, 12.5);
             controls.target.set(6.2, 0, 0);
         } else if (mode === 'agar') {
             groupLeft.visible = false;
@@ -1367,7 +1428,7 @@
             ctrlSim.style.display = 'none';
             runBtn.style.display = 'none';
             ctrlAgar.style.display = 'flex';
-            camera.position.set(0, 3.0, 16.5);
+            camera.position.set(0, 2.0, 16.5);
             controls.target.set(0, 0, 0);
         }
         controls.update();

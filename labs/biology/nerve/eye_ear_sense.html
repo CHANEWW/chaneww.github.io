@@ -15,6 +15,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
 <style>
 /* ============================================================
    Science Virtual LAB — 공통 기반 스타일 (base.css)
@@ -914,6 +915,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     container.appendChild(renderer.domElement);
+    if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
     var controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1101,6 +1103,95 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
         return geo;
     }
+    // UV 가 없는(부호 거리 함수로 만든) 메시에 평면 UV 를 입힌다 → 피부·뼈 무늬를 입힐 수 있다
+    function planarUV(geo, ax, ay, spanX, spanY) {
+        var ix = ax === 'x' ? 0 : ax === 'y' ? 1 : 2, iy = ay === 'x' ? 0 : ay === 'y' ? 1 : 2;
+        const p = geo.attributes.position, arr = p.array, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+            uv[2 * i] = arr[i * 3 + ix] / spanX + 0.5;
+            uv[2 * i + 1] = arr[i * 3 + iy] / spanY + 0.5;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return geo;
+    }
+
+    /* ===== 사실적 재질 텍스처 (절차적 캔버스 · 이미지 파일 없이) ===== */
+    // 피부: 잔주름과 모공, 가장자리의 붉은 기운
+    var skinTex = (function () {
+        var W = 256, H = 256, n = SVLReal.noise(W, H, [[6, 0.35], [22, 0.3], [80, 0.35]], 23);
+        var cv = SVLReal.paint(W, H, function (x, y) {
+            var v = n[y * W + x], k = 236 + (v - 0.5) * 16;
+            return [k, k * 0.84, k * 0.76];
+        });
+        var g = cv.getContext('2d');
+        for (var i = 0; i < 700; i++) {                 // 모공
+            g.fillStyle = 'rgba(178,120,100,' + rr(0.06, 0.16).toFixed(2) + ')';
+            g.beginPath(); g.arc(rnd() * W, rnd() * H, rr(0.5, 1.4), 0, 7); g.fill();
+        }
+        for (var j = 0; j < 90; j++) {                  // 잔주름
+            g.strokeStyle = 'rgba(190,130,110,' + rr(0.08, 0.18).toFixed(2) + ')'; g.lineWidth = rr(0.5, 1.2);
+            var x = rnd() * W, y = rnd() * H, a = rnd() * 6.28, l = rr(6, 22);
+            g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5 + rr(-2, 2), x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 시신경: 신경섬유가 길게 나란히 달리는 다발 + 혈관
+    var nerveTex = (function () {
+        var W = 128, H = 256, n = SVLReal.noise(W, H, [[4, 0.3], [18, 0.35], [60, 0.35]], 31);
+        var cv = SVLReal.paint(W, H, function (x, y) {
+            var v = n[y * W + x], k = 236 + (v - 0.5) * 20;
+            return [k, k * 0.9, k * 0.66];
+        });
+        var g = cv.getContext('2d');
+        for (var i = 0; i < 220; i++) {
+            g.strokeStyle = 'rgba(190,150,90,' + rr(0.06, 0.18).toFixed(2) + ')'; g.lineWidth = rr(0.6, 2);
+            var x = rnd() * W;
+            g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rr(-4, 4), H * 0.35, x + rr(-4, 4), H * 0.7, x + rr(-3, 3), H); g.stroke();
+        }
+        for (var k = 0; k < 7; k++) {                   // 신경 다발을 감싸는 결합조직 띠
+            g.strokeStyle = 'rgba(160,120,70,0.16)'; g.lineWidth = 1.4;
+            var y = rnd() * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + rr(-3, 3)); g.stroke();
+        }
+        return SVLReal.tex(cv, 2, 1);
+    })();
+    // 고막: 얇은 반투명 막에 방사형 섬유와 앞뒤로 뻗은 망치뼈 손잡이의 그림자
+    var eardrumTex = (function () {
+        var W = 256, H = 256;
+        var cv = SVLReal.paint(W, H, function () { return [246, 214, 190]; });
+        var g = cv.getContext('2d');
+        var gr = g.createRadialGradient(W * 0.44, H * 0.5, 4, W * 0.44, H * 0.5, W * 0.5);
+        gr.addColorStop(0, 'rgba(255,246,236,0.9)'); gr.addColorStop(0.55, 'rgba(236,196,172,0.5)'); gr.addColorStop(1, 'rgba(178,120,100,0.55)');
+        g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        for (var i = 0; i < 90; i++) {                  // 방사형 섬유
+            var a = rnd() * 6.28;
+            g.strokeStyle = 'rgba(200,150,124,' + rr(0.06, 0.18).toFixed(2) + ')'; g.lineWidth = rr(0.4, 1.1);
+            g.beginPath(); g.moveTo(W * 0.44 + Math.cos(a) * 10, H * 0.5 + Math.sin(a) * 10);
+            g.lineTo(W * 0.44 + Math.cos(a) * W * 0.5, H * 0.5 + Math.sin(a) * W * 0.5); g.stroke();
+        }
+        // 망치뼈 손잡이
+        g.strokeStyle = 'rgba(190,120,96,0.5)'; g.lineWidth = 5;
+        g.beginPath(); g.moveTo(W * 0.34, H * 0.28); g.quadraticCurveTo(W * 0.42, H * 0.5, W * 0.4, H * 0.72); g.stroke();
+        // 빛의 원뿔(고막의 반짝임)
+        var cg = g.createRadialGradient(W * 0.62, H * 0.62, 1, W * 0.62, H * 0.62, 20);
+        cg.addColorStop(0, 'rgba(255,255,250,0.55)'); cg.addColorStop(1, 'rgba(255,255,250,0)');
+        g.fillStyle = cg; g.beginPath(); g.arc(W * 0.62, H * 0.62, 20, 0, 7); g.fill();
+        return SVLReal.tex(cv, 1, 1);
+    })();
+    // 달팽이관 벽: 뼈·막이 겹친 나선 관의 결
+    var cochleaTex = (function () {
+        var W = 256, H = 256, n = SVLReal.noise(W, H, [[6, 0.4], [26, 0.3], [70, 0.3]], 53);
+        var cv = SVLReal.paint(W, H, function (x, y) {
+            var v = n[y * W + x], k = 226 + (v - 0.5) * 22;
+            return [k, k * 0.78, k * 0.5];
+        });
+        var g = cv.getContext('2d');
+        for (var i = 0; i < 260; i++) {
+            g.strokeStyle = 'rgba(180,120,60,' + rr(0.06, 0.16).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.8);
+            var y = rnd() * H;
+            g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + rr(-6, 6), W * 0.7, y + rr(-6, 6), W, y); g.stroke();
+        }
+        return SVLReal.tex(cv, 3, 1);
+    })();
 
     /* ============================================================
        A. 눈 모형 (공막 혈관·홍채 결·모양체와 진대·안저·시신경)
@@ -1123,7 +1214,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         for (var i = 0; i < 10; i++) vessel(rnd() * w, rnd() * h, rnd() * 6.28, rr(30, 55), 1.6, 0);
     });
     var scleraMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf6fbff, map: scleraTex, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0,
+        color: 0xf6fbff, map: scleraTex, bumpMap: scleraTex, bumpScale: 0.0015, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0,
         clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false
     });
     var sclera = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 40), scleraMat);
@@ -1131,7 +1222,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     groupEye.add(sclera);
 
     // 시신경 (안구 뒤쪽)
-    var opticNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 1.1, 20), new THREE.MeshPhysicalMaterial({ color: 0xf2d79b, roughness: 0.4, clearcoat: 0.5 }));
+    var opticNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 1.1, 24), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf2d79b, map: nerveTex, bumpMap: nerveTex, bumpScale: 0.003, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.3 }), 0.5));
     opticNerve.rotation.x = Math.PI / 2;
     opticNerve.position.set(0.12, 0.05, -2.05);
     groupEye.add(opticNerve);
@@ -1148,9 +1239,22 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.quadraticCurveTo(cx + Math.cos(a + 0.08) * (r0 + r1) / 2, cy + Math.sin(a + 0.08) * (r0 + r1) / 2, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
         }
         g.strokeStyle = 'rgba(210,160,90,0.45)'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 128, 0, 7); g.stroke();
+        for (var c2 = 0; c2 < 70; c2++) {                  // 홍채 오목(크립트) — 빛을 받아 어둡게 패인 구멍
+            var ac = rnd() * Math.PI * 2, rc = rr(140, 205), rw = rr(4, 11);
+            g.fillStyle = 'rgba(24,12,4,' + rr(0.18, 0.4).toFixed(2) + ')';
+            g.beginPath(); g.ellipse(cx + Math.cos(ac) * rc, cy + Math.sin(ac) * rc, rw, rw * 0.55, ac, 0, 7); g.fill();
+        }
+        for (var f2 = 0; f2 < 300; f2++) {                 // 가는 방사섬유(콜라주)
+            var af = rnd() * Math.PI * 2;
+            g.strokeStyle = 'rgba(232,196,140,' + rr(0.06, 0.16).toFixed(2) + ')'; g.lineWidth = rr(0.4, 1);
+            g.beginPath(); g.moveTo(cx + Math.cos(af) * 132, cy + Math.sin(af) * 132);
+            g.quadraticCurveTo(cx + Math.cos(af + 0.03) * 200, cy + Math.sin(af + 0.03) * 200, cx + Math.cos(af) * 248, cy + Math.sin(af) * 248); g.stroke();
+        }
+        g.strokeStyle = 'rgba(20,10,4,0.55)'; g.lineWidth = 10;      // 동공 테두리(휘장)
+        g.beginPath(); g.arc(cx, cy, 118, 0, 7); g.stroke();
     });
     var irisGroup = new THREE.Group();
-    var irisMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: irisTex, roughness: 0.55, metalness: 0.02, side: THREE.DoubleSide });
+    var irisMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: irisTex, bumpMap: irisTex, bumpScale: 0.0015, roughness: 0.45, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.12, side: THREE.DoubleSide }), 0.35);
     var iris = new THREE.Mesh(new THREE.CircleGeometry(0.62, 64), irisMat);
     irisGroup.add(iris);
     var pupilMat = new THREE.MeshBasicMaterial({ color: 0x04060a });
@@ -1158,7 +1262,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     pupil.scale.setScalar(0.2);
     pupil.position.z = 0.003;
     irisGroup.add(pupil);
-    var corneaMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f6ff, transparent: true, opacity: 0.24, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false });
+    var corneaMat = SVLReal.glass({ color: 0xe4f7ff, opacity: 0.14, roughness: 0.02, env: 1.5, edge: 0.9 });
     var cornea = new THREE.Mesh(new THREE.SphereGeometry(0.66, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.42), corneaMat);
     cornea.rotation.x = Math.PI / 2;
     cornea.position.z = 0.02;
@@ -1166,17 +1270,21 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     irisGroup.position.set(0, 0, 1.28);
     groupEye.add(irisGroup);
 
-    var lensMat = new THREE.MeshPhysicalMaterial({
-        color: 0xbfe9ff, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0,
-        clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false
-    });
+    var lensMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({
+        color: 0xbfe9ff, transparent: true, opacity: 0.46, roughness: 0.04, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: 0.04, depthWrite: false
+    }), 1.15);
     var lensMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), lensMat);
     lensMesh.scale.set(0.40, 0.44, 0.15);
     lensMesh.position.set(0, 0, LZ);
     groupEye.add(lensMesh);
 
     // 모양체(근육 고리)와 진대(섬유): 가까이 볼 때 모양체근이 수축 → 진대가 느슨 → 수정체가 두꺼워짐
-    var ciliary = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 14, 64), new THREE.MeshPhysicalMaterial({ color: 0x8a3a2c, roughness: 0.4, clearcoat: 0.6 }));
+    var ciliaryTex = canvasTex(128, 32, function (g, w, h) {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        for (var i = 0; i < 90; i++) { g.strokeStyle = 'rgba(110,40,30,' + rr(0.08, 0.24).toFixed(2) + ')'; g.lineWidth = rr(0.8, 2); var x = rnd() * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + rr(-3, 3), h); g.stroke(); }
+    }, [20, 2]);
+    var ciliary = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 14, 64), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0x8a3a2c, map: ciliaryTex, bumpMap: ciliaryTex, bumpScale: 0.002, roughness: 0.38, clearcoat: 0.75, clearcoatRoughness: 0.22 }), 0.5));
     ciliary.position.set(0, 0, LZ);
     groupEye.add(ciliary);
     var ZON = 48;
@@ -1223,7 +1331,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     });
     var retinaBack = new THREE.Mesh(
         new THREE.SphereGeometry(1, 40, 28, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, map: fundusTex, roughness: 0.8, side: THREE.BackSide, transparent: true, opacity: 0.38, depthWrite: false })
+        new THREE.MeshStandardMaterial({ color: 0xffffff, map: fundusTex, roughness: 0.72, side: THREE.BackSide, transparent: true, opacity: 0.38, depthWrite: false })
     );
     retinaBack.rotation.x = -Math.PI / 2;
     groupEye.add(retinaBack);
@@ -1330,7 +1438,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     head.renderOrder = 8;
     headGroup.add(head);
 
-    var skinMat = new THREE.MeshPhysicalMaterial({ color: 0xe9c2ab, roughness: 0.5, clearcoat: 0.3 });
+    var skinMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xe9c2ab, map: skinTex, bumpMap: skinTex, bumpScale: 0.004, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.35 }), 0.35);
     var nose = new THREE.Group();
     headGroup.add(nose);
 
@@ -1349,6 +1457,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         return d;
     }
     var pinnaGeo = surfaceNets(pinnaSDF, [-0.12, -0.45, -0.32], [0.16, 0.42, 0.3], 0.012);
+    planarUV(pinnaGeo, 'y', 'z', 0.87, 0.62);    // 피부 무늬를 입힐 좌표
     var earShell = new THREE.Mesh(pinnaGeo, skinMat);
     earShell.position.set(1.33, -0.02, -0.08);
     earShell.rotation.y = -0.25;
@@ -1363,21 +1472,22 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
     headGroup.add(innerEar);
 
     // 가운데귀: 바깥귀길 → 고막 → 귓속뼈(망치·모루·등자) → 달팽이관 쪽 난원창
-    var ossMat = new THREE.MeshPhysicalMaterial({ color: 0xf1e6cc, roughness: 0.4, clearcoat: 0.5 });
+    var ossMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf1e6cc, map: cochleaTex, bumpMap: cochleaTex, bumpScale: 0.002, roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.3 }), 0.5);
     var earCanal = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(1.34, -0.04, -0.06), V3(1.2, -0.08, 0.0), V3(1.06, -0.12, 0.06)]), 20, 0.07, 14, false),
-        new THREE.MeshPhysicalMaterial({ color: 0xe6b5a0, roughness: 0.45, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+        SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xe6b5a0, map: skinTex, bumpMap: skinTex, bumpScale: 0.003, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }), 0.4));
     headGroup.add(earCanal);
-    var eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.085, 28), new THREE.MeshPhysicalMaterial({ color: 0xf4d7c4, roughness: 0.3, clearcoat: 1, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    var eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.085, 28), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf4d7c4, map: eardrumTex, bumpMap: eardrumTex, bumpScale: 0.002, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.1, transparent: true, opacity: 0.88, side: THREE.DoubleSide }), 0.7));
     eardrum.position.set(1.05, -0.12, 0.065);
     eardrum.rotation.y = Math.PI / 2 - 0.4;
     headGroup.add(eardrum);
-    headGroup.add(new THREE.Mesh(surfaceNets(unionSDF([
+    var ossicles = new THREE.Mesh(planarUV(surfaceNets(unionSDF([
         [RCn([1.03, -0.08, 0.06], [0.98, -0.02, 0.07], 0.018, 0.026), 0],
         [E([0.96, 0.0, 0.07], [0.035, 0.04, 0.03]), 0.02],
         [RCn([0.95, -0.01, 0.07], [0.92, -0.08, 0.06], 0.02, 0.012), 0.015],
         [RCn([0.92, -0.08, 0.06], [0.86, -0.09, 0.05], 0.012, 0.012), 0.01],
         [E([0.85, -0.09, 0.05], [0.012, 0.025, 0.02]), 0.008]
-    ]), [0.78, -0.16, -0.02], [1.08, 0.08, 0.14], 0.006), ossMat));
+    ]), [0.78, -0.16, -0.02], [1.08, 0.08, 0.14], 0.006), 'y', 'z', 0.3, 0.24), ossMat);
+    headGroup.add(ossicles);
     // 청신경 (전정·달팽이관 → 뇌)
     headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0.36, -0.06, 0.2), V3(0.12, -0.12, 0.12), V3(-0.25, -0.2, 0.05)]), 24, 0.05, 10, false),
         new THREE.MeshPhysicalMaterial({ color: 0xf2cf72, roughness: 0.4, clearcoat: 0.5 })));
@@ -1465,9 +1575,9 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
             }
             geo.computeVertexNormals();
         })();
-        var cochlea = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
-            color: 0xf6b26b, transparent: true, opacity: 0.8, roughness: 0.2, clearcoat: 1, depthWrite: false
-        }));
+        var cochlea = new THREE.Mesh(geo, SVLReal.useEnv(new THREE.MeshPhysicalMaterial({
+            color: 0xf6b26b, map: cochleaTex, bumpMap: cochleaTex, bumpScale: 0.003, transparent: true, opacity: 0.85, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12, depthWrite: false
+        }), 0.6));
         innerEar.add(cochlea);
     })();
 
@@ -1507,7 +1617,7 @@ body.is-fullscreen #canvas-container { width: 100vw !important; height: 100vh !i
         var dist = Math.max(dW, dH);
         var mz = parseFloat(document.documentElement.getAttribute('data-mzoom')) || 1;
         dist = clamp(dist / mz, 1.8, 22);
-        var dir = new THREE.Vector3(state.tab === 'eye' ? 0.88 : 0, state.tab === 'eye' ? 0.34 : 0.22, state.tab === 'eye' ? 0.72 : 1).normalize().multiplyScalar(dist);
+        var dir = new THREE.Vector3(state.tab === 'eye' ? 0.45 : 0, state.tab === 'eye' ? 0.2 : 0.14, state.tab === 'eye' ? 0.87 : 1).normalize().multiplyScalar(dist);
         camera.position.copy(CAM_TARGET).add(dir);
         controls.target.copy(CAM_TARGET);
         controls.update();

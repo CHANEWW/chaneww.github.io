@@ -14,6 +14,7 @@
     <meta name="description" content="음식물이 입·위·소장을 지나며 소화 효소로 분해되는 과정과 영양소 검출 시약 반응을 확인하는 가상실험">
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1265,6 +1266,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1452,6 +1454,216 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         for (let i = 0; i < 700; i++) { g.fillStyle = 'rgba(120,60,30,' + rr(0.05, 0.16).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(3, 9), 0, 7); g.fill(); }
     }, [3, 3]);
 
+    /* ===== 사실적 조직 텍스처 (절차적 캔버스 · 이미지 파일 없이) =====
+       밝고 어두운 결을 색과 함께 담아 map 과 bumpMap 에 같이 쓴다. */
+    // 소장 점막: 원형 주름(켄커링) 위에 빽빽한 융털(villi)과 그 사이 샘
+    const mucosaTex = (function () {
+        const W = 512, H = 512, n = SVLReal.noise(W, H, [[4, 0.4], [16, 0.35], [56, 0.25]], 41);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 188 + v * 32;
+            return [k, k * 0.615, k * 0.59];
+        });
+        const g = cv.getContext('2d');
+        const cols = 24, rows = 20, cw = W / cols, ch = H / rows;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const cx = (c + 0.5 + (r % 2 ? 0.5 : 0)) * cw, cy = (r + 0.5) * ch;
+                const rx = cw * 0.42, ry = ch * 0.45;
+                const gr = g.createRadialGradient(cx - rx * 0.3, cy - ry * 0.4, 0.5, cx, cy, Math.max(rx, ry));
+                gr.addColorStop(0, 'rgba(255,241,235,0.95)');
+                gr.addColorStop(0.52, 'rgba(243,196,186,0.8)');
+                gr.addColorStop(1, 'rgba(146,74,68,0.6)');
+                g.fillStyle = gr;
+                g.beginPath(); g.ellipse(cx, cy, rx, ry, (r % 2 ? 0.25 : -0.25), 0, 7); g.fill();
+            }
+        }
+        for (let i = 0; i < 260; i++) {                     // 융털 사이로 내려가는 샘 입구
+            g.fillStyle = 'rgba(96,44,42,' + rr(0.25, 0.5).toFixed(2) + ')';
+            g.beginPath(); g.arc(rnd() * W, rnd() * H, rr(0.8, 2.0), 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 5, 3);
+    })();
+    // 대장 점막: 반달 모양 주름과 깊은 샘 구멍
+    const colonMucosaTex = (function () {
+        const W = 512, H = 512, n = SVLReal.noise(W, H, [[5, 0.4], [20, 0.35], [64, 0.25]], 77);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 176 + v * 34;
+            return [k, k * 0.6, k * 0.53];
+        });
+        const g = cv.getContext('2d');
+        for (let r = 0; r < 9; r++) {                       // 반달 주름
+            const y = r * (H / 9) + H / 18;
+            for (let c = 0; c < 6; c++) {
+                const x = c * (W / 6) + W / 12;
+                const gr = g.createLinearGradient(x, y - 14, x, y + 16);
+                gr.addColorStop(0, 'rgba(255,246,240,0.75)');
+                gr.addColorStop(0.55, 'rgba(226,168,156,0.5)');
+                gr.addColorStop(1, 'rgba(120,58,52,0.45)');
+                g.fillStyle = gr;
+                g.beginPath(); g.ellipse(x, y, W / 13, 13, 0, 0, Math.PI); g.fill();
+            }
+        }
+        for (let i = 0; i < 900; i++) {                     // 샘 구멍(리베르퀸)
+            const x = rnd() * W, y = rnd() * H;
+            g.fillStyle = 'rgba(92,40,38,' + rr(0.2, 0.45).toFixed(2) + ')';
+            g.beginPath(); g.arc(x, y, rr(0.7, 1.8), 0, 7); g.fill();
+            g.fillStyle = 'rgba(255,235,228,0.18)';
+            g.beginPath(); g.arc(x - 1, y - 1, rr(1.2, 2.4), 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 4, 3);
+    })();
+    // 위 점막: 세로로 굵게 흐르는 주름(루가) + 잔주름
+    const stomachRugaeTex = (function () {
+        const W = 512, H = 512, n = SVLReal.noise(W, H, [[6, 0.45], [24, 0.35], [90, 0.2]], 91);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 182 + v * 30;
+            return [k, k * 0.66, k * 0.62];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 22; i++) {                      // 굵은 주름
+            const x0 = (i + rr(-0.2, 0.2)) * (W / 22), ph = rr(0, 6.28), amp = rr(6, 16), wd = rr(5, 12);
+            for (let pass = 0; pass < 2; pass++) {
+                g.beginPath();
+                for (let y = -8; y <= H + 8; y += 8) {
+                    const x = x0 + Math.sin(y * 0.018 + ph) * amp + Math.sin(y * 0.061 + ph * 2) * amp * 0.3;
+                    if (y < 0) g.moveTo(x, y); else g.lineTo(x, y);
+                }
+                if (pass === 0) { g.strokeStyle = 'rgba(255,244,238,0.6)'; g.lineWidth = wd; g.translate(-2.5, 0); }
+                else { g.strokeStyle = 'rgba(120,54,48,0.42)'; g.lineWidth = wd * 0.55; g.translate(5, 0); }
+                g.stroke();
+            }
+            g.setTransform(1, 0, 0, 1, 0, 0);
+        }
+        for (let i = 0; i < 500; i++) {                     // 잔잔한 위소와(표면 그물)
+            g.fillStyle = 'rgba(110,48,44,' + rr(0.06, 0.2).toFixed(2) + ')';
+            g.beginPath(); g.arc(rnd() * W, rnd() * H, rr(1.5, 4.5), 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 간: 간소엽(육각형) · 중심 정맥 · 문맥 삼조
+    const liverTex = (function () {
+        const W = 512, H = 512, n = SVLReal.noise(W, H, [[3, 0.4], [12, 0.35], [48, 0.25]], 55);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 118 + v * 44;
+            return [k, k * 0.3, k * 0.26];
+        });
+        const g = cv.getContext('2d');
+        const R = 34, dx = R * 1.5, dy = R * Math.sqrt(3);
+        for (let row = -1; row * dy < H + dy; row++) {
+            for (let col = -1; col * dx < W + dx; col++) {
+                const cx = col * dx, cy = row * dy + (Math.abs(col) % 2 ? dy / 2 : 0);
+                const jx = cx + rr(-5, 5), jy = cy + rr(-5, 5);
+                g.beginPath();
+                for (let i = 0; i < 6; i++) {
+                    const a = Math.PI / 6 + i * Math.PI / 3, rad = R * rr(0.86, 1.0);
+                    const px = jx + Math.cos(a) * rad, py = jy + Math.sin(a) * rad;
+                    if (i) g.lineTo(px, py); else g.moveTo(px, py);
+                }
+                g.closePath();
+                const tone = rr(0.9, 1.12);
+                g.fillStyle = 'rgba(' + Math.round(150 * tone) + ',' + Math.round(46 * tone) + ',' + Math.round(40 * tone) + ',0.34)';
+                g.fill();
+                g.strokeStyle = 'rgba(88,26,22,0.32)'; g.lineWidth = 2.2; g.stroke();
+                const gr = g.createRadialGradient(jx, jy, 0.5, jx, jy, R * 0.26);
+                gr.addColorStop(0, 'rgba(58,14,12,0.5)'); gr.addColorStop(1, 'rgba(58,14,12,0)');
+                g.fillStyle = gr; g.beginPath(); g.arc(jx, jy, R * 0.26, 0, 7); g.fill();
+            }
+        }
+        for (let i = 0; i < 160; i++) {                     // 쿠퍼 세포·모세혈관 얼룩
+            g.fillStyle = 'rgba(70,20,16,' + rr(0.05, 0.16).toFixed(2) + ')';
+            g.beginPath(); g.arc(rnd() * W, rnd() * H, rr(1, 3.5), 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 3, 3);
+    })();
+    // 이자: 포도송이 모양의 소엽(선포)과 소엽 사이 결합조직
+    const pancreasTex = (function () {
+        const W = 256, H = 256, n = SVLReal.noise(W, H, [[6, 0.4], [22, 0.35], [60, 0.25]], 133);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 214 + v * 30;
+            return [k, k * 0.84, k * 0.55];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 320; i++) {                     // 선포(아시니) 다발
+            const x = rnd() * W, y = rnd() * H, rad = rr(3.5, 9);
+            const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.35, 0.5, x, y, rad);
+            gr.addColorStop(0, 'rgba(255,250,226,0.85)');
+            gr.addColorStop(0.6, 'rgba(226,188,126,0.55)');
+            gr.addColorStop(1, 'rgba(140,96,44,0.5)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+        for (let i = 0; i < 26; i++) {                      // 소엽 사이 결합조직
+            g.strokeStyle = 'rgba(150,110,60,0.22)'; g.lineWidth = rr(1, 2.2);
+            g.beginPath(); g.moveTo(rnd() * W, rnd() * H);
+            g.lineTo(rnd() * W, rnd() * H); g.stroke();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 혀: 유두(작은 돌기) 무늬
+    const tongueTex = (function () {
+        const W = 256, H = 256;
+        const cv = SVLReal.paint(W, H, () => [232, 150, 148]);
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 900; i++) {
+            const x = rnd() * W, y = rnd() * H, rad = rr(2, 4.5);
+            const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.35, 0.4, x, y, rad);
+            gr.addColorStop(0, 'rgba(255,226,222,0.9)'); gr.addColorStop(0.65, 'rgba(214,124,124,0.5)'); gr.addColorStop(1, 'rgba(140,62,62,0.45)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 이: 법랑질의 가는 세로줄 + 뿌리 쪽 누런 기운
+    const enamelTex = (function () {
+        const W = 128, H = 128, n = SVLReal.noise(W, H, [[8, 0.4], [30, 0.3], [100, 0.3]], 7);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 236 + v * 16 - (y / H) * 22;
+            return [k, k * 0.985, k * 0.93];
+        });
+        const g = cv.getContext('2d');
+        for (let x = 0; x < W; x += 5) { g.strokeStyle = 'rgba(206,196,168,0.18)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + rr(-2, 2), H); g.stroke(); }
+        return SVLReal.tex(cv, 1, 1);
+    })();
+    // 음식물 덩어리 표면 무늬 (밝은 회색조 → 재질 색으로 음식별 색을 입힌다)
+    const bolusTexCache = {};
+    function bolusTexture(food) {
+        if (bolusTexCache[food]) return bolusTexCache[food];
+        const W = 256, H = 256, cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const g = cv.getContext('2d');
+        g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H);
+        if (food === 'meat') {
+            for (let i = 0; i < 420; i++) {
+                g.strokeStyle = 'rgba(' + (120 + rnd() * 60) + ',' + (100 + rnd() * 40) + ',' + (96 + rnd() * 40) + ',0.5)';
+                g.lineWidth = rr(0.8, 2.6);
+                const x = rnd() * W, y = rnd() * H, a = rr(-0.4, 0.4), len = rr(8, 26);
+                g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a) * len * 0.5 + rr(-4, 4), x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+            }
+            for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(rnd() * W, rnd() * H, rr(1, 3), 0, 7); g.fill(); }
+        } else if (food === 'butter') {
+            for (let i = 0; i < 90; i++) {
+                g.strokeStyle = 'rgba(255,255,255,' + rr(0.2, 0.5).toFixed(2) + ')'; g.lineWidth = rr(1, 3);
+                const y = rnd() * H; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + rr(-6, 6), W * 0.7, y + rr(-6, 6), W, y); g.stroke();
+            }
+        } else if (food === 'salad') {
+            for (let i = 0; i < 160; i++) {
+                g.fillStyle = 'rgba(' + (150 + rnd() * 60) + ',' + (180 + rnd() * 50) + ',' + (120 + rnd() * 50) + ',0.45)';
+                g.beginPath(); g.ellipse(rnd() * W, rnd() * H, rr(4, 12), rr(2, 6), rnd() * 3, 0, 7); g.fill();
+            }
+        } else if (food === 'kimbap') {
+            for (let i = 0; i < 240; i++) {
+                g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(rnd() * W, rnd() * H, rr(2, 5), rr(1.2, 3), rnd() * 3, 0, 7); g.fill();
+            }
+            for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(70,80,50,0.6)'; g.fillRect(rnd() * W, rnd() * H, rr(1.5, 5), rr(1.5, 4)); }
+        } else {                                             // 밥 · 달걀: 낟알/덩어리 무늬
+            for (let i = 0; i < 340; i++) {
+                const x = rnd() * W, y = rnd() * H, rx = rr(4, 8), ry = rr(2, 3.6), a = rnd() * 3;
+                g.fillStyle = 'rgba(255,255,255,0.65)'; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 7); g.fill();
+                g.strokeStyle = 'rgba(180,170,150,0.35)'; g.lineWidth = 0.8; g.stroke();
+            }
+            for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(200,196,184,0.25)'; g.beginPath(); g.arc(rnd() * W, rnd() * H, rr(1, 3), 0, 7); g.fill(); }
+        }
+        return (bolusTexCache[food] = SVLReal.tex(cv, 2, 2));
+    }
+
     // ---- 소화관 경로 (음식물이 지나는 길) : 입 → 인두 → 식도 → 위(왼쪽 위 = 화면 오른쪽) → 십이지장 → 소장 ----
     function intestinePoints() {
         const pts = [];
@@ -1519,10 +1731,14 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         mat.customProgramCacheKey = () => 'gut-' + key;
         return mat;
     }
-    const gutMat = (opts) => new THREE.MeshPhysicalMaterial(Object.assign({
-        color: 0xffffff, vertexColors: true, map: vesselTex, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.25,
-        transparent: true, opacity: 0.86
-    }, opts || {}));
+    const gutMat = (opts) => {
+        const o = Object.assign({
+            color: 0xffffff, vertexColors: true, map: vesselTex, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.25,
+            transparent: true, opacity: 0.86
+        }, opts || {});
+        if (!o.bumpMap && o.map) { o.bumpMap = o.map; o.bumpScale = o.bumpScale != null ? o.bumpScale : 0.006; }
+        return SVLReal.useEnv(new THREE.MeshPhysicalMaterial(o), 0.45);
+    };
 
     // 관(식도·소장) 만들기: 고리마다 반지름(aR)과 경로 위치(aU)를 저장해 셰이더에서 움직인다
     function gutTube(curve, T, R, radiusAt, colorAt) {
@@ -1544,7 +1760,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         return g;
     }
     const C_ESO = new THREE.Color(0xe6a29a), C_SI = new THREE.Color(0xec9f95), C_DUO = new THREE.Color(0xe9a47e);
-    const tissueMat = patchGut(gutMat(), 'tract', `
+    const tissueMat = patchGut(gutMat({ map: mucosaTex, bumpScale: 0.008, roughness: 0.3 }), 'tract', `
         float du = aU - uB;
         float bulge = 0.6 * exp(-du * du / 0.00004);
         float squeeze = 0.5 * uPush * exp(-(du + 0.011) * (du + 0.011) / 0.00003);
@@ -1561,7 +1777,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     scene.add(tractMesh);
 
     // ---- 위 ----
-    const stomachMat = patchGut(gutMat({ color: 0xf1a99d, opacity: 0.8, vertexColors: false }), 'stomach', `
+    const stomachMat = patchGut(gutMat({ color: 0xf1a99d, opacity: 0.8, vertexColors: false, map: stomachRugaeTex, bumpScale: 0.012, roughness: 0.26 }), 'stomach', `
         float s = -position.y * 3.0 + position.x * 1.6;
         float w = sin(s * 6.0 - uTime * 2.4);
         vec3 transformed = position + normal * (0.008 + 0.03 * uChurn) * w * smoothstep(1.75, 0.95, position.y);`);
@@ -1592,7 +1808,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     ];
     const colonCurve = new THREE.CatmullRomCurve3(COLON_POINTS, false, 'catmullrom', 0.4);
     const C_COLON = new THREE.Color(0xd9a08e);
-    const colonMat = patchGut(gutMat({ opacity: 0.84 }), 'colon', `
+    const colonMat = patchGut(gutMat({ map: colonMucosaTex, bumpScale: 0.009, roughness: 0.32 }), 'colon', `
         float dc = aU - uC;
         vec3 transformed = position + normal * aR * (0.05 * sin(aU * 90.0 - uTime * 0.7) + 0.45 * exp(-dc * dc / 0.00015));`);
     const colonMesh = new THREE.Mesh(gutTube(colonCurve, LOW_TIER ? 220 : 340, 14, (u) => {
@@ -1640,12 +1856,17 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         return { tract: 1.5, colon: uc };
     }
 
-    // 장기(간·쓸개·이자 등) 공통 재질 만들기
-    const organMat = (color, opacity, map) => new THREE.MeshPhysicalMaterial({
-        color: color, map: map || lobuleTex, roughness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.22,
-        transparent: opacity < 1, opacity: opacity
-    });
-    const appendix = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(1.3, -2.36, -0.03), V3(1.24, -2.6, 0.0), V3(1.1, -2.72, 0.02)]), 24, 0.034, 8, false), organMat(0xd9a08e, 1));
+    // 장기(간·쓸개·이자 등) 공통 재질 만들기 — 조직 무늬를 색과 높이에 함께 쓴다
+    const organMat = (color, opacity, map, bump) => {
+        const t = map || lobuleTex;
+        const m = new THREE.MeshPhysicalMaterial({
+            color: color, map: t, bumpMap: t, bumpScale: bump != null ? bump : 0.005,
+            roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.18,
+            transparent: opacity < 1, opacity: opacity
+        });
+        return SVLReal.useEnv(m, 0.5);
+    };
+    const appendix = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(1.3, -2.36, -0.03), V3(1.24, -2.6, 0.0), V3(1.1, -2.72, 0.02)]), 24, 0.034, 8, false), organMat(0xd9a08e, 1, colonMucosaTex, 0.004));
     scene.add(appendix);
 
     // ---- 간 (쓸개즙을 만든다) : 큰 오른엽 + 가는 왼엽 ----
@@ -1654,12 +1875,12 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         d = smax(d, 0.95 + 0.18 * (x + 0.7) - y, 0.08);                     // 아랫면은 비스듬히 평평하게
         return d + 0.006 * Math.sin(x * 17) * Math.sin(z * 13 + y * 7);
     };
-    const liver = new THREE.Mesh(sphericalUV(surfaceNets(sdLiver, [-1.6, 0.85, -0.5], [0.7, 1.8, 0.6], LOW_TIER ? 0.045 : 0.032), V3(-0.4, 1.3, 0), 1.0), organMat(0x9b3b30, 0.6));
+    const liver = new THREE.Mesh(sphericalUV(surfaceNets(sdLiver, [-1.6, 0.85, -0.5], [0.7, 1.8, 0.6], LOW_TIER ? 0.045 : 0.032), V3(-0.4, 1.3, 0), 1.0), organMat(0xa8463a, 0.72, liverTex, 0.009));
     liver.renderOrder = 2;
     scene.add(liver);
 
     // ---- 쓸개 (서양배 모양) + 쓸개관 ----
-    const gallMat = organMat(0x5f9e3f, 0.9, vesselTex);
+    const gallMat = organMat(0x5f9e3f, 0.9, vesselTex, 0.003);
     const gall = new THREE.Mesh(sphericalUV(surfaceNets(unionSDF([[RCn([-0.62, 0.62, 0.22], [-0.46, 0.8, 0.2], 0.12, 0.05), 0]]), [-0.8, 0.45, 0.05], [-0.3, 0.92, 0.38], 0.02), V3(-0.55, 0.7, 0.2), 0.5), gallMat);
     gall.castShadow = true;
     scene.add(gall);
@@ -1671,7 +1892,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         let d = smin(sdRC(x, y, z, [-0.24, 0.42, -0.12], [0.3, 0.52, -0.2], 0.13, 0.1), sdRC(x, y, z, [0.3, 0.52, -0.2], [0.8, 0.68, -0.22], 0.1, 0.06), 0.08);
         return d + 0.012 * Math.sin(x * 40) * Math.sin(y * 37 + z * 29);
     };
-    const pancreasMat = organMat(0xe9bd7f, 0.92);
+    const pancreasMat = organMat(0xe9bd7f, 0.92, pancreasTex, 0.006);
     const pancreas = new THREE.Mesh(sphericalUV(surfaceNets(sdPancreas, [-0.45, 0.22, -0.4], [0.95, 0.85, 0.05], 0.022), V3(0.2, 0.5, -0.15), 0.6), pancreasMat);
     pancreas.castShadow = true;
     scene.add(pancreas);
@@ -1718,9 +1939,10 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
     mouthHole.rotation.x = -0.15;
     mouthHole.scale.set(1.15, 0.55, 1);
     scene.add(mouthHole);
-    const tongue = new THREE.Mesh(sphericalUV(surfaceNets(unionSDF([[E([0, 2.99, 0.02], [0.13, 0.05, 0.17]), 0], [E([0, 2.97, -0.12], [0.1, 0.07, 0.08]), 0.06]]), [-0.18, 2.86, -0.25], [0.18, 3.1, 0.22], 0.016), V3(0, 3, 0), 0.3), organMat(0xd8737a, 1, vesselTex));
+    const tongue = new THREE.Mesh(sphericalUV(surfaceNets(unionSDF([[E([0, 2.99, 0.02], [0.13, 0.05, 0.17]), 0], [E([0, 2.97, -0.12], [0.1, 0.07, 0.08]), 0.06]]), [-0.18, 2.86, -0.25], [0.18, 3.1, 0.22], 0.016), V3(0, 3, 0), 0.3), organMat(0xd8737a, 1, tongueTex, 0.004));
     scene.add(tongue);
-    const teethGeo = [], toothMat = new THREE.MeshPhysicalMaterial({ color: 0xf6f1e6, roughness: 0.2, clearcoat: 1 });
+    const teethGeo = [], toothMat = new THREE.MeshPhysicalMaterial({ color: 0xf6f1e6, map: enamelTex, bumpMap: enamelTex, bumpScale: 0.002, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04 });
+    SVLReal.useEnv(toothMat, 0.9);
     [[3.085, 1], [2.995, -1]].forEach(([y, up]) => {
         for (let k = -6; k <= 6; k++) {
             const a = k / 6 * 1.25, g = new THREE.BoxGeometry(Math.abs(k) < 2 ? 0.03 : 0.036, 0.042, 0.03);
@@ -1729,11 +1951,11 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
         }
     });
     teethGeo.forEach(g => scene.add(new THREE.Mesh(g, toothMat)));
-    const glandMat = organMat(0xe6c27a, 1);
+    const glandMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xeccb96, roughness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.2 }), 0.55);
     [-1, 1].forEach(s => {
         [[V3(s * 0.27, 3.1, -0.1), [0.08, 0.12, 0.07]], [V3(s * 0.17, 2.9, -0.01), [0.06, 0.045, 0.06]]].forEach(([p, sc]) => {
             const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), glandMat);
-            m.position.copy(p); m.scale.set(sc[0], sc[1], sc[2]); scene.add(m);
+            m.position.copy(p); m.scale.set(sc[0] * 0.86, sc[1] * 0.86, sc[2] * 0.86); scene.add(m);
         });
     });
 
@@ -1773,7 +1995,8 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
     const labelPancreas = makeLabel('이자액', '#b8860b', 0.8); labelPancreas.position.set(1.42, 0.2, 0.1); scene.add(labelPancreas);
 
     /* ---------- 4. 음식물 덩어리 + 분자 ---------- */
-    const bolusMat = new THREE.MeshPhysicalMaterial({ color: 0xf1d9a9, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    const bolusMat = new THREE.MeshPhysicalMaterial({ color: 0xf1d9a9, map: bolusTexture('rice'), bumpMap: bolusTexture('rice'), bumpScale: 0.012, roughness: 0.44, clearcoat: 0.55, clearcoatRoughness: 0.3 });
+    SVLReal.useEnv(bolusMat, 0.5);
     const bolusGeo = new THREE.IcosahedronGeometry(0.1, 3);
     (function () { const p = bolusGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = 1 + 0.12 * Math.sin(x * 70 + y * 31) * Math.sin(z * 57 - x * 23); p.setXYZ(i, x * f, y * f, z * f); } bolusGeo.computeVertexNormals(); })();
     const bolus = new THREE.Mesh(bolusGeo, bolusMat);
@@ -1794,6 +2017,30 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
     molMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     molMesh.castShadow = false;
     scene.add(molMesh);
+
+    /* ---------- 효소 입자: 기관마다 다른 소화 효소가 음식물 둘레에서 작용 ---------- */
+    const ENZ_INFO = {
+        mouth: { color: 0xffd166, count: 24 },     // 침 아밀레이스
+        esophagus: { color: 0xffe0b0, count: 6 },
+        stomach: { color: 0xff8a5c, count: 40 },    // 펩신
+        small: { color: 0xc08bff, count: 46 },      // 이자액·쓸개즙
+        colon: { color: 0x9ad6a4, count: 12 }
+    };
+    const ENZ_MAX = 46;
+    const enzPos = new Float32Array(ENZ_MAX * 3), enzCol = new Float32Array(ENZ_MAX * 3), enzPhase = [];
+    for (let i = 0; i < ENZ_MAX; i++) enzPhase.push({ a: Math.random() * 6.28, s: 0.5 + Math.random() * 0.8, r: 0.24 + Math.random() * 0.2, v: Math.random() * 0.4 - 0.2 });
+    const enzGeo = new THREE.BufferGeometry();
+    enzGeo.setAttribute('position', new THREE.BufferAttribute(enzPos, 3).setUsage(THREE.DynamicDrawUsage));
+    enzGeo.setAttribute('color', new THREE.BufferAttribute(enzCol, 3));
+    const enzMat = new THREE.PointsMaterial({
+        size: 0.055, map: SVLReal.glowTexture('rgba(255,255,255,1)', 'rgba(255,214,150,0.8)'),
+        vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false,
+        blending: THREE.AdditiveBlending, sizeAttenuation: true
+    });
+    const enzPoints = new THREE.Points(enzGeo, enzMat);
+    enzPoints.frustumCulled = false;
+    scene.add(enzPoints);
+    const enzColor = new THREE.Color();
 
     const TYPE_INFO = {
         starch: {
@@ -1977,6 +2224,22 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
         }
         molMesh.instanceMatrix.needsUpdate = true;
         if (molMesh.instanceColor) molMesh.instanceColor.needsUpdate = true;
+
+        // 효소 입자: 현재 기관의 효소 색으로 음식물 둘레를 맴돌며 작용한다
+        const einfo = ENZ_INFO[organAt(state.t).key] || ENZ_INFO.small;
+        enzColor.setHex(einfo.color);
+        const enzOn = state.playing ? 1 : 0.4;
+        for (let e = 0; e < ENZ_MAX; e++) {
+            const ph = enzPhase[e], on = e < einfo.count ? enzOn : 0;
+            const a = ph.a + state.time * ph.s * 1.6;
+            const rad2 = ph.r * (0.72 + 0.28 * Math.sin(state.time * 2 + ph.a)) * (0.8 + 0.4 * stomachMix);
+            enzPos[e * 3] = bolusPos.x + Math.cos(a) * rad2;
+            enzPos[e * 3 + 1] = bolusPos.y + Math.sin(a * 1.3) * rad2 * 0.9 + ph.v * 0.25;
+            enzPos[e * 3 + 2] = bolusPos.z + Math.sin(a * 0.8) * rad2 * 0.6;
+            enzCol[e * 3] = enzColor.r * on; enzCol[e * 3 + 1] = enzColor.g * on; enzCol[e * 3 + 2] = enzColor.b * on;
+        }
+        enzGeo.attributes.position.needsUpdate = true;
+        enzGeo.attributes.color.needsUpdate = true;
     }
 
     function updateHUD(counts) {
@@ -2063,6 +2326,8 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
         });
         document.getElementById('val-food').textContent = FOODS[f].name;
         document.getElementById('food-note').textContent = FOODS[f].note;
+        const bt = bolusTexture(f);
+        bolusMat.map = bt; bolusMat.bumpMap = bt; bolusMat.needsUpdate = true;
         buildMolecules();
         resetJourney();
     }

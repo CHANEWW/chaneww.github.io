@@ -15,6 +15,7 @@
     <!-- Three.js 및 OrbitControls 로컬 라이브러리 -->
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -688,7 +689,7 @@
         scene.background = new THREE.Color(0xf2f5fa);
 
         const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(0, 8, 28);
+        camera.position.set(-1.2, 0.6, fitDist(38));
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -697,13 +698,18 @@
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.localClippingEnabled = true;
         container.appendChild(renderer.domElement);
+        if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
+        function fitDist(base) {
+            const a = window.innerWidth / Math.max(1, window.innerHeight);
+            return a < 1 ? base * Math.min(2.2, 1.08 / a) : base;
+        }
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
         controls.minDistance = 5;
         controls.maxDistance = 80;
-        controls.target.set(0, 0, 0);
+        controls.target.set(-1.2, -3.0, 0);
 
         /* ---------- 조명 설정 ---------- */
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.82);
@@ -899,13 +905,117 @@
     }
     const C_ART = new THREE.Color(0xd6332c), C_VEN = new THREE.Color(0x7d3f9a);
 
+    /* ===== 사실적 조직 텍스처 (절차적 캔버스 · 이미지 파일 없이) ===== */
+    // 사구체 모세혈관: 창(구멍)이 숭숭 뚫린 내피 — 붉은 혈관 벽에 작은 구멍이 보인다
+    const glomTex = (function () {
+        const W = 256, H = 256, n = SVLReal.noise(W, H, [[8, 0.4], [26, 0.3], [80, 0.3]], 13);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 226 + (v - 0.5) * 22;
+            return [k, k * 0.94, k * 0.94];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 900; i++) {                    // 내피세포 창(펜스트라)
+            const x = rnd() * W, y = rnd() * H, rad = rr(0.8, 2.1);
+            g.fillStyle = 'rgba(90,16,20,0.5)';
+            g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+            g.fillStyle = 'rgba(255,240,235,0.35)';
+            g.beginPath(); g.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.5, 0, 7); g.fill();
+        }
+        for (let i = 0; i < 40; i++) {                    // 내피세포 경계
+            g.strokeStyle = 'rgba(120,26,30,0.18)'; g.lineWidth = rr(0.6, 1.3);
+            const x = rnd() * W, y = rnd() * H, a = rnd() * 6.28, l = rr(14, 40);
+            g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5 + rr(-8, 8), x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+        }
+        return SVLReal.tex(cv, 3, 3);
+    })();
+    // 세뇨관 상피: 한 층의 세포가 타일처럼 맞물린 표면 + 촘촘한 미세융모(솔가장자리)
+    const tubuleTex = (function () {
+        const W = 256, H = 256, n = SVLReal.noise(W, H, [[10, 0.35], [34, 0.35], [90, 0.3]], 47);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 236 + (v - 0.5) * 20;
+            return [k, k * 0.97, k * 0.9];
+        });
+        const g = cv.getContext('2d');
+        const cw = 32, chh = 26;
+        for (let r = -1; r * chh < H + chh; r++) {
+            for (let c = -1; c * cw < W + cw; c++) {
+                const cx = c * cw + (r % 2 ? cw / 2 : 0) + rr(-3, 3), cy = r * chh + rr(-2, 2);
+                g.strokeStyle = 'rgba(150,120,80,0.22)'; g.lineWidth = 1.4;
+                g.beginPath();
+                for (let i = 0; i < 6; i++) {
+                    const a = i * Math.PI / 3 + rr(-0.15, 0.15);
+                    const px = cx + Math.cos(a) * cw * 0.52, py = cy + Math.sin(a) * chh * 0.52;
+                    if (i) g.lineTo(px, py); else g.moveTo(px, py);
+                }
+                g.closePath(); g.stroke();
+                g.fillStyle = 'rgba(255,252,236,' + rr(0.1, 0.3).toFixed(2) + ')'; g.fill();
+            }
+        }
+        for (let i = 0; i < 700; i++) {                    // 미세융모(솔가장자리)의 가는 결
+            g.strokeStyle = 'rgba(160,130,90,' + rr(0.05, 0.14).toFixed(2) + ')'; g.lineWidth = 0.7;
+            const x = rnd() * W, y = rnd() * H;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-2, 2), y + rr(4, 9)); g.stroke();
+        }
+        return SVLReal.tex(cv, 4, 2);
+    })();
+    // 보먼주머니 안쪽: 발세포(포도새포)의 발돌기가 별 모양으로 감싼 결
+    const podocyteTex = (function () {
+        const W = 256, H = 256;
+        const cv = SVLReal.paint(W, H, () => [250, 232, 178]);
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 46; i++) {
+            const x = rnd() * W, y = rnd() * H, rad = rr(9, 16);
+            g.fillStyle = 'rgba(226,196,120,0.35)';
+            g.beginPath(); g.arc(x, y, rad * 0.5, 0, 7); g.fill();
+            g.strokeStyle = 'rgba(186,150,80,0.3)'; g.lineWidth = 1.2;
+            for (let k = 0; k < 7; k++) {                    // 발돌기
+                const a = k / 7 * 6.28 + rr(-0.2, 0.2);
+                g.beginPath(); g.moveTo(x, y);
+                g.quadraticCurveTo(x + Math.cos(a) * rad * 0.6, y + Math.sin(a) * rad * 0.6 + rr(-3, 3), x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+                g.stroke();
+            }
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 콩팥 겉질: 사구체가 박혀 있는 과립 모양 결 (겉질 쪽만)
+    const cortexTex = (function () {
+        const W = 512, H = 512, n = SVLReal.noise(W, H, [[6, 0.4], [24, 0.35], [80, 0.25]], 71);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 214 + (v - 0.5) * 30;
+            return [k, k * 0.52, k * 0.5];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 520; i++) {                    // 과립(사구체·세뇨관 단면)
+            const x = rnd() * W, y = rnd() * H, rad = rr(2.5, 6.5);
+            const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 0.4, x, y, rad);
+            gr.addColorStop(0, 'rgba(255,214,204,0.5)'); gr.addColorStop(0.65, 'rgba(190,90,86,0.35)'); gr.addColorStop(1, 'rgba(110,30,30,0.4)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
+    // 콩팥 피막: 섬유질이 평행하게 흐르는 얇고 매끈한 막
+    const capsuleFibreTex = (function () {
+        const W = 512, H = 256, n = SVLReal.noise(W, H, [[5, 0.35], [30, 0.35], [120, 0.3]], 19);
+        const cv = SVLReal.paint(W, H, (x, y) => {
+            const v = n[y * W + x], k = 236 + (v - 0.5) * 24;
+            return [k, k * 0.9, k * 0.87];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 260; i++) {
+            g.strokeStyle = 'rgba(150,60,50,' + rr(0.05, 0.16).toFixed(2) + ')'; g.lineWidth = rr(0.6, 1.8);
+            const y = rnd() * H;
+            g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.35, y + rr(-5, 5), W * 0.7, y + rr(-5, 5), W, y + rr(-3, 3)); g.stroke();
+        }
+        return SVLReal.tex(cv, 2, 1);
+    })();
+
         /* ============================================================
            1. 네프론 3D 상세 모델 구축 (사실적인 형태)
            ============================================================ */
         const G0 = new THREE.Vector3(-6, 4, 0);        // 토리 중심
         // (1) 토리(사구체): 가는 모세혈관이 수십 번 고리를 만들며 뭉친 덩어리
         const glomerulusGroup = new THREE.Group();
-        const glomMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+        const glomMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: glomTex, bumpMap: glomTex, bumpScale: 0.0015, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.16 }), 0.55);
         (function buildTuft() {
             const loops = [];
             const inP = V3(-6.3, 4.6, 0.1), outP = V3(-5.7, 4.6, -0.1);
@@ -929,12 +1039,12 @@
         nephronGroup.add(glomerulusGroup);
 
         // (2) 보먼주머니: 혈관이 드나드는 위쪽(혈관극)이 열린 두 겹의 컵, 아래쪽(요극)에서 세뇨관이 시작
-        const bowmanMat = new THREE.MeshPhysicalMaterial({ color: 0xf7e7a8, transparent: true, opacity: 0.4, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+        const bowmanMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf7e7a8, map: podocyteTex, transparent: true, opacity: 0.42, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, depthWrite: false }), 0.9);
         const bowman = new THREE.Mesh(new THREE.SphereGeometry(2.35, 40, 28, 0, Math.PI * 2, Math.PI * 0.2, Math.PI * 0.8), bowmanMat);
         bowman.position.copy(G0);
         bowman.renderOrder = 3;
         nephronGroup.add(bowman);
-        const bowmanInner = new THREE.Mesh(new THREE.SphereGeometry(1.75, 32, 22, 0, Math.PI * 2, Math.PI * 0.24, Math.PI * 0.76), new THREE.MeshPhysicalMaterial({ color: 0xf3c9b4, transparent: true, opacity: 0.22, roughness: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+        const bowmanInner = new THREE.Mesh(new THREE.SphereGeometry(1.75, 32, 22, 0, Math.PI * 2, Math.PI * 0.24, Math.PI * 0.76), SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf3c9b4, map: podocyteTex, bumpMap: podocyteTex, bumpScale: 0.003, transparent: true, opacity: 0.26, roughness: 0.28, clearcoat: 0.8, side: THREE.DoubleSide, depthWrite: false }), 0.35));
         bowmanInner.position.copy(G0);
         bowmanInner.renderOrder = 2;
         nephronGroup.add(bowmanInner);
@@ -944,7 +1054,7 @@
         const arteryOutPts = [V3(-5.7, 4.6, -0.1), V3(-4.8, 5.6, -0.6), V3(-3, 5.0, -1.2), V3(-1, 3.8, -1.5)];
         const arteryCurveOut = new THREE.CatmullRomCurve3(arteryOutPts);
         const muscleTex = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(120,20,20,0.25)'; g.lineWidth = 2; for (let x = 0; x < w; x += 7) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 3, h); g.stroke(); } }, [6, 1]);
-        const arterioleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: muscleTex, roughness: 0.3, clearcoat: 0.8 });
+        const arterioleMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: muscleTex, bumpMap: muscleTex, bumpScale: 0.002, roughness: 0.3, clearcoat: 0.85 }), 0.55);
         const arteryIn = new THREE.Mesh(tubeGeo(arteryCurveIn, 0.55, { rad: 16, rFn: u => 1 - 0.35 * u, colorAt: (u, c) => c.copy(C_ART) }), arterioleMat);
         nephronGroup.add(arteryIn);
         const arteryOut = new THREE.Mesh(tubeGeo(arteryCurveOut, 0.36, { rad: 14, colorAt: (u, c) => c.copy(new THREE.Color(0xc0303a)) }), arterioleMat);
@@ -962,7 +1072,7 @@
             g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
             for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(200,150,60,' + rr(0.05, 0.16).toFixed(2) + ')'; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, rr(4, 10), rr(2, 5), 0, 0, 7); g.fill(); }
         }, [18, 2]);
-        const tubuleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: flowTex, transparent: true, opacity: 0.66, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.15, side: THREE.DoubleSide, depthWrite: false });
+        const tubuleMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: tubuleTex, bumpMap: tubuleTex, bumpScale: 0.003, transparent: true, opacity: 0.72, roughness: 0.24, clearcoat: 0.95, clearcoatRoughness: 0.12, side: THREE.DoubleSide, depthWrite: false }), 0.5);
         const segInfo = (u, c) => {          // 구간별 굵기·색: 근위(굵음) / 가는 내림부 / 굵은 오름부 / 원위
             if (c.y < -1.0 && c.x < 0.35) return [0.3, 0xf6e7b0];
             if (c.y < -1.0) return [0.44, 0xf2d08a];
@@ -984,7 +1094,7 @@
         let capCurve = capFrom(0.22), bestHop = 1e9;
         const tub45 = tubuleCurve.getPointAt(0.45);
         for (let a = 0.0; a <= 0.45; a += 0.015) { const c = capFrom(a), d = c.getPointAt(0.40).distanceTo(tub45); if (d < bestHop) { bestHop = d; capCurve = c; } }
-        const capMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.35, clearcoat: 0.6, transparent: true, opacity: state.capAlpha });
+        const capMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: glomTex, bumpMap: glomTex, bumpScale: 0.0015, roughness: 0.33, clearcoat: 0.7, transparent: true, opacity: state.capAlpha }), 0.5);
         (function buildCapNet() {
             const parts = [tubeGeo(capCurve, 0.3, { rad: 10, density: 6, colorAt: (u, c) => c.copy(C_ART).lerp(C_VEN, sstep(0.05, 0.9, u)) })];
             const T = new THREE.Vector3(), N1 = new THREE.Vector3(), N2 = new THREE.Vector3(), P = new THREE.Vector3();
@@ -1006,7 +1116,7 @@
 
         // (6) 집합관: 여러 네프론의 원위 세뇨관이 모여 아래로 굵어지며 콩팥 깔때기로
         const ductCurve = new THREE.CatmullRomCurve3([V3(7.0, 6.0, 0.0), V3(7.0, 2.2, 0.0), V3(7.2, -4.0, 0.0), V3(7.5, -9.0, 0.0), V3(8.0, -12.0, 0.2)]);
-        const ductMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: flowTex, roughness: 0.3, clearcoat: 0.8, transparent: true, opacity: 0.78, depthWrite: false });
+        const ductMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: tubuleTex, bumpMap: tubuleTex, bumpScale: 0.002, roughness: 0.3, clearcoat: 0.8, transparent: true, opacity: 0.82, depthWrite: false }), 0.45);
         const duct = new THREE.Mesh(mergeGeos([
             tubeGeo(ductCurve, 0.75, { rad: 18, density: 6, rFn: u => 0.85 + 0.5 * u, colorAt: (u, c) => c.setHex(0xd9a743) }),
             tubeGeo([V3(10.5, 5.2, 0.8), V3(8.6, 4.2, 0.4), V3(7.2, 3.6, 0.1)], 0.34, { rad: 10, colorAt: (u, c) => c.setHex(0xeec070) }),
@@ -1096,7 +1206,7 @@
             g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
             for (let i = 0; i < 1200; i++) { g.fillStyle = 'rgba(120,30,30,' + rr(0.03, 0.1).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(2, 9), 0, 7); g.fill(); }
         }, [2, 2]);
-        const kidneyMat = new THREE.MeshPhysicalMaterial({ color: 0x8e2a26, map: capsuleTex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.18, clippingPlanes: kidneyClip, side: THREE.DoubleSide });
+        const kidneyMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0x862824, map: capsuleFibreTex, bumpMap: capsuleFibreTex, bumpScale: 0.008, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.14, clippingPlanes: kidneyClip, side: THREE.DoubleSide }), 0.6);
         const kidneyMesh = new THREE.Mesh(sphericalUV(surfaceNets(sdKidney, [-7.2, -11.6, -4.8], [9.2, 10.8, 4.8], LOW_TIER ? 0.32 : 0.22), V3(1, -0.4, 0), 22), kidneyMat);
         kidneyGroup.add(kidneyMesh);
 
@@ -1148,19 +1258,19 @@
             g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
             return g;
         })();
-        const section = new THREE.Mesh(secGeo, new THREE.MeshPhysicalMaterial({ map: sectionTex, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.3 }));
+        const section = new THREE.Mesh(secGeo, SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ map: sectionTex, roughness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.28 }), 0.22));
         section.position.z = 0.01;
         kidneyGroup.add(section);
 
         // 콩팥 동맥(빨강)·정맥(보라) · 콩팥 깔때기 → 오줌관(수뇨관)
-        const vesselMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.28, clearcoat: 0.9 });
+        const vesselMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, map: muscleTex, bumpMap: muscleTex, bumpScale: 0.002, roughness: 0.26, clearcoat: 0.95, clearcoatRoughness: 0.12 }), 0.55);
         kidneyGroup.add(new THREE.Mesh(mergeGeos([
             tubeGeo([V3(-14, 2.2, -1.2), V3(-9.5, 1.6, -1.0), V3(-6.2, 0.6, -0.9), V3(-4.2, 0.2, -0.8)], 0.75, { rad: 14, colorAt: (u, c) => c.copy(C_ART) }),
             tubeGeo([V3(-14, -0.4, -2.4), V3(-9.5, -0.6, -2.2), V3(-6.2, -1.2, -1.8), V3(-4.2, -1.4, -1.4)], 0.95, { rad: 14, colorAt: (u, c) => c.copy(C_VEN) })
         ]), vesselMat));
         const ureterCurve = new THREE.CatmullRomCurve3([V3(-3.9, -2.2, -0.3), V3(-4.6, -5.0, -0.2), V3(-4.4, -9.0, 0.0), V3(-4.0, -14.0, 0.0)]);
         const ureterU = { uT: { value: 0 } };
-        const ureterMat = new THREE.MeshPhysicalMaterial({ color: 0xf2dfa0, roughness: 0.3, clearcoat: 0.8, transparent: true, opacity: 0.9 });
+        const ureterMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf2dfa0, map: tubuleTex, bumpMap: tubuleTex, bumpScale: 0.002, roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.16, transparent: true, opacity: 0.9 }), 0.5);
         ureterMat.onBeforeCompile = (sh) => {            // 오줌관의 꿈틀운동: 고리 모양 수축이 아래로 내려간다
             sh.uniforms.uT = ureterU.uT;
             sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>',
@@ -1170,7 +1280,7 @@
         const ureter = new THREE.Mesh(ureterGeo, ureterMat);
         kidneyGroup.add(ureter);
         // 깔때기에서 오줌관으로 흘러가는 오줌 방울
-        const urineMat = new THREE.MeshPhysicalMaterial({ color: 0xf5d547, roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.9 });
+        const urineMat = SVLReal.useEnv(new THREE.MeshPhysicalMaterial({ color: 0xf5d547, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.9 }), 0.7);
         const urineDrops = [];
         for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), urineMat); kidneyGroup.add(m); urineDrops.push({ m, ph: i / 14 }); }
         const urinePath = new THREE.CatmullRomCurve3([V3(-1.6, 3.2, 0.3), V3(-3.0, 0.8, 0.3), V3(-3.8, -1.6, 0.2), V3(-4.6, -5.0, -0.2), V3(-4.4, -9.0, 0.0), V3(-4.0, -14.0, 0.0)]);
@@ -1348,8 +1458,8 @@
                 $('tabModeKidney').classList.remove('active');
                 $('valPhase').textContent = '여과·재흡수 (네프론)';
                 $('centerTooltip').textContent = '💡 마우스 드래그로 3D 네프론을 회전하고 휠로 확대·축소해 보세요.';
-                controls.target.set(0, 0, 0);
-                camera.position.set(0, 8, 28);
+                controls.target.set(-1.2, -3.0, 0);
+                camera.position.set(-1.2, 0.6, fitDist(38));
             } else {
                 nephronGroup.visible = false;
                 kidneyGroup.visible = true;
@@ -1357,8 +1467,8 @@
                 $('tabModeNephron').classList.remove('active');
                 $('valPhase').textContent = '겉질·속질·깔때기 (콩팥)';
                 $('centerTooltip').textContent = '💡 콩팥 단면의 겉질(피질), 속질(수질), 깔때기를 관찰해 보세요.';
-                controls.target.set(0, 0, 0);
-                camera.position.set(0, 2, 32);
+                controls.target.set(0, -0.6, 0);
+                camera.position.set(0, 0.2, fitDist(34));
             }
         }
 
@@ -1433,14 +1543,14 @@
             $('txtCapAlpha').textContent = '70%';
             document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
             document.querySelector('[data-filter="all"]').classList.add('active');
-            camera.position.set(0, 8, 28);
-            controls.target.set(0, 0, 0);
+            camera.position.set(-1.2, 0.6, fitDist(38));
+            controls.target.set(-1.2, -3.0, 0);
             controls.update();
         });
 
         $('btnAlign').addEventListener('click', () => {
-            camera.position.set(0, 4, 26);
-            controls.target.set(0, 0, 0);
+            camera.position.set(0, 0.2, fitDist(34));
+            controls.target.set(0, -0.6, 0);
             controls.update();
         });
 

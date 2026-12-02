@@ -15,6 +15,7 @@
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <link rel="stylesheet" href="../../common/qr-modal.css">
     <link rel="stylesheet" href="../../common/ui-layout.css">
     <style>
@@ -670,7 +671,7 @@
         animal: { dist: [18.5, 15.0, 11.0, 7.8], target: new THREE.Vector3(0, 0.1, 0) },
         plant: { dist: [20.5, 16.5, 12.0, 8.6], target: new THREE.Vector3(0, 0, 0) }
     };
-    const VIEW_DIR = new THREE.Vector3(0.26, 0.36, 1).normalize();
+    const VIEW_DIR = new THREE.Vector3(0, 0.16, 1).normalize();
 
     /* 세로로 긴 화면(휴대폰)에서는 가로 화각이 좁아지므로 카메라를 더 멀리 둔다 */
     function aspectFactor() {
@@ -711,10 +712,11 @@
     /* ============================================================
        3. 공통 재질 · 라벨
        ============================================================ */
-    function matStd(color, opts) {             // 젖은 막처럼 은은한 광택
-        return new THREE.MeshPhysicalMaterial(Object.assign({
+    function matStd(color, opts) {             // 젖은 막처럼 은은한 광택 + 스튜디오 환경 반사
+        const m = new THREE.MeshPhysicalMaterial(Object.assign({
             color: color, roughness: 0.42, metalness: 0.02, clearcoat: 0.6, clearcoatRoughness: 0.3
         }, opts || {}));
+        return (window.SVLReal ? SVLReal.useEnv(m, 0.45) : m);
     }
     let organSeed = 3;
     const orand = function () { organSeed = (organSeed * 16807) % 2147483647; return organSeed / 2147483647; };
@@ -745,6 +747,58 @@
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
         for (let i = 0; i < 1600; i++) { g.fillStyle = 'rgba(60,20,110,' + (0.05 + orand() * 0.18).toFixed(2) + ')'; g.beginPath(); g.arc(orand() * 256, orand() * 256, 1 + orand() * 4, 0, 7); g.fill(); }
         const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    })();
+
+    /* ===== 막·벽 표면 텍스처 (절차적 캔버스) ===== */
+    const rr = function (a, b) { return a + (b - a) * orand(); };
+    const rnd = function () { return orand(); };
+    // 세포막 인지질 이중충: 작은 머리(친수성)가 촘촘히 박힌 표면
+    const lipidTex = (function () {
+        const W = 256, H = 256;
+        const cv = SVLReal.paint(W, H, function () { return [238, 247, 255]; });
+        const g = cv.getContext('2d');
+        for (let r = 0; r < 32; r++) {
+            for (let c = 0; c < 32; c++) {
+                const x = c * 8 + (r % 2 ? 4 : 0), y = r * 8;
+                const gr = g.createRadialGradient(x - 0.8, y - 0.8, 0.4, x, y, 3.2);
+                gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+                gr.addColorStop(0.65, 'rgba(198,226,248,0.5)');
+                gr.addColorStop(1, 'rgba(116,168,214,0.38)');
+                g.fillStyle = gr; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill();
+            }
+        }
+        return SVLReal.tex(cv, 5, 5);
+    })();
+    // 식물 세포벽: 셀룰로스 섬유가 가로세로로 엮인 직조 무늬
+    const wallTex = (function () {
+        const W = 256, H = 256, n = SVLReal.noise(W, H, [[12, 0.35], [40, 0.35], [110, 0.3]], 61);
+        const cv = SVLReal.paint(W, H, function (x, y) {
+            const v = n[y * W + x], k = 222 + (v - 0.5) * 26;
+            return [k * 0.84, k, k * 0.82];
+        });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 130; i++) {                       // 가로 섬유
+            g.strokeStyle = 'rgba(70,150,90,' + rr(0.08, 0.24).toFixed(2) + ')'; g.lineWidth = rr(1, 2.6);
+            const y = rnd() * H; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(W * 0.3, y + rr(-3, 3), W * 0.7, y + rr(-3, 3), W, y); g.stroke();
+        }
+        for (let i = 0; i < 60; i++) {                        // 세로 섬유 (교차)
+            g.strokeStyle = 'rgba(60,130,80,' + rr(0.05, 0.14).toFixed(2) + ')'; g.lineWidth = rr(0.8, 1.8);
+            const x = rnd() * W; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rr(-3, 3), H * 0.35, x + rr(-3, 3), H * 0.7, x + rr(-2, 2), H); g.stroke();
+        }
+        return SVLReal.tex(cv, 3, 3);
+    })();
+    // 막에 박힌 단백질 과립: 미토콘드리아·리조솜·엽록체 내부 표면
+    const granuleTex = (function () {
+        const W = 128, H = 128;
+        const cv = SVLReal.paint(W, H, function () { return [244, 244, 244]; });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 240; i++) {
+            const x = rnd() * W, y = rnd() * H, rad = rr(1.2, 3.2);
+            const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 0.3, x, y, rad);
+            gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.7, 'rgba(206,206,206,0.5)'); gr.addColorStop(1, 'rgba(140,140,140,0.35)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 3, 3);
     })();
 
     function makeLabelSprite(text, accent) {
@@ -802,21 +856,21 @@
         // 핵질 (염색질이 흩어진 알갱이 무늬)
         const body = new THREE.Mesh(
             bumpySphere(radius, 40, 0.025, 3.2),
-            matStd(0x8b5cf6, { map: chromTex, transparent: true, opacity: 0.8, roughness: 0.4 })
+            matStd(0x8b5cf6, { map: chromTex, bumpMap: chromTex, bumpScale: 0.008, transparent: true, opacity: 0.82, roughness: 0.38, clearcoat: 0.9, clearcoatRoughness: 0.2 })
         );
         g.add(body);
 
         // 핵막 (두 겹 막, 살짝 울퉁불퉁)
         const envelope = new THREE.Mesh(
             bumpySphere(radius * 1.035, 40, 0.02, 2.6),
-            matStd(0x6d28d9, { transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1 })
+            matStd(0x6d28d9, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.006, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.08 })
         );
         g.add(envelope);
 
         // 인 (빽빽한 덩어리)
         const nucleolus = new THREE.Mesh(
             bumpySphere(radius * 0.36, 24, 0.12, 9),
-            matStd(0x4c1d95, { roughness: 0.5 })
+            matStd(0x4c1d95, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.01, roughness: 0.46, clearcoat: 0.8 })
         );
         nucleolus.position.set(radius * 0.3, -radius * 0.18, radius * 0.2);
         g.add(nucleolus);
@@ -855,14 +909,14 @@
         // 바깥막 (매끈한 캡슐, 반투명)
         const body = new THREE.Mesh(
             capsuleGeo(1.05, 0.38, 30),
-            matStd(0xf97316, { transparent: true, opacity: 0.42, roughness: 0.3, depthWrite: false, clearcoat: 1 })
+            matStd(0xf97316, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.004, transparent: true, opacity: 0.44, roughness: 0.28, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.1 })
         );
         g.add(body);
         // 기질 (안쪽)
-        const matrix = new THREE.Mesh(capsuleGeo(0.98, 0.33, 24), matStd(0xfdba74, { transparent: true, opacity: 0.35, roughness: 0.5, depthWrite: false }));
+        const matrix = new THREE.Mesh(capsuleGeo(0.98, 0.33, 24), matStd(0xfdba74, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.003, transparent: true, opacity: 0.35, roughness: 0.5, depthWrite: false }));
         g.add(matrix);
         // 크리스타: 안쪽 막이 선반처럼 번갈아 접혀 들어간 주름
-        const cristaMat = matStd(0xea580c, { roughness: 0.45, side: THREE.DoubleSide });
+        const cristaMat = matStd(0xea580c, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.004, roughness: 0.42, side: THREE.DoubleSide });
         for (let i = 0; i < 7; i++) {
             const x = -0.58 + i * 0.19, side = i % 2 ? 1 : -1;
             const shelf = new THREE.BoxGeometry(0.035, 0.42, 0.5, 1, 8, 8);
@@ -907,7 +961,7 @@
         nest.scale.setScalar(k * (o.scale || 1));
         wrap.add(nest);
 
-        const mat = matStd(0x22d3ee, { transparent: true, opacity: 0.96, roughness: 0.5, side: THREE.DoubleSide });
+        const mat = matStd(0x22d3ee, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.005, transparent: true, opacity: 0.96, roughness: 0.46, clearcoat: 0.9, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
         const dotMat = matStd(0x0e7490, { roughness: 0.6 });
         const neckMat = matStd(0x06b6d4, { transparent: true, opacity: 0.95, roughness: 0.45 });
 
@@ -983,8 +1037,8 @@
     /* 골지체: 납작한 주머니(시스터나)를 팬케이크처럼 겹겹이 쌓은 모양 */
     function buildGolgi(scale) {
         const g = new THREE.Group();
-        const mat = matStd(0xf472b6, { transparent: true, opacity: 0.93, roughness: 0.42 });
-        const capMat = matStd(0xdb2777, { transparent: true, opacity: 0.93, roughness: 0.45 });
+        const mat = matStd(0xf472b6, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.004, transparent: true, opacity: 0.93, roughness: 0.4, clearcoat: 0.95, clearcoatRoughness: 0.18 });
+        const capMat = matStd(0xdb2777, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.004, transparent: true, opacity: 0.93, roughness: 0.42, clearcoat: 0.95 });
         const LAYERS = 5;
         for (let i = 0; i < LAYERS; i++) {
             const k = i / (LAYERS - 1);
@@ -1018,7 +1072,7 @@
         const g = new THREE.Group();
         const body = new THREE.Mesh(
             bumpySphere(0.4, 28, 0.05, 11),
-            matStd(0xa855f7, { transparent: true, opacity: 0.85, roughness: 0.35, clearcoat: 1 })
+            matStd(0xa855f7, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.006, transparent: true, opacity: 0.85, roughness: 0.33, clearcoat: 1, clearcoatRoughness: 0.14 })
         );
         g.add(body);
         const granMat = matStd(0xfbbf24, { roughness: 0.4 });
@@ -1087,7 +1141,7 @@
         // 두 겹 막의 렌즈 모양 몸체
         const body = new THREE.Mesh(
             bumpySphere(0.62, 32, 0.015, 4),
-            matStd(0x22c55e, { transparent: true, opacity: 0.32, roughness: 0.3, depthWrite: false, clearcoat: 1 })
+            matStd(0x22c55e, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.005, transparent: true, opacity: 0.34, roughness: 0.28, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.12 })
         );
         body.scale.set(1.72, 0.94, 1.14);
         g.add(body);
@@ -1096,7 +1150,7 @@
         g.add(stroma);
 
         // 그라나: 동전처럼 쌓인 틸라코이드 더미
-        const discMat = matStd(0x166534, { roughness: 0.42 });
+        const discMat = matStd(0x166534, { map: granuleTex, bumpMap: granuleTex, bumpScale: 0.003, roughness: 0.4, clearcoat: 0.85 });
         const discGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.034, 22);
         for (let s2 = 0; s2 < 5; s2++) {
             const px = -0.7 + s2 * 0.35, pz = (s2 % 2 ? 0.22 : -0.22);
@@ -1180,8 +1234,8 @@
         const phiLen = Math.PI * 1.5;
 
         const membraneMat = matStd(0x38bdf8, {
-            transparent: true, opacity: 0.17, roughness: 0.2, metalness: 0.05,
-            side: THREE.DoubleSide, depthWrite: false
+            map: lipidTex, bumpMap: lipidTex, bumpScale: 0.004, transparent: true, opacity: 0.2, roughness: 0.18, metalness: 0.05,
+            clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, depthWrite: false
         });
         const geoFull = new THREE.SphereGeometry(R, 64, 44);
         const geoCut = new THREE.SphereGeometry(R, 64, 44, phiStart, phiLen);
@@ -1292,8 +1346,8 @@
 
         // 세포벽
         const wallMat = matStd(0x22c55e, {
-            transparent: true, opacity: 0.12, roughness: 0.5,
-            side: THREE.DoubleSide, depthWrite: false
+            map: wallTex, bumpMap: wallTex, bumpScale: 0.01, transparent: true, opacity: 0.16, roughness: 0.48,
+            clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide, depthWrite: false
         });
         const wall = buildBoxFaces(W, H, D, wallMat);
         const wallGroup = new THREE.Group();
@@ -1308,8 +1362,8 @@
 
         // 세포막 (세포벽 안쪽)
         const memMat = matStd(0x38bdf8, {
-            transparent: true, opacity: 0.09, roughness: 0.35,
-            side: THREE.DoubleSide, depthWrite: false
+            map: lipidTex, bumpMap: lipidTex, bumpScale: 0.003, transparent: true, opacity: 0.12, roughness: 0.32,
+            clearcoat: 0.9, clearcoatRoughness: 0.15, side: THREE.DoubleSide, depthWrite: false
         });
         const mem = buildBoxFaces(W - 0.42, H - 0.42, D - 0.42, memMat);
         const memGroup = new THREE.Group();
@@ -1417,12 +1471,13 @@
 
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
-        camera.position.set(0, 6.0, 17.5);
+        camera.position.set(0, 3.05, 18.5);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         container.appendChild(renderer.domElement);
+        if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
         controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;

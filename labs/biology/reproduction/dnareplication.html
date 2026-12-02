@@ -15,6 +15,7 @@
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <link rel="stylesheet" href="../../common/qr-modal.css">
     <link rel="stylesheet" href="../../common/ui-layout.css">
     <style>
@@ -758,10 +759,54 @@
     }
 
     function matStd(color, opts) {
-        return new THREE.MeshPhysicalMaterial(Object.assign({
+        const m = new THREE.MeshPhysicalMaterial(Object.assign({
             color: color, roughness: 0.32, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.18
         }, opts || {}));
+        return (window.SVLReal ? SVLReal.useEnv(m, 0.6) : m);
     }
+
+    /* ===== 사실적 표면 텍스처 (절차적 캔버스) ===== */
+    const texRnd = SVLReal.rng(407), texRr = function (a, b) { return a + (b - a) * texRnd(); };
+    // 당-인산 골격: 리보스 고리와 인산이 번갈아 붙은 매끈한 사슬 표면
+    const backboneTex = (function () {
+        const W = 128, H = 64;
+        const cv = SVLReal.paint(W, H, function () { return [244, 248, 252]; });
+        const g = cv.getContext('2d');
+        for (let x = 0; x < W; x += 16) {                 // 당(리보스) 마디
+            const gr = g.createRadialGradient(x + 8, H / 2, 1, x + 8, H / 2, 9);
+            gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.7, 'rgba(206,220,235,0.45)'); gr.addColorStop(1, 'rgba(160,180,200,0.25)');
+            g.fillStyle = gr; g.beginPath(); g.ellipse(x + 8, H / 2, 7, 9, 0, 0, 7); g.fill();
+            g.strokeStyle = 'rgba(150,172,196,0.35)'; g.lineWidth = 1.2;
+            g.beginPath(); g.ellipse(x + 8, H / 2, 7, 9, 0, 0, 7); g.stroke();
+        }
+        return SVLReal.tex(cv, 1, 1);
+    })();
+    // 단백질(효소) 표면: 알갱이가 뭉쳐 오돌토돌한 구형 단백질 결
+    const proteinTex = (function () {
+        const W = 256, H = 256;
+        const cv = SVLReal.paint(W, H, function () { return [246, 246, 246]; });
+        const g = cv.getContext('2d');
+        for (let i = 0; i < 420; i++) {
+            const x = texRnd() * W, y = texRnd() * H, rad = texRr(2, 7);
+            const gr = g.createRadialGradient(x - rad * 0.3, y - rad * 0.35, 0.4, x, y, rad);
+            gr.addColorStop(0, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.65, 'rgba(212,212,212,0.45)'); gr.addColorStop(1, 'rgba(150,150,150,0.35)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 3, 3);
+    })();
+    // 염기 고리: 퓨린·피리미딘 고리의 평평한 면 무늬
+    const baseTex = (function () {
+        const W = 128, H = 128;
+        const cv = SVLReal.paint(W, H, function () { return [250, 250, 250]; });
+        const g = cv.getContext('2d');
+        g.strokeStyle = 'rgba(150,150,150,0.35)'; g.lineWidth = 2;
+        for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W / 2, H / 2, 18 + i * 14, 0, 7); g.stroke(); }
+        for (let i = 0; i < 60; i++) {
+            g.fillStyle = 'rgba(140,140,140,0.08)';
+            g.beginPath(); g.arc(texRnd() * W, texRnd() * H, texRr(1, 3), 0, 7); g.fill();
+        }
+        return SVLReal.tex(cv, 2, 2);
+    })();
 
     /* ============================================================
        4. 기하 배치 유틸
@@ -796,9 +841,9 @@
         const R = CFG.radius;
         const T = CFG.inner;
 
-        const matBackA = matStd(COL_A, { emissive: COL_A, emissiveIntensity: 0.2, roughness: 0.3 });
-        const matBackB = matStd(COL_B, { emissive: COL_B, emissiveIntensity: 0.2, roughness: 0.3 });
-        const matBackN = matStd(COL_NEW, { emissive: COL_NEW, emissiveIntensity: 0.25, roughness: 0.34 });
+        const matBackA = matStd(COL_A, { map: backboneTex, bumpMap: backboneTex, bumpScale: 0.002, emissive: COL_A, emissiveIntensity: 0.18, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.1 });
+        const matBackB = matStd(COL_B, { map: backboneTex, bumpMap: backboneTex, bumpScale: 0.002, emissive: COL_B, emissiveIntensity: 0.18, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.1 });
+        const matBackN = matStd(COL_NEW, { map: backboneTex, bumpMap: backboneTex, bumpScale: 0.002, emissive: COL_NEW, emissiveIntensity: 0.24, roughness: 0.3 });
 
         for (let i = 0; i < N; i++) {
             const theta = i * CFG.dTheta;
@@ -818,8 +863,8 @@
             pr.nodeNA = new THREE.Mesh(SPH, matBackN);
             pr.nodeNB = new THREE.Mesh(SPH, matBackN);
 
-            pr.baseA = new THREE.Mesh(BASE, matStd(COL[a], { emissive: COL[a], emissiveIntensity: 0.18, roughness: 0.36 }));
-            pr.baseB = new THREE.Mesh(BASE, matStd(COL[b], { emissive: COL[b], emissiveIntensity: 0.18, roughness: 0.36 }));
+            pr.baseA = new THREE.Mesh(BASE, matStd(COL[a], { map: baseTex, bumpMap: baseTex, bumpScale: 0.0015, emissive: COL[a], emissiveIntensity: 0.16, roughness: 0.32 }));
+            pr.baseB = new THREE.Mesh(BASE, matStd(COL[b], { map: baseTex, bumpMap: baseTex, bumpScale: 0.0015, emissive: COL[b], emissiveIntensity: 0.16, roughness: 0.32 }));
             pr.baseNA = new THREE.Mesh(BASE, matStd(COL[b], {
                 emissive: COL_NEW, emissiveIntensity: 0.32, roughness: 0.36, transparent: true, opacity: 0
             }));
@@ -1038,7 +1083,16 @@
             for (let i = 0; i < blobs.length; i++) { const b = blobs[i]; d = smin(d, Math.hypot(x - b[0], y - b[1], z - b[2]) - b[3], 0.18); }
             return d + 0.035 * Math.sin(x * 9.1 + y * 3.7) * Math.sin(y * 8.3 - z * 5.9) * Math.sin(z * 7.7 + x * 2.3);
         };
-        return new THREE.Mesh(surfaceNets(sdf, bmin, bmax, step), mat);
+        const geo = surfaceNets(sdf, bmin, bmax, step);
+        // 단백질 표면 결을 입힐 평면 UV (부호 거리 함수 메시에는 UV 가 없다)
+        const pa = geo.attributes.position, uvs = new Float32Array(pa.count * 2);
+        const sx = Math.max(0.001, bmax[0] - bmin[0]), sy = Math.max(0.001, bmax[1] - bmin[1]);
+        for (let i = 0; i < pa.count; i++) {
+            uvs[2 * i] = (pa.getX(i) - bmin[0]) / sx;
+            uvs[2 * i + 1] = (pa.getY(i) - bmin[1]) / sy;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        return new THREE.Mesh(geo, mat);
     }
     function buildEnzymes() {
         enzymeGroup = new THREE.Group();
@@ -1046,7 +1100,7 @@
 
         /* 헬리케이스: 이중나선을 감싸고 풀어내는 고리 단백질 */
         helicase = new THREE.Group();
-        const helMat = matStd(COL_HEL, { emissive: COL_HEL, emissiveIntensity: 0.4, roughness: 0.35, metalness: 0.25 });
+        const helMat = matStd(COL_HEL, { map: proteinTex, bumpMap: proteinTex, bumpScale: 0.006, emissive: COL_HEL, emissiveIntensity: 0.34, roughness: 0.34, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.3 });
         // 헬리케이스: 6개의 단백질 소단위가 고리를 이룬 모양 (DNA 가닥을 감싼다)
         const helBlobs = [];
         for (let k = 0; k < 24; k++) {            // 촘촘히 겹친 덩어리로 끊김 없는 고리
@@ -1104,7 +1158,7 @@
 
     function makePolymerase(color, label, accent) {
         const g = new THREE.Group();
-        const mat = matStd(color, { emissive: color, emissiveIntensity: 0.42, roughness: 0.38, metalness: 0.15 });
+        const mat = matStd(color, { map: proteinTex, bumpMap: proteinTex, bumpScale: 0.006, emissive: color, emissiveIntensity: 0.36, roughness: 0.36, metalness: 0.14, clearcoat: 0.65, clearcoatRoughness: 0.3 });
         // DNA 중합효소: 손바닥·손가락·엄지 모양으로 가닥을 감싸 쥐는 단백질
         const body = proteinMesh([
             [0, 0, 0, 0.55], [0.35, 0.2, 0.15, 0.38], [-0.3, 0.12, -0.2, 0.36], [0.1, -0.3, 0.25, 0.32],
@@ -1128,12 +1182,13 @@
 
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
-        camera.position.set(0, 3.5, 26);
+        camera.position.set(0, 1.2, 26.5);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         container.appendChild(renderer.domElement);
+        if (window.SVLReal) { try { SVLReal.init(renderer); } catch (e) { } }
 
         controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -1446,7 +1501,7 @@
         const distV = halfH / Math.tan(vFov / 2);
         const distH = halfW / (Math.tan(vFov / 2) * Math.max(0.42, aspect));
         const dist = Math.max(distV, distH) * 1.02;
-        const dir = new THREE.Vector3(0.32, 0.18, 1).normalize();
+        const dir = new THREE.Vector3(0.06, 0.13, 1).normalize();
         const tgt = new THREE.Vector3(0, 0.2, 0);
         const pos = tgt.clone().addScaledVector(dir, dist);
 
