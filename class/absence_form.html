@@ -66,11 +66,13 @@
   .hw-title{font-size:20px;letter-spacing:.5em}
   .hw-cb{margin-right:6px;font-size:12px}
 }
+#paper svg{display:block;width:100%;height:auto;background:#fff}
 @page{size:A4;margin:0}
 @media print{
   body.wt *{visibility:hidden !important}
   #paper, #paper *{visibility:visible !important}
-  #paper{position:absolute;left:0;top:0;width:210mm;margin:0;padding:0}
+  #paper{position:absolute;left:0;top:0;width:210mm;height:297mm;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#fff}
+  #paper svg{width:210mm;height:297mm}
   .hw{max-width:none;width:210mm;min-height:297mm;padding:16mm 16mm;margin:0;box-shadow:none}
   .hw-t th,.hw-t td,.hw-t th{font-size:12pt}
   .hw-cb{font-size:11pt}
@@ -312,11 +314,105 @@
     function marks(opts, sel) {
         return opts.map(function (o) { return '<span class="hw-cb">' + (o === sel ? '■' : '□') + ' ' + esc(o) + '</span>'; }).join('');
     }
+    /* ---------- 미리보기·인쇄: 한글 양식 조판 좌표를 그대로 쓴 SVG (absence_form_paper.svg) ---------- */
+    var SVGNS = 'http://www.w3.org/2000/svg';
+    var PAPER = null, paperReady = false;
+    /* 값 칸별 글자 속성. adv = 한글 양식 조판에서 읽은 글자 폭(px): h 한글, d 숫자, 그 밖은 글자 그대로 */
+    var CTX = {
+        N: { size: 13.333, bold: false, ratio: 1,    sp: 0,     adv: { d: 7.4, ' ': 6.667, '-': 5.5 } },
+        C: { size: 13.333, bold: true,  ratio: 1,    sp: 0,     adv: { d: 7.4, ' ': 6.667, '-': 5.5 } },
+        P: { size: 16,     bold: true,  ratio: 1,    sp: 0,     adv: { d: 8.8, ' ': 8, '~': 11.2, '(': 4.9, ')': 4.9 } },
+        D: { size: 14.667, bold: true,  ratio: 0.97, sp: -1.53, adv: { d: 7.0, ' ': 6.4, '(': 3.9, ')': 3.9, ':': 2.8 } }
+    };
+    var HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯一-鿿　-〿＀-￯]/;
+    var measureCache = {};
+    function loadPaper() {
+        return fetch('absence_form_paper.svg', { cache: 'no-store' }).then(function (r) {
+            if (!r.ok) throw new Error('paper ' + r.status);
+            return r.text();
+        }).then(function (t) {
+            if (t.indexOf('slot-NAME') < 0) throw new Error('paper format');
+            PAPER = t;
+            $('#paper').innerHTML = t;
+            paperReady = true;
+            render();
+        }).catch(function () { PAPER = null; paperReady = false; render(); });
+    }
+    function famClass(ctx) {
+        var svg = $('#paper svg');
+        return svg.getAttribute(ctx.bold ? 'data-font-bold' : 'data-font-regular');
+    }
+    function natural(ch, ctx) {          /* 그 글꼴로 글자 하나의 실제 폭(브라우저 측정) */
+        var key = (ctx.bold ? 'b' : 'r') + ctx.size + ch;
+        if (measureCache[key] != null) return measureCache[key];
+        var svg = $('#paper svg'), t = document.createElementNS(SVGNS, 'text');
+        t.setAttribute('class', famClass(ctx)); t.setAttribute('font-size', ctx.size);
+        if (ctx.bold) t.setAttribute('font-weight', 'bold');
+        t.setAttribute('visibility', 'hidden'); t.textContent = ch;
+        svg.appendChild(t);
+        var w = 0; try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
+        svg.removeChild(t);
+        return (measureCache[key] = (w > 0 ? w : ctx.size * 0.6));
+    }
+    function advance(ch, ctx) {
+        if (HANGUL.test(ch)) return ctx.size * ctx.ratio + ctx.sp;
+        if (/[0-9]/.test(ch)) return ctx.adv.d;
+        if (ctx.adv[ch] != null) return ctx.adv[ch];
+        return natural(ch, ctx) * ctx.ratio + ctx.sp;
+    }
+    /* 한 칸의 글자를 정렬 기준에 맞춰 글자마다 놓는다 (칸보다 길면 폭을 줄여 넣는다) */
+    function fillSlot(g, str) {
+        while (g.firstChild) g.removeChild(g.firstChild);
+        str = clean(str);
+        var ctx = CTX[g.getAttribute('data-ctx')], align = g.getAttribute('data-align');
+        if (align === 'left') str = str.replace(/^ +/, '');
+        else if (align === 'center') str = str.replace(/^ +| +$/g, '');
+        if (!str.replace(/ /g, '')) return;
+        var chars = Array.from(str), advs = chars.map(function (c) { return advance(c, ctx); });
+        var total = advs.reduce(function (a, b) { return a + b; }, 0);
+        var ax = parseFloat(g.getAttribute('data-x')), ay = parseFloat(g.getAttribute('data-y'));
+        var left = parseFloat(g.getAttribute('data-left')) + 1.9, right = parseFloat(g.getAttribute('data-right')) - 1.9;
+        var avail = align === 'center' ? (right - left) : (align === 'left' ? right - ax : ax - left);
+        var f = total > avail ? avail / total : 1;
+        var x0 = align === 'left' ? ax : (align === 'center' ? ax - total * f / 2 : ax - total * f);
+        var fam = famClass(ctx), x = x0;
+        chars.forEach(function (c, i) {
+            var adv = advs[i] * f;
+            if (c !== ' ') {
+                var t = document.createElementNS(SVGNS, 'text');
+                if (ctx.ratio !== 1) t.setAttribute('transform', 'translate(' + x.toFixed(2) + ',' + ay + ') scale(' + ctx.ratio + ',1)');
+                else { t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', ay); }
+                t.setAttribute('class', fam); t.setAttribute('font-size', ctx.size); t.setAttribute('fill', '#000000');
+                if (ctx.bold) t.setAttribute('font-weight', 'bold');
+                if (/[0-9]/.test(c) || f < 1) {            /* 숫자와 줄여 넣는 글자는 정해진 폭에 맞춘다 */
+                    t.setAttribute('textLength', Math.max(1, (adv / ctx.ratio)).toFixed(3));
+                    t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+                }
+                t.textContent = c;
+                g.appendChild(t);
+            }
+            x += adv;
+        });
+    }
+    function renderSvg(s, d) {
+        var q = function (id) { return document.getElementById('slot-' + id); };
+        fillSlot(q('NAME'), s.name); fillSlot(q('CLASS'), d.classText); fillSlot(q('PHONE'), s.phone);
+        fillSlot(q('REASON'), s.reason); fillSlot(q('PERIOD'), d.periodLine);
+        fillSlot(q('DATE_A'), d.subA); fillSlot(q('GUARDIAN'), d.guardianLine);
+        fillSlot(q('REASON_B'), d.reasonB); fillSlot(q('DATE_B'), d.subB); fillSlot(q('TEACHER_LINE'), d.teacherLine);
+        TYPES.forEach(function (t, i) { q('T' + (i + 1)).textContent = (t === s.type) ? '■' : '□'; });
+        EVID.forEach(function (v, i) {
+            var c = (v === s.evid) ? '■' : '□';
+            q('E' + (i + 1)).textContent = c; q('F' + (i + 1)).textContent = c;
+        });
+    }
     function render() {
         var s = readForm(), d = derive(s);
         var warn = (s.start && s.end && s.end < s.start) ? '종료일이 시작일보다 빠릅니다. 날짜를 다시 확인해 주세요.' : '';
         $('#warn').textContent = warn;
-
+        if (paperReady) renderSvg(s, d); else renderLegacy(s, d);
+    }
+    function renderLegacy(s, d) {
         $('#paper').innerHTML =
         '<div class="hw">' +
           '<div class="hw-head">' +
@@ -504,6 +600,7 @@
         $('#iStart').value = todayYMD();
         $('#iEnd').value = todayYMD();
         render();
+        loadPaper();
 
         $('#f').addEventListener('input', render);
         $('#f').addEventListener('change', render);
