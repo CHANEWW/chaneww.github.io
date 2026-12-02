@@ -260,6 +260,7 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 ```
 
 - 진행률 바: 트랙 `rgba(3,105,161,.16)`, 채움 `linear-gradient(90deg,#38BDF8,#0277B8)`, `width = (i+1)/n*100 + '%'`, `transition:width .5s var(--ease)`. 첫 장은 `이전` 비활성, 마지막 장은 `다음` 비활성.
+- **새 차시·새 템플릿도 동일**: 하단 `이전/다음`에 글자가 들어가면 안 됩니다. 새 차시를 만들 때 `<span class="txt">이전</span>`·`<span class="txt">다음</span>`을 넣지 말고 화살표 아이콘만 두세요(별과 우주 차시에서 빠졌던 규칙).
 - **모든 화면 공통**: `이전/다음`은 글자 없이 46px 원형 화살표 버튼만 씁니다(`.navbtn{padding:0;width:46px;height:46px}`, `.navbtn .txt{display:none}`). 560px 이하에서는 `.sect`도 숨김.
 
 **(4) 전체 보기 모달 + 토스트** — `#overview`(4열 썸네일, 현재 장 강조, `Esc` 닫기), `#toast`(`aria-live="polite"`, 1.8초). 마크업은 기준 슬라이드(`magnetic_field_current_v2_slides.html`) 하단부를 그대로 복사합니다.
