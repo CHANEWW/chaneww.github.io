@@ -15,6 +15,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
 <style>
 
 @font-face {
@@ -442,6 +443,7 @@ window.SVL = (function () {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    if (window.SVLReal) SVLReal.init(renderer);
 
     var controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -468,6 +470,8 @@ window.SVL = (function () {
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 50;
     key.shadow.radius = 3;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.02;
     scene.add(key);
     var fill = new THREE.DirectionalLight(0xffffff, 0.34);
     fill.position.set(-7, 6, -6);
@@ -642,8 +646,9 @@ window.SVL = (function () {
   var simTime = 0;
 
   /* ---------- 지반 + 단면 ---------- */
-  var soilMat = new THREE.MeshStandardMaterial({ color: 0x7d6a58, roughness: 0.97, metalness: 0.02, side: THREE.DoubleSide });
-  var grassMat = new THREE.MeshStandardMaterial({ color: 0x7c9a6a, roughness: 0.95, metalness: 0.02 });
+  var soilMat = SVLReal.rock('mudstone', { color: 0x9a7c5c, repeat: [4, 3], bump: 0.035 });
+  soilMat.side = THREE.DoubleSide;
+  var grassMat = SVLReal.grass({ color: 0x7f9a63, repeat: [3, 3], seed: 19 });
 
   /* 공통 바닥판은 지하 단면을 가리므로 이 실험에서는 숨긴다 */
   scene.traverse(function (o) {
@@ -658,6 +663,36 @@ window.SVL = (function () {
   ground.receiveShadow = true;
   ground.castShadow = true;
   scene.add(ground);
+
+  /* 지반 아래 접지 그림자 — 모형이 하얀 허공에 떠 보이지 않게 */
+  (function addContactShadow() {
+    var sh = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.ShadowMaterial({ color: 0x2a2118, opacity: 0.28 }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = -2.94;
+    sh.receiveShadow = true;
+    scene.add(sh);
+  })();
+
+  /* 화산 주변에 흩어진 화산암 덩어리 (현무암 · 안산암 색) */
+  (function scatterBoulders() {
+    var geo = new THREE.DodecahedronGeometry(1, 0);
+    var mat = SVLReal.rock('basalt', { color: 0x8f867c, bump: 0.05 });
+    var N = 54, inst = new THREE.InstancedMesh(geo, mat, N), dm = new THREE.Object3D(), rnd = SVLReal.rng(21);
+    for (var i = 0; i < N; i++) {
+      /* 단면이 잘린 앞쪽은 비워 두고, 뒤쪽 지반에만 돌을 흘린다 */
+      var a = Math.PI + rnd() * Math.PI, rad = 3.7 + Math.pow(rnd(), 0.7) * 1.65;
+      var s = 0.07 + Math.pow(rnd(), 2) * 0.3;
+      dm.position.set(Math.cos(a) * rad, s * 0.45, Math.sin(a) * rad);
+      dm.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      dm.scale.set(s * (0.8 + rnd() * 0.6), s * (0.55 + rnd() * 0.45), s * (0.8 + rnd() * 0.5));
+      dm.updateMatrix();
+      inst.setMatrixAt(i, dm.matrix);
+      var k = 0.78 + rnd() * 0.34;
+      inst.setColorAt(i, new THREE.Color(k * 1.02, k * 0.98, k * 0.94));
+    }
+    inst.castShadow = true; inst.receiveShadow = true;
+    scene.add(inst);
+  })();
 
   var CW = Math.round(2 * R * PX), CH = Math.round((GH + TOP) * PX);
   var secCv = document.createElement('canvas');
@@ -687,14 +722,7 @@ window.SVL = (function () {
   var coneMesh = null;
 
   /* 화산체 표면 질감 (거친 화산암 · 화산재) */
-  var rockTex = (function () {
-    var cv = document.createElement('canvas'); cv.width = cv.height = 512;
-    var g = cv.getContext('2d');
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512);
-    for (var i = 0; i < 5000; i++) { g.fillStyle = Math.random() < 0.55 ? 'rgba(30,25,20,' + (0.05 + Math.random() * 0.14).toFixed(2) + ')' : 'rgba(255,245,230,' + (0.04 + Math.random() * 0.1).toFixed(2) + ')'; g.beginPath(); g.arc(Math.random() * 512, Math.random() * 512, 0.6 + Math.random() * 3.2, 0, 7); g.fill(); }
-    for (var k = 0; k < 120; k++) { g.strokeStyle = 'rgba(20,15,10,0.12)'; g.lineWidth = 1 + Math.random() * 2; var x = Math.random() * 512; g.beginPath(); g.moveTo(x, 0); for (var y = 0; y < 512; y += 32) g.lineTo(x + Math.sin(y * 0.05 + k) * 6, y); g.stroke(); }
-    var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 2); t.anisotropy = 4; return t;
-  })();
+  var rockTex = SVLReal.rockTexture('tuff', { color: 0xece6da, repeat: [3, 2], seed: 37 });
   var lavaTex = (function () {
     var cv = document.createElement('canvas'); cv.width = 64; cv.height = 256;
     var g = cv.getContext('2d');
@@ -818,6 +846,51 @@ window.SVL = (function () {
   craterGlow.scale.set(1.5, 0.55, 1.0);
   scene.add(craterGlow);
 
+  /* ---------- 화구에서 피어오르는 화산 가스 · 수증기 기둥 ---------- */
+  var plumeGroup = new THREE.Group();
+  scene.add(plumeGroup);
+  var plumeTex = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 96;
+    var g = c.getContext('2d'), gr = g.createRadialGradient(48, 48, 3, 48, 48, 47);
+    gr.addColorStop(0, 'rgba(250,250,248,0.85)');
+    gr.addColorStop(0.5, 'rgba(224,222,218,0.35)');
+    gr.addColorStop(1, 'rgba(210,208,204,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+    return new THREE.CanvasTexture(c);
+  })();
+  var plumes = [];
+  for (var pi = 0; pi < 22; pi++) {
+    var psp = new THREE.Sprite(new THREE.SpriteMaterial({ map: plumeTex, transparent: true, opacity: 0, depthWrite: false }));
+    psp.visible = false;
+    plumeGroup.add(psp);
+    plumes.push({ s: psp, life: 0, max: 1, r: 0, a: 0, rise: 0 });
+  }
+  S.onFrame(function (dt) {
+    if (state.ep < 0.03) return;
+    var ventY = coneH() - 0.18;
+    plumes.forEach(function (p) {
+      if (!p.s.visible && Math.random() < 0.12 * state.ep) {
+        p.s.visible = true;
+        p.life = 0;
+        p.max = 3.4 + Math.random() * 2.4;
+        p.a = Math.random() * Math.PI * 2;
+        p.r = Math.random() * 0.16;
+        p.rise = 0.55 + Math.random() * 0.5;
+        p.s.position.set(Math.cos(p.a) * p.r, ventY, Math.sin(p.a) * p.r);
+      }
+      if (!p.s.visible) return;
+      p.life += dt;
+      var f = p.life / p.max;
+      p.s.position.y += dt * p.rise * (0.6 + f * 0.8);
+      p.s.position.x += Math.sin(p.life * 1.6 + p.a) * dt * 0.13 + dt * 0.07;
+      p.s.position.z += Math.cos(p.life * 1.3 + p.a) * dt * 0.1;
+      var sc = 0.35 + f * 2.4;
+      p.s.scale.set(sc, sc, 1);
+      p.s.material.opacity = Math.max(0, (1 - f)) * 0.5 * state.ep * Math.min(1, f * 6);
+      if (f >= 1) p.s.visible = false;
+    });
+  });
+
   /* 용암 줄기: 분출 세기에 따라 밝아지고, 아래로 흘러내리는 결 */
   S.onFrame(function (dt) {
     lavaMat.opacity = Math.min(0.95, state.ep * 1.1);
@@ -825,13 +898,7 @@ window.SVL = (function () {
     lavaTex.offset.y += dt * 0.25 * (0.3 + state.ep);
     if (lavaMesh) lavaMesh.visible = state.ep > 0.02;
   });
-  var grassTex = (function () {
-    var cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    var g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
-    for (var i = 0; i < 2200; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(40,70,20,' + (0.05 + Math.random() * 0.15).toFixed(2) + ')' : 'rgba(230,240,200,' + (0.04 + Math.random() * 0.1).toFixed(2) + ')'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 0.6 + Math.random() * 2, 0, 7); g.fill(); }
-    var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 3); return t;
-  })();
-  grassMat.map = grassTex; grassMat.needsUpdate = true;
+  /* 지표 잔디는 SVLReal.grass 질감을 그대로 쓴다 (풀잎 결 · 범프) */
 
   /* ---------- 3D 라벨 ---------- */
   var labMagma = S.makeLabel('마그마 방', '#b91c1c', 2.05); labMagma.position.set(-2.85, -2.45, 1.35); scene.add(labMagma);
@@ -842,6 +909,16 @@ window.SVL = (function () {
   var labCool = S.makeLabel('냉각 중', '#0f172a', 1.5); labCool.position.set(1.55, -0.95, 0.44); labCool.visible = false; scene.add(labCool);
 
   /* ---------- 단면 그리기 ---------- */
+  var sectionGrain = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d'), r = SVLReal.rng(77);
+    for (var i = 0; i < 5200; i++) {
+      var k = r();
+      g.fillStyle = k < 0.5 ? 'rgba(30,20,12,' + (0.05 + r() * 0.13).toFixed(2) + ')' : 'rgba(255,246,232,' + (0.04 + r() * 0.1).toFixed(2) + ')';
+      g.fillRect(r() * 128, r() * 128, 1, 1);
+    }
+    return secCv.getContext('2d').createPattern(c, 'repeat');
+  })();
   function drawSection() {
     var g = secCv.getContext('2d');
     g.clearRect(0, 0, CW, CH);
@@ -879,6 +956,18 @@ window.SVL = (function () {
       var dx = Math.random() * CW, dy = y0 + Math.random() * (CH - y0);
       g.beginPath(); g.ellipse(dx, dy, 1.6 + Math.random() * 3.4, 1.2 + Math.random() * 2.4, Math.random() * 3, 0, Math.PI * 2); g.fill();
     }
+    /* 가는 퇴적층 · 불연속면 */
+    g.save();
+    for (var s = 0; s < 30; s++) {
+      var sy = y0 + 6 + Math.random() * (CH - y0 - 18);
+      var al = 0.05 + Math.random() * 0.09;
+      g.strokeStyle = Math.random() < 0.55 ? 'rgba(48,34,22,' + al.toFixed(2) + ')' : 'rgba(226,208,180,' + al.toFixed(2) + ')';
+      g.lineWidth = 1 + Math.random() * 2.2;
+      g.beginPath();
+      for (var sx = 0; sx <= CW; sx += 22) g.lineTo(sx, sy + Math.sin(sx * 0.011 + s * 1.7) * 3.2 + Math.sin(sx * 0.043 + s) * 1.1);
+      g.stroke();
+    }
+    g.restore();
 
     /* 마그마 방 */
     var mx = toPx(0), my = toPy(-1.68), mrx = 1.62 * PX, mry = 0.93 * PX;
@@ -971,8 +1060,25 @@ window.SVL = (function () {
       g.lineTo(toPx(half), toPy(yy - 0.09));
       g.bezierCurveTo(toPx(half * 0.4), toPy(yy - 0.16), toPx(-half * 0.4), toPy(yy - 0.05), toPx(-half), toPy(yy - 0.09));
       g.closePath();
-      g.fillStyle = L % 2 ? 'rgba(255,236,214,0.17)' : 'rgba(20,14,10,0.26)';
+      g.fillStyle = L % 2 ? 'rgba(255,236,214,0.085)' : 'rgba(20,14,10,0.125)';
       g.fill();
+    }
+    /* 얇은 분출 층리 — 화산체가 겹겹이 쌓인 퇴적층처럼 보이게 */
+    for (var L2 = 0; L2 < 26; L2++) {
+      var fy2 = 0.025 + L2 * 0.036 + (L2 % 3) * 0.004;
+      var yy2 = h * fy2, half2 = b * (1 - fy2 * 0.82);
+      g.beginPath();
+      g.moveTo(toPx(-half2), toPy(yy2));
+      g.bezierCurveTo(toPx(-half2 * 0.35), toPy(yy2 + 0.035), toPx(half2 * 0.3), toPy(yy2 - 0.028), toPx(half2), toPy(yy2 + 0.012));
+      g.lineWidth = 1.2 + Math.random() * 2.0;
+      g.strokeStyle = L2 % 2 ? 'rgba(34,25,18,0.30)' : 'rgba(255,242,222,0.17)';
+      g.stroke();
+    }
+    /* 화산체 속 암석 조각 · 기공 */
+    for (var cl = 0; cl < 700; cl++) {
+      var clx = Math.random() * CW, cly = Math.random() * CH;
+      g.fillStyle = Math.random() < 0.6 ? 'rgba(30,22,16,' + (0.10 + Math.random() * 0.16).toFixed(2) + ')' : 'rgba(255,240,220,' + (0.08 + Math.random() * 0.12).toFixed(2) + ')';
+      g.beginPath(); g.ellipse(clx, cly, 1.4 + Math.random() * 3.4, 1.0 + Math.random() * 2.6, Math.random() * 3, 0, Math.PI * 2); g.fill();
     }
     /* 흘러내린 용암 */
     var lavaAmt = state.mode === 'surface' ? Math.max(state.ep * 0.95, state.prog > 0.02 ? 0.55 : 0) : 0;
@@ -1017,6 +1123,12 @@ window.SVL = (function () {
     g.fillRect(0, toPy(0) - 3, CW, 7);
     g.fillStyle = 'rgba(255,255,255,0.35)';
     g.fillRect(0, toPy(0) - 3, CW, 2);
+    /* 암석 · 토양의 미세 알갱이 결 (전체에 얇게) */
+    g.save();
+    g.globalAlpha = 0.18;
+    g.fillStyle = sectionGrain;
+    g.fillRect(0, 0, CW, CH);
+    g.restore();
 
     secTex.needsUpdate = true;
   }
@@ -1034,7 +1146,7 @@ window.SVL = (function () {
 
   var lensRim = new THREE.Mesh(
     new THREE.TorusGeometry(1.06, 0.075, 16, 64),
-    new THREE.MeshStandardMaterial({ color: 0xcfd7e0, roughness: 0.3, metalness: 0.55 })
+    SVLReal.metal('steel', { roughness: 0.26 })
   );
   lensGroup.add(lensRim);
   var lensFace = new THREE.Mesh(
@@ -1045,7 +1157,7 @@ window.SVL = (function () {
   lensGroup.add(lensFace);
   var lensGlass = new THREE.Mesh(
     new THREE.CircleGeometry(1.03, 64),
-    new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.1, metalness: 0.0 })
+    SVLReal.glass({ color: 0xffffff, opacity: 0.1, edge: 1.3 })
   );
   lensGlass.position.z = 0.03;
   lensGroup.add(lensGlass);
@@ -1072,7 +1184,14 @@ window.SVL = (function () {
 
   /* 손에 든 암석 표본 */
   var sampleGeo = new THREE.DodecahedronGeometry(0.34, 0);
-  var sampleMat = new THREE.MeshStandardMaterial({ color: 0x4a4d52, roughness: 0.9, flatShading: true });
+  var sampleGeoPos = sampleGeo.attributes.position;
+  for (var spi = 0; spi < sampleGeoPos.count; spi++) {
+    var sfac = 1 + 0.14 * Math.sin(sampleGeoPos.getX(spi) * 9) * Math.sin(sampleGeoPos.getZ(spi) * 7);
+    sampleGeoPos.setXYZ(spi, sampleGeoPos.getX(spi) * sfac, sampleGeoPos.getY(spi) * sfac, sampleGeoPos.getZ(spi) * sfac);
+  }
+  sampleGeo.computeVertexNormals();
+  var sampleMat = SVLReal.rock('basalt', { color: 0xffffff, bump: 0.05 });
+  sampleMat.flatShading = true;
   var sample = new THREE.Mesh(sampleGeo, sampleMat);
   sample.position.set(2.9, 1.25, 2.0);
   sample.scale.set(1.15, 0.85, 0.9);

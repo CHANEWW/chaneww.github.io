@@ -16,6 +16,7 @@
 <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
 <style>
     @font-face {
         font-family: 'SeoulNamsan';
@@ -1098,7 +1099,10 @@ function homeCamera() {
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
+if (window.SVLReal) SVLReal.init(renderer);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -1115,13 +1119,20 @@ const ambient = new THREE.AmbientLight(0xffffff, 0.26);
 scene.add(ambient);
 const key = new THREE.DirectionalLight(0xffffff, 0.78);
 key.position.set(40, 70, 50);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -75; key.shadow.camera.right = 75;
+key.shadow.camera.top = 40; key.shadow.camera.bottom = -30;
+key.shadow.camera.near = 1; key.shadow.camera.far = 220;
+key.shadow.bias = -0.0007;
+key.shadow.normalBias = 0.03;
 scene.add(key);
 const fill = new THREE.DirectionalLight(0xbcd6ff, 0.4);
 fill.position.set(-50, 20, -40);
 scene.add(fill);
 
 /* ---------- 3. 지각 블록 ---------- */
-const STRATA = ['#7f9a62', '#b08a52', '#95633c', '#7a5236', '#59422e'];
+const STRATA = ['#9fbb7e', '#d2b172', '#bd8f5c', '#9c7248', '#7a5a3e'];
 const blockMat = [];
 const BAND_H = 3;          // world unit (6 km)
 const N_BAND = 5;
@@ -1140,20 +1151,43 @@ const footwall = new THREE.Group();   // 왼쪽(하반)
 const hanging = new THREE.Group();    // 오른쪽(상반)
 scene.add(footwall); scene.add(hanging);
 
-// 지층 단면 질감: 얇은 퇴적 줄무늬 · 알갱이 · 자갈 (층마다 다르게)
+// 지층 단면 질감: 실제 퇴적암 · 화산암의 알갱이와 층리 (SVLReal 절차적 암석 텍스처)
+const STRATA_ROCK = [
+    { kind: 'mudstone', color: 0x8fa86a, seed: 71 },
+    { kind: 'sandstone', color: 0xb08a52, seed: 72 },
+    { kind: 'mudstone', color: 0x95633c, seed: 73 },
+    { kind: 'shale', color: 0x7a5236, seed: 74 },
+    { kind: 'basalt', color: 0x5c4632, seed: 75 }
+];
 function strataTex(i) {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 128);
-    for (let k = 0; k < 7 + i * 2; k++) {                       // 얇은 퇴적 줄무늬 (살짝 물결)
-        const y0 = Math.random() * 128, a = 0.05 + Math.random() * 0.12;
-        g.strokeStyle = Math.random() < 0.5 ? 'rgba(40,25,15,' + a.toFixed(2) + ')' : 'rgba(255,245,225,' + a.toFixed(2) + ')';
-        g.lineWidth = 1 + Math.random() * 3;
-        g.beginPath(); for (let x = 0; x <= 512; x += 16) g.lineTo(x, y0 + Math.sin(x * 0.02 + k) * 2.5); g.stroke();
+    /* 지층 단면은 가로로 긴 띠이므로, 층리에 맞게 가로로 늘어난 퇴적 질감을 직접 그린다 */
+    const cfg = STRATA_ROCK[i] || STRATA_ROCK[0];
+    const W = 1024, H = 128;
+    const n = SVLReal.noise(W, H, [[24, 0.4], [96, 0.35], [320, 0.25]], cfg.seed);
+    const peb = SVLReal.noise(W, H, [[120, 0.6], [360, 0.4]], cfg.seed + 1);
+    const c = SVLReal.paint(W, H, function (x, y) {
+        const v = (n[y * W + x] - 0.5) * 26;
+        const p = peb[y * W + x] > 0.68 ? (peb[y * W + x] - 0.68) * 120 : 0;
+        const grain = (Math.random() - 0.5) * 7;
+        return [246 + v + grain + p * 0.4, 244 + v + grain + p * 0.35, 240 + v + grain + p * 0.3];
+    });
+    const g = c.getContext('2d');
+    const r = SVLReal.rng(cfg.seed + 5);
+    for (let k = 0; k < 26; k++) {                    // 얇은 층리
+        const y0 = r() * H;
+        g.strokeStyle = r() < 0.55 ? 'rgba(70,55,40,' + (0.06 + r() * 0.1).toFixed(2) + ')' : 'rgba(255,248,235,' + (0.05 + r() * 0.09).toFixed(2) + ')';
+        g.lineWidth = 0.8 + r() * 1.8;
+        g.beginPath();
+        for (let x = 0; x <= W; x += 24) g.lineTo(x, y0 + Math.sin(x * 0.012 + k) * 2.2);
+        g.stroke();
     }
-    for (let k = 0; k < 1400; k++) { g.fillStyle = Math.random() < 0.6 ? 'rgba(30,20,10,' + (0.05 + Math.random() * 0.15).toFixed(2) + ')' : 'rgba(255,250,240,' + (0.05 + Math.random() * 0.12).toFixed(2) + ')'; g.fillRect(Math.random() * 512, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2); }
-    if (i >= 2) for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(60,45,35,0.22)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 128, 2 + Math.random() * 5, 1.5 + Math.random() * 3, Math.random() * 3, 0, 7); g.fill(); }
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    for (let k = 0; k < 340; k++) {                   // 모래 · 자갈 알갱이
+        const x = r() * W, y = r() * H, rad = 0.8 + r() * 2.2, kk = 120 + r() * 90;
+        g.fillStyle = 'rgba(' + (kk + 15 | 0) + ',' + (kk | 0) + ',' + (kk - 15 | 0) + ',0.35)';
+        g.beginPath(); g.ellipse(x, y, rad, rad * 0.55, 0, 0, 6.29); g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
     return t;
 }
 // 돌출 지오메트리의 UV를 월드 좌표(x,y / z,y)에 맞춰 질감이 늘어나지 않게
@@ -1161,7 +1195,7 @@ function worldUV(g) {
     const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
     for (let k = 0; k < p.count; k++) {
         const side = Math.abs(n.getX(k)) > 0.7;
-        uv[k * 2] = (side ? p.getZ(k) : p.getX(k)) / 24; uv[k * 2 + 1] = p.getY(k) / BAND_H;
+        uv[k * 2] = (side ? p.getZ(k) : p.getX(k)) / 60; uv[k * 2 + 1] = p.getY(k) / BAND_H;
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     return g;
@@ -1177,7 +1211,9 @@ for (let i = 0; i < N_BAND; i++) {
     const yTop = -i * BAND_H;
     const yBot = -(i + 1) * BAND_H;
     const col = new THREE.Color(STRATA[i]);
-    const matF = new THREE.MeshStandardMaterial({ color: col, map: strataTex(i), bumpMap: i === 0 ? grassTop : null, bumpScale: 0.05, roughness: 0.92, metalness: 0.02, transparent: true, opacity: 0.68, depthWrite: false });
+    const tex = strataTex(i);
+    const matF = new THREE.MeshStandardMaterial({ color: col, map: tex, bumpMap: tex, bumpScale: i === 0 ? 0.02 : 0.05, roughness: 0.93, metalness: 0.02, transparent: true, opacity: 0.74, depthWrite: false });
+    if (i === 0) { matF.bumpMap = grassTop; matF.bumpScale = 0.03; }
     const matH = matF.clone();
     blockMat.push(matF, matH);
 
@@ -1235,7 +1271,60 @@ function addRoads(group, x0, x1) {
 addRoads(footwall, -60, 0);
 addRoads(hanging, 0, 60);
 
+/* 지표면: 잔디로 덮인 평면 (단층이 움직이면 지표도 함께 어긋나 단층 절벽이 생긴다) */
+const groundTex = SVLReal.grassTexture({ color: 0x78905c, repeat: [4, 2], seed: 31 });
+const groundMat = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.12, roughness: 0.95, metalness: 0 });
+const groundFoot = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), groundMat);
+groundFoot.rotation.x = -Math.PI / 2;
+groundFoot.position.set(-30, 0.03, 0);
+groundFoot.receiveShadow = true;
+footwall.add(groundFoot);
+const groundHang = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), groundMat);
+groundHang.rotation.x = -Math.PI / 2;
+groundHang.position.set(30, 0.03, 0);
+groundHang.receiveShadow = true;
+hanging.add(groundHang);
+
+/* 지표의 나무 · 돌 (지괴와 함께 움직이도록 그룹에 넣는다) */
+(function scatterSurface() {
+    const rockMat = SVLReal.rock('granite', { color: 0xb8b2a6, bump: 0.05 });
+    const rnd = SVLReal.rng(53);
+    [[footwall, -40, -6], [footwall, -26, 7], [footwall, -14, -9], [footwall, -50, 4],
+     [hanging, 12, -7], [hanging, 24, 6], [hanging, 38, -4], [hanging, 52, 8]].forEach(function (v, i) {
+        if (i % 2 === 0) {
+            const tr = SVLReal.tree({ height: 3.2 + rnd() * 1.4, seed: 11 + i, leaf: 0x4f7f38 });
+            tr.position.set(v[1], 0.03, v[2]);
+            tr.scale.setScalar(0.9 + rnd() * 0.3);
+            v[0].add(tr);
+        } else {
+            const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 + rnd() * 0.5, 0), rockMat);
+            b.position.set(v[1], 0.35, v[2]);
+            b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+            b.scale.y = 0.7;
+            b.castShadow = true; b.receiveShadow = true;
+            v[0].add(b);
+        }
+    });
+})();
+
 /* ---------- 4. 단층면 ---------- */
+/* 단층면의 미끄러짐 흔적(단층찰흔) 질감 */
+const slickTex = (function () {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d'), r = SVLReal.rng(43);
+    g.fillStyle = '#7d6b5c'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+        g.fillStyle = r() < 0.5 ? 'rgba(40,30,24,' + (0.05 + r() * 0.14).toFixed(2) + ')' : 'rgba(220,205,185,' + (0.04 + r() * 0.12).toFixed(2) + ')';
+        g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2);
+    }
+    for (let i = 0; i < 80; i++) {                       // 비스듬한 찰흔
+        g.strokeStyle = r() < 0.5 ? 'rgba(30,22,18,0.16)' : 'rgba(235,222,200,0.12)';
+        g.lineWidth = 0.6 + r() * 1.4;
+        const y = r() * 256;
+        g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y - 18, 170, y + 14, 256, y - 4); g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t;
+})();
 const faultPlane = (function () {
     const g = new THREE.BufferGeometry();
     const p = [
@@ -1243,13 +1332,19 @@ const faultPlane = (function () {
         0, 0, -15, faultX(-BAND_H * N_BAND), -BAND_H * N_BAND, 15, 0, 0, 15
     ];
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0]), 2));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb4574a, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+        map: slickTex, color: 0xd8c8b8, roughness: 0.96, metalness: 0.02,
+        transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false
+    }));
     scene.add(m);
     // 단층 파쇄대: 단층면을 따라 부서진 암석 조각
     const brecciaGeo = new THREE.IcosahedronGeometry(1, 0);
     const BN = 90;
-    const breccia = new THREE.InstancedMesh(brecciaGeo, new THREE.MeshStandardMaterial({ color: 0x6b5a4a, roughness: 0.95, flatShading: true }), BN);
+    const brecciaMat = SVLReal.rock('basalt', { color: 0x9a8874, bump: 0.04 });
+    brecciaMat.flatShading = true;
+    const breccia = new THREE.InstancedMesh(brecciaGeo, brecciaMat, BN);
     const dm = new THREE.Object3D();
     for (let k = 0; k < BN; k++) {
         const y = -Math.random() * BAND_H * N_BAND, z = -14 + Math.random() * 28;
@@ -1330,25 +1425,61 @@ scene.add(epicenterRing);
 
 /* ---------- 7. 관측소 ---------- */
 const station = new THREE.Group();
-const hutMat = new THREE.MeshStandardMaterial({ color: 0xf7f9fc, roughness: 0.7 });
-const roofMat = new THREE.MeshStandardMaterial({ color: 0x2f6d9e, roughness: 0.6 });
-const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.5, 4.4), new THREE.MeshStandardMaterial({ color: 0xc9d2de, roughness: 0.9 }));
+const hutMat = SVLReal.concrete({ tint: 0xf4f6f9, repeat: [2, 2] });
+const roofMat = SVLReal.metal('steel', { color: 0x2f6d9e, roughness: 0.42 });
+const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.5, 4.4), SVLReal.concrete({ tint: 0xc9d2de, repeat: [3, 1] }));
 base.position.y = 0.25;
+base.receiveShadow = true;
 station.add(base);
 const hut = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 3.2), hutMat);
 hut.position.y = 1.8;
+hut.castShadow = true;
 station.add(hut);
+/* 창문 · 문 (관측소다운 디테일) */
+const winMat = new THREE.MeshPhysicalMaterial({ color: 0x1d3448, roughness: 0.12, metalness: 0.35, clearcoat: 1 });
+SVLReal.useEnv(winMat, 1.2);
+const win1 = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.15), winMat);
+win1.rotation.y = -Math.PI / 2;
+win1.position.set(-1.61, 2.0, 0.35);
+station.add(win1);
+const win2 = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.15), winMat);
+win2.position.set(-0.85, 2.0, 1.61);
+station.add(win2);
+const door = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.5), SVLReal.wood(0x5c6b78, { repeat: [1, 1] }));
+door.position.set(0.55, 1.05, 1.62);
+station.add(door);
 const roof = new THREE.Mesh(new THREE.ConeGeometry(2.7, 1.6, 4), roofMat);
 roof.position.y = 3.9;
 roof.rotation.y = Math.PI / 4;
+roof.castShadow = true;
 station.add(roof);
-const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0x8e99a8, metalness: 0.6, roughness: 0.4 }));
+const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8), SVLReal.metal('steel', { roughness: 0.4 }));
 mast.position.set(1.6, 3.2, -1.6);
 station.add(mast);
+/* 통신용 접시 안테나 */
+const dish = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+    new THREE.MeshStandardMaterial({ color: 0xeef1f4, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide }));
+dish.position.set(1.6, 4.65, -1.6);
+dish.rotation.set(Math.PI * 0.6, 0, Math.PI * 0.12);
+station.add(dish);
 const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), new THREE.MeshBasicMaterial({ color: 0x9aa5b5 }));
-beacon.position.set(1.6, 4.9, -1.6);
+beacon.position.set(1.6, 5.2, -1.6);
 station.add(beacon);
+/* 태양광 패널 */
+const panel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.07, 1.2),
+    new THREE.MeshPhysicalMaterial({ color: 0x142a55, roughness: 0.22, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.1 }));
+panel.position.set(-1.0, 3.3, -1.9);
+panel.rotation.x = -0.5;
+station.add(panel);
+station.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 scene.add(station);
+
+/* 지괴 아래 접지 그림자 */
+const plateShadow = new THREE.Mesh(new THREE.PlaneGeometry(150, 90), new THREE.ShadowMaterial({ color: 0x2a3140, opacity: 0.26 }));
+plateShadow.rotation.x = -Math.PI / 2;
+plateShadow.position.y = -15.06;
+plateShadow.receiveShadow = true;
+scene.add(plateShadow);
 
 /* ---------- 8. 지각 격자(Lattice) ---------- */
 const latticePts = [];
@@ -1753,7 +1884,7 @@ $('theme-toggle').addEventListener('click', function () {
     ambient.intensity = isDark ? 0.28 : 0.35;
     key.intensity = isDark ? 0.55 : 0.9;
     fill.intensity = isDark ? 0.25 : 0.4;
-    blockMat.forEach(function (m, i) { m.opacity = isDark ? 0.78 : 0.68; });
+    blockMat.forEach(function (m, i) { m.opacity = isDark ? 0.86 : 0.74; });
     drawSeismo();
 });
 

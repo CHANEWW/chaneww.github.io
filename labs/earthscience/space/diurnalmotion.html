@@ -15,6 +15,7 @@
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
     <script src="../../common/lib/three.min.js"></script>
     <script src="../../common/lib/OrbitControls.js"></script>
+    <script src="../../common/realism.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1105,6 +1106,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     renderer.setSize(window.innerWidth, window.innerHeight);
     if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
     container.appendChild(renderer.domElement);
+    if (window.SVLReal) SVLReal.init(renderer);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1269,7 +1271,18 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     /* 별 점구름 — [from, to) 구간의 별만 담는다.
        주요 별자리 별(0 ~ BG_FROM)과 배경 별(BG_FROM ~)을 따로 만들어 두면
        '배경 별' 토글이 배경 별 점구름만 숨길 수 있다. 두 점구름의 재질이 같아 기본 모습은 예전과 같다. */
-    function makeStarPoints(from, to) {
+    /* 별빛은 둥근 광휘로 그린다 (사각 점 방지) */
+    const starSpriteTex = (function () {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,255,255,1)');
+        gr.addColorStop(0.18, 'rgba(255,255,255,0.85)');
+        gr.addColorStop(0.45, 'rgba(220,235,255,0.28)');
+        gr.addColorStop(1, 'rgba(200,220,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+    })();
+    function makeStarPoints(from, to, size) {
         const n = to - from;
         const pos = new Float32Array(n * 3);
         const col = new Float32Array(n * 3);
@@ -1280,7 +1293,8 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             pos[j * 3 + 1] = d.y * R_S;
             pos[j * 3 + 2] = d.z * R_S;
             const c = starCol[i];
-            const s = starMag[i] < 2.6 ? 1 : 0.72;
+            /* 등급이 밝을수록 크고 밝게 — 어두운 별은 작고 푸르게 가라앉힌다 */
+            const s = starMag[i] < 1.6 ? 1.35 : starMag[i] < 2.8 ? 0.95 : 0.55;
             col[j * 3] = c.r * s;
             col[j * 3 + 1] = c.g * s;
             col[j * 3 + 2] = c.b * s;
@@ -1288,14 +1302,18 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        const m = new THREE.PointsMaterial({ size: 2.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+        const m = new THREE.PointsMaterial({
+            size: size || 2.5, sizeAttenuation: false, vertexColors: true,
+            map: starSpriteTex, alphaTest: 0.02, transparent: true, opacity: 0.95,
+            depthWrite: false, blending: THREE.AdditiveBlending
+        });
         const p = new THREE.Points(g, m);
         p.renderOrder = 5;
         skyGroup.add(p);
         return p;
     }
-    const starPoints = makeStarPoints(0, BG_FROM);                 // 주요 별자리 별
-    const bgStarPoints = makeStarPoints(BG_FROM, starDir.length);  // 배경 별 (토글로 숨김)
+    const starPoints = makeStarPoints(0, BG_FROM, 3.4);                 // 주요 별자리 별
+    const bgStarPoints = makeStarPoints(BG_FROM, starDir.length, 2.1);  // 배경 별 (토글로 숨김)
 
     // 별자리 연결선
     const conLines = new THREE.Group();
@@ -1344,6 +1362,52 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         skyGroup.add(sp);
         GLOWS.push(sp);
     });
+
+    /* ---------- 밤하늘 돔 (지평선 쪽은 짙은 남색, 천정은 거의 검정 + 은하수) ---------- */
+    const skyDomeTex = (function () {
+        const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const g = c.getContext('2d');
+        const gr = g.createLinearGradient(0, 0, 0, H);
+        gr.addColorStop(0, '#010305'); gr.addColorStop(0.42, '#02060e');
+        gr.addColorStop(0.62, '#040b18'); gr.addColorStop(0.82, '#061322'); gr.addColorStop(1, '#03080f');
+        g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        /* 은하수: 폭이 다른 여러 획을 겹쳐 부드러운 띠로 + 밀도 높은 덩어리 + 잔별 */
+        const r = SVLReal.rng(101);
+        const bandY = x => H * 0.5 + Math.sin(x / W * Math.PI * 2) * H * 0.13;
+        g.save();
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        for (let k = 0; k < 9; k++) {
+            g.strokeStyle = 'rgba(150,172,208,' + (0.006 + k * 0.0011).toFixed(3) + ')';
+            g.lineWidth = 150 - k * 15;
+            g.beginPath();
+            for (let x = 0; x <= W; x += 8) {
+                if (x === 0) g.moveTo(x, bandY(x)); else g.lineTo(x, bandY(x));
+            }
+            g.stroke();
+        }
+        for (let i = 0; i < 22; i++) {
+            const x = r() * W, y = bandY(x) + (r() - 0.5) * 80, rad = 30 + r() * 70;
+            const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+            rg.addColorStop(0, 'rgba(200,214,240,' + (0.018 + r() * 0.022).toFixed(3) + ')');
+            rg.addColorStop(1, 'rgba(200,214,240,0)');
+            g.fillStyle = rg; g.beginPath(); g.arc(x, y, rad, 0, 6.29); g.fill();
+        }
+        for (let i = 0; i < 1800; i++) {
+            const x = r() * W, y = bandY(x) + (r() - 0.5) * H * 0.2;
+            g.fillStyle = 'rgba(220,232,255,' + (0.04 + r() * 0.22).toFixed(2) + ')';
+            g.fillRect(x, y, 1, 1);
+        }
+        g.restore();
+        const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+        if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+        return t;
+    })();
+    const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(R_S * 2.6, 48, 32),
+        new THREE.MeshBasicMaterial({ map: skyDomeTex, side: THREE.BackSide, depthWrite: false })
+    );
+    skyDome.renderOrder = -30;
+    scene.add(skyDome);
 
     // 천구 격자(반투명 구)
     const skyGrid = new THREE.Group();
@@ -1409,60 +1473,34 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     const earthSpin = new THREE.Group();
     earthGroup.add(earthSpin);
 
-    // 지구 텍스처 (대륙 개략도)
-    const earthTex = (function buildEarthTexture() {
-        const W = 1024, H = 512;
-        const cv = document.createElement('canvas');
-        cv.width = W; cv.height = H;
-        const g = cv.getContext('2d');
-        const ocean = g.createLinearGradient(0, 0, 0, H);
-        ocean.addColorStop(0, '#123a63');
-        ocean.addColorStop(0.5, '#17507f');
-        ocean.addColorStop(1, '#123a63');
-        g.fillStyle = ocean;
-        g.fillRect(0, 0, W, H);
-        const LAND = [
-            [[-168,65],[-150,60],[-132,55],[-125,48],[-117,32],[-105,22],[-95,17],[-83,9],[-77,8],[-80,25],[-75,35],[-66,45],[-55,50],[-60,58],[-95,70],[-125,70],[-168,65]],
-            [[-81,8],[-75,10],[-60,10],[-50,0],[-35,-5],[-38,-20],[-48,-25],[-58,-35],[-62,-40],[-65,-55],[-75,-50],[-72,-30],[-70,-18],[-81,-5],[-81,8]],
-            [[-17,15],[0,15],[15,25],[32,30],[40,12],[51,12],[42,-2],[40,-15],[32,-25],[25,-34],[18,-34],[12,-18],[8,4],[-8,5],[-17,15]],
-            [[-10,36],[0,44],[10,45],[20,40],[28,41],[30,45],[40,48],[30,60],[25,70],[5,58],[-5,50],[-10,44],[-10,36]],
-            [[30,45],[40,48],[60,45],[80,45],[100,50],[120,50],[135,55],[140,45],[130,35],[122,31],[120,22],[105,20],[100,10],[95,20],[80,8],[70,20],[60,25],[45,30],[35,35],[30,45]],
-            [[113,-22],[122,-18],[130,-12],[142,-11],[147,-20],[153,-28],[150,-38],[140,-38],[129,-32],[115,-34],[113,-22]],
-            [[-45,60],[-20,70],[-20,82],[-45,83],[-58,76],[-55,65],[-45,60]]
-        ];
-        g.fillStyle = '#2f7d52';
-        g.strokeStyle = '#3f9a68';
-        g.lineWidth = 3;
-        LAND.forEach(poly => {
-            g.beginPath();
-            poly.forEach((pt, i) => {
-                const x = (pt[0] + 180) / 360 * W;
-                const y = (90 - pt[1]) / 180 * H;
-                if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-            });
-            g.closePath();
-            g.fill();
-            g.stroke();
-        });
-        // 남극
-        g.fillStyle = '#dfe9f2';
-        g.fillRect(0, H * 0.93, W, H * 0.07);
-        // 한반도 표시
-        const kx = (127.5 + 180) / 360 * W, ky = (90 - 37.5) / 180 * H;
-        g.fillStyle = '#ffb340';
-        g.beginPath();
-        g.arc(kx, ky, 7, 0, Math.PI * 2);
-        g.fill();
-        const tex = new THREE.CanvasTexture(cv);
-        tex.minFilter = THREE.LinearMipMapLinearFilter;
-        return tex;
-    })();
+    // 지구 텍스처 (실제 대륙 윤곽 · 숲/사막/얼음 · 얕은 바다)
+    const earthTex = SVLReal.earthTexture(1024);
 
     const earthMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(R_E, 64, 40),
-        new THREE.MeshStandardMaterial({ map: earthTex, color: 0xffffff, roughness: 0.92, metalness: 0.0, emissive: 0x0a1c30, emissiveIntensity: 0.4 })
+        new THREE.SphereGeometry(R_E, 72, 48),
+        new THREE.MeshPhongMaterial({ map: earthTex, specular: 0x22364a, shininess: 18 })
     );
     earthSpin.add(earthMesh);
+
+    // 구름층
+    const cloudMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(R_E * 1.012, 64, 40),
+        SVLReal.cloudMaterial({ size: 1024, opacity: 0.5 })
+    );
+    earthSpin.add(cloudMesh);
+
+    // 한반도 위치 표시 (지구 표면) — 실제 경도·위도에 맞춰 놓는다
+    (function koreaMarker() {
+        const lon = 127.5 * DEG, lat = 37.5 * DEG;
+        const u = (127.5 + 180) / 360 * Math.PI * 2, th = Math.PI / 2 - lat;
+        const p = new THREE.Vector3(-Math.cos(u) * Math.sin(th), Math.cos(th), Math.sin(u) * Math.sin(th)).multiplyScalar(R_E * 1.004);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffb340 }));
+        dot.position.copy(p);
+        earthSpin.add(dot);
+        const halo = SVLReal.glow(0.16, 'rgba(255,200,90,0.9)', 'rgba(255,160,40,0.3)');
+        halo.position.copy(p);
+        earthSpin.add(halo);
+    })();
 
     // 위선·경선
     (function buildEarthGrid() {
@@ -1679,9 +1717,15 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     // 반구(지평면 아래)로 깔아 지평선 가장자리가 지평면과 정확히 맞닿게 한다
     const groundGeo = new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2);
     groundGeo.rotateX(-Math.PI / 2);
+    /* 지면은 잔디 질감 + 어두운 밤빛으로 — 예전 단색 판보다 지평선 아래가 자연스럽다 */
+    const groundTex = SVLReal.grassTexture({ color: 0x2f4a2a, repeat: [6, 3], seed: 9 });
     const groundDisc = new THREE.Mesh(
         groundGeo,
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(0x101f2b).convertSRGBToLinear(), side: THREE.BackSide })
+        new THREE.MeshStandardMaterial({
+            map: groundTex, bumpMap: groundTex, bumpScale: 0.015,
+            color: new THREE.Color(0x5e6a7c).convertSRGBToLinear(),
+            roughness: 0.97, metalness: 0.0, side: THREE.BackSide
+        })
     );
     groundDisc.scale.setScalar(R_S * 0.98);
     groundGroup.add(groundDisc);
@@ -2474,6 +2518,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         if (state.playing) {
             state.hour = (state.hour + dt * state.speed / 60) % 24;
         }
+        cloudMesh.rotation.y += dt * 0.012;
         updateFrame();
         if (Math.abs(state.hour - lastHour) > 0.004) {
             lastHour = state.hour;

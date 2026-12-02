@@ -1138,13 +1138,13 @@ scene.background = new THREE.Color(0xf2f2f7);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 400);
 const TARGET_HOME = new THREE.Vector3(0, 0, 0);
-const CAM_DIR = new THREE.Vector3(0.06, 0.17, 0.98).normalize();
+const CAM_DIR = new THREE.Vector3(0.05, 0.36, 0.93).normalize();
 camera.position.set(2, 6, 24);
 
 function homeCamera() {
     const halfW = 11.2;
     const vFov = camera.fov * Math.PI / 180;
-    const d = Math.max(27, halfW / (Math.tan(vFov / 2) * camera.aspect) * 1.08);
+    const d = Math.max(30, halfW / (Math.tan(vFov / 2) * camera.aspect) * 1.08);
     controls.target.copy(TARGET_HOME);
     camera.position.copy(TARGET_HOME).addScaledVector(CAM_DIR, Math.min(80, d));
 }
@@ -1181,27 +1181,398 @@ const rim = new THREE.DirectionalLight(0x8fc0ff, 0.45);
 rim.position.set(-16, 8, -18);
 scene.add(rim);
 
-/* ---------- 3. 실험대 ---------- */
-const benchTex = (function () {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const g = c.getContext('2d');
-    const grd = g.createRadialGradient(256, 256, 20, 256, 256, 254);
-    grd.addColorStop(0, 'rgba(255,255,255,0.95)');
-    grd.addColorStop(0.55, 'rgba(255,255,255,0.55)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grd; g.beginPath(); g.arc(256, 256, 254, 0, Math.PI * 2); g.fill();
-    return new THREE.CanvasTexture(c);
-})();
-const benchMat = new THREE.MeshStandardMaterial({ color: 0xdfe7f2, roughness: 0.95, metalness: 0.02, map: benchTex, transparent: true, depthWrite: false });
-const bench = new THREE.Mesh(new THREE.CircleGeometry(11, 64), benchMat);
-bench.rotation.x = -Math.PI / 2;
-bench.position.y = -5.6;
-scene.add(bench);
+/* ---------- 3. 실험대 · 실험 기구 ---------- */
+/* 배경: 위에서 아래로 은은하게 어두워지는 실험실 벽 (흰 허공에 분자가 떠 보이지 않게) */
+function makeBgGradient(dark) {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 512;
+    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+    if (dark) { gr.addColorStop(0, '#1b2430'); gr.addColorStop(0.5, '#101720'); gr.addColorStop(1, '#070a10'); }
+    else { gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#f0f4f9'); gr.addColorStop(1, '#d9e1eb'); }
+    g.fillStyle = gr; g.fillRect(0, 0, 8, 512);
+    const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; return t;
+}
+const bgLight = makeBgGradient(false), bgDark = makeBgGradient(true);
+scene.background = bgLight;
 
-const ringLine = new THREE.Mesh(new THREE.RingGeometry(4.4, 4.55, 64), new THREE.MeshBasicMaterial({ color: 0x9dc2f5, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
-ringLine.rotation.x = -Math.PI / 2;
-ringLine.position.y = -5.5;
-scene.add(ringLine);
+const BENCH_Y = -5.55;                     // 실험대 상판 높이
+/* 바닥 (콘크리트) */
+const floorMat = SVLReal.concrete({ repeat: [10, 8], tint: 0xd6dbe1 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(110, 80), floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -11.7;
+floor.receiveShadow = true;
+scene.add(floor);
+
+/* 어두운 에폭시 상판 + 검은 금속 모서리 + 다리 */
+const benchMat = SVLReal.bench('dark', [7, 3]);
+const benchEdgeMat = SVLReal.metal('black', { roughness: 0.5 });
+const bench = new THREE.Mesh(new THREE.BoxGeometry(19.5, 0.55, 7.2), [
+    benchEdgeMat, benchEdgeMat, benchMat, benchEdgeMat, benchEdgeMat, benchEdgeMat
+]);
+bench.position.set(0, BENCH_Y - 0.275, 0);
+bench.castShadow = true; bench.receiveShadow = true;
+scene.add(bench);
+const benchLip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 19.5, 10), benchEdgeMat);
+benchLip.rotation.z = Math.PI / 2;
+benchLip.position.set(0, BENCH_Y - 0.03, 3.6);
+scene.add(benchLip);
+
+(function buildLegs() {
+    const legMat = SVLReal.metal('steel', { roughness: 0.4 });
+    [[-8.8, -2.6], [8.8, -2.6], [-8.8, 2.6], [8.8, 2.6]].forEach(function (p) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 6.1, 14), legMat);
+        leg.position.set(p[0], BENCH_Y - 3.3, p[1]);
+        leg.castShadow = true;
+        scene.add(leg);
+    });
+    const frameMat = SVLReal.metal('black');
+    [-2.6, 2.6].forEach(function (z) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(17.8, 0.12, 0.12), frameMat);
+        bar.position.set(0, BENCH_Y - 5.9, z);
+        scene.add(bar);
+    });
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.2, 5.6), SVLReal.wood(0x8a6a48, { repeat: [3, 1], roughness: 0.7 }));
+    shelf.position.set(0, BENCH_Y - 4.4, 0);
+    shelf.castShadow = true; shelf.receiveShadow = true;
+    scene.add(shelf);
+})();
+
+/* 유리 공통 재질 */
+/* 실험대 뒤쪽 배기판 — 유리 기구가 흰 허공에 묻히지 않도록 중간 톤 바탕을 준다 */
+(function buildBacksplash() {
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x66757f, roughness: 0.78, metalness: 0.05 });
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(19.5, 3.4, 0.12), panelMat);
+    panel.position.set(0, BENCH_Y + 1.7, -3.72);
+    panel.receiveShadow = true; panel.castShadow = true;
+    scene.add(panel);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 19.5, 10), SVLReal.metal('steel'));
+    rail.rotation.z = Math.PI / 2;
+    rail.position.set(0, BENCH_Y + 3.42, -3.66);
+    scene.add(rail);
+    for (let i = -4; i <= 4; i++) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.012, 3.4, 0.005), new THREE.MeshBasicMaterial({ color: 0x7d8e9b, transparent: true, opacity: 0.5 }));
+        seam.position.set(i * 2.2, BENCH_Y + 1.7, -3.655);
+        scene.add(seam);
+    }
+})();
+
+const glassMat = SVLReal.glass({ color: 0xd6ecfb, opacity: 0.28, edge: 2.0 });
+const glassRimMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe4f4ff, transparent: true, opacity: 0.5, roughness: 0.05, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false
+});
+SVLReal.useEnv(glassRimMat, 1.6);
+const waterBodyMat = SVLReal.water(0x2f8fcf, 0.34, { ripple: 0.18, side: THREE.DoubleSide });
+const waterSurfaceMat = SVLReal.water(0x7fc6ea, 0.44, { ripple: 0.14, side: THREE.DoubleSide });
+
+function addGlassRim(px, pz, r, y) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.022, 8, 64), glassRimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(px, y, pz);
+    scene.add(rim);
+}
+function addFootShadow(px, pz, r) {
+    const foot = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r * 1.12, 48),
+        new THREE.MeshBasicMaterial({ color: 0x1a2028, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    foot.rotation.x = -Math.PI / 2;
+    foot.position.set(px, BENCH_Y + 0.012, pz);
+    scene.add(foot);
+}
+
+/* 비커: 유리 + 액체 + 눈금 */
+function makeBeaker(x, z, r, h, liquidColor, fill) {
+    const g = new THREE.Group();
+    const glass = new THREE.Mesh(SVLReal.beakerGeometry(r, h, { wall: r * 0.04, segments: 56 }), glassMat);
+    glass.position.set(x, BENCH_Y, z);
+    glass.castShadow = false; g.add(glass);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r + 0.005, 0.022, 8, 64), glassRimMat);
+    rim.rotation.x = Math.PI / 2; rim.position.set(x, BENCH_Y + h, z); g.add(rim);
+    const foot = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r * 1.12, 48),
+        new THREE.MeshBasicMaterial({ color: 0x1a2028, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    foot.rotation.x = -Math.PI / 2; foot.position.set(x, BENCH_Y + 0.012, z); g.add(foot);
+    const liqH = h * fill;
+    const bodyMat = SVLReal.water(liquidColor, 0.34, { ripple: 0.18, side: THREE.DoubleSide });
+    const surfMat = SVLReal.water(liquidColor, 0.46, { ripple: 0.14, side: THREE.DoubleSide });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.93, r * 0.93, liqH, 52, 1, true), bodyMat);
+    body.position.set(x, BENCH_Y + liqH / 2 + 0.02, z);
+    g.add(SVLReal.animateWater(body, 0.7));
+    const surf = new THREE.Mesh(new THREE.CircleGeometry(r * 0.93, 52), surfMat);
+    surf.rotation.x = -Math.PI / 2;
+    surf.position.set(x, BENCH_Y + liqH + 0.02, z);
+    g.add(SVLReal.animateWater(surf, 1.1));
+    const line = new THREE.Mesh(new THREE.TorusGeometry(r * 0.928, 0.009, 6, 60),
+        new THREE.MeshBasicMaterial({ color: 0xe4f6ff, transparent: true, opacity: 0.55, depthWrite: false }));
+    line.rotation.x = Math.PI / 2;
+    line.position.set(x, BENCH_Y + liqH + 0.02, z);
+    g.add(line);
+    /* 앞쪽에 보이는 눈금 */
+    const tickMat = new THREE.MeshStandardMaterial({ color: 0x35505f, roughness: 0.55, transparent: true, opacity: 0.8 });
+    for (let i = 1; i <= 9; i++) {
+        const major = i % 3 === 0;
+        const tick = new THREE.Mesh(new THREE.BoxGeometry(major ? 0.19 : 0.11, 0.012, 0.008), tickMat);
+        const a = 0.42;
+        tick.position.set(x + Math.sin(a) * (r + 0.006), BENCH_Y + 0.1 + i * (h - 0.2) / 9, z + Math.cos(a) * (r + 0.006));
+        tick.rotation.y = a;
+        g.add(tick);
+    }
+    scene.add(g);
+    return { group: g, radius: r, height: h, top: BENCH_Y + liqH + 0.02, x: x, z: z };
+}
+
+/* 메스실린더 */
+function makeCylinder(x, z, r, h, liquidColor, fill) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true), glassMat);
+    body.position.set(x, BENCH_Y + h / 2, z); g.add(body);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.5, r * 1.6, 0.1, 40), glassRimMat);
+    base.position.set(x, BENCH_Y + 0.05, z); g.add(base);
+    addGlassRim(x, z, r, BENCH_Y + h);
+    const liqH = h * fill;
+    const liq = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, liqH, 36, 1, false),
+        SVLReal.water(liquidColor, 0.42, { ripple: 0.1 }));
+    liq.position.set(x, BENCH_Y + 0.06 + liqH / 2, z); g.add(liq);
+    const tickMat = new THREE.MeshStandardMaterial({ color: 0x2f4a5e, roughness: 0.55, transparent: true, opacity: 0.8 });
+    for (let i = 1; i <= 12; i++) {
+        const tick = new THREE.Mesh(new THREE.BoxGeometry(i % 3 === 0 ? 0.16 : 0.09, 0.01, 0.006), tickMat);
+        const a = 0.3;
+        tick.position.set(x + Math.sin(a) * (r + 0.004), BENCH_Y + 0.12 + i * (h - 0.25) / 12, z + Math.cos(a) * (r + 0.004));
+        tick.rotation.y = a;
+        g.add(tick);
+    }
+    scene.add(g);
+    return g;
+}
+
+/* 삼각 플라스크 */
+function makeFlask(x, z, r, h, liquidColor, fill) {
+    const pts = [
+        new THREE.Vector2(0, 0), new THREE.Vector2(r * 0.84, 0.005), new THREE.Vector2(r, r * 0.12),
+        new THREE.Vector2(r * 0.66, h * 0.46), new THREE.Vector2(r * 0.3, h * 0.66),
+        new THREE.Vector2(r * 0.19, h * 0.74), new THREE.Vector2(r * 0.19, h),
+        new THREE.Vector2(r * 0.24, h + 0.035), new THREE.Vector2(r * 0.16, h + 0.045),
+        new THREE.Vector2(r * 0.15, h * 0.74), new THREE.Vector2(r * 0.27, h * 0.64),
+        new THREE.Vector2(r * 0.6, h * 0.44), new THREE.Vector2(r * 0.93, r * 0.13),
+        new THREE.Vector2(r * 0.79, r * 0.05), new THREE.Vector2(0, 0.045)
+    ];
+    const glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 56), glassMat);
+    glass.position.set(x, BENCH_Y, z);
+    scene.add(glass);
+    addGlassRim(x, z, r * 0.2, BENCH_Y + h + 0.02);
+    addFootShadow(x, z, r);
+    const liqH = h * 0.36 * fill + 0.04;
+    const liq = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.9, liqH, 44),
+        SVLReal.water(liquidColor, 0.4, { ripple: 0.15 }));
+    liq.position.set(x, BENCH_Y + liqH / 2 + 0.02, z);
+    scene.add(liq);
+    const surf = new THREE.Mesh(new THREE.CircleGeometry(r * 0.77, 44), waterSurfaceMat.clone());
+    surf.material.color.setHex(liquidColor);
+    surf.rotation.x = -Math.PI / 2;
+    surf.position.set(x, BENCH_Y + liqH + 0.02, z);
+    scene.add(surf);
+}
+
+/* 시험관 + 나무 받침대 */
+function makeTubeRack(x, z) {
+    const g = new THREE.Group();
+    const woodMat = SVLReal.wood(0xa97e52, { repeat: [2, 1] });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.15, 0.85), woodMat);
+    base.position.set(x, BENCH_Y + 0.075, z); base.castShadow = true; g.add(base);
+    [-0.92, 0.92].forEach(function (dx) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.6), woodMat);
+        post.position.set(x + dx, BENCH_Y + 0.82, z); g.add(post);
+    });
+    [0.55, 1.2].forEach(function (dy) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.1, 0.5), woodMat);
+        bar.position.set(x, BENCH_Y + dy, z); g.add(bar);
+    });
+    const colors = [0x9fd6f7, 0xe8c45a, 0xd88f6a, 0x9ad0a2];
+    [-0.68, -0.23, 0.23, 0.68].forEach(function (dx, i) {
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.55, 20, 1, true), glassMat);
+        tube.position.set(x + dx, BENCH_Y + 0.85, z); g.add(tube);
+        const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), glassRimMat);
+        bottom.position.set(x + dx, BENCH_Y + 0.08, z); g.add(bottom);
+        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.62, 16), SVLReal.liquid(colors[i], 0.55));
+        liq.position.set(x + dx, BENCH_Y + 0.42, z); g.add(liq);
+        const lb = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.014, 6, 24), glassRimMat);
+        lb.rotation.x = Math.PI / 2; lb.position.set(x + dx, BENCH_Y + 1.62, z); g.add(lb);
+    });
+    scene.add(g);
+}
+
+/* 시약병 (호박색 유리 + 라벨) */
+function bottleLabel(text, sub) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f6f3e8'; g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = 'rgba(90,80,60,0.5)'; g.lineWidth = 4; g.strokeRect(6, 6, 244, 116);
+    g.fillStyle = '#243040'; g.font = 'bold 38px sans-serif'; g.textAlign = 'center';
+    g.fillText(text, 128, 56);
+    g.fillStyle = '#7a3b1e'; g.font = 'bold 20px sans-serif';
+    g.fillText(sub, 128, 90);
+    g.fillStyle = 'rgba(40,40,40,0.35)';
+    for (let i = 0; i < 18; i++) g.fillRect(8 + Math.random() * 240, 8 + Math.random() * 112, 2 + Math.random() * 8, 1);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+function makeReagentBottle(x, z, color, text, sub) {
+    const g = new THREE.Group();
+    const amberMat = SVLReal.glass({ color: color, opacity: 0.55, edge: 1.2 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.5, 1.15, 36), amberMat);
+    body.position.set(x, BENCH_Y + 0.575, z); g.add(body);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.48, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), amberMat);
+    shoulder.position.set(x, BENCH_Y + 1.15, z); shoulder.scale.y = 0.5; g.add(shoulder);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.3, 28), amberMat);
+    neck.position.set(x, BENCH_Y + 1.34, z); g.add(neck);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 28), SVLReal.glossy(0x20242a, { roughness: 0.5 }));
+    cap.position.set(x, BENCH_Y + 1.55, z); g.add(cap);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), new THREE.MeshBasicMaterial({ map: bottleLabel(text, sub), transparent: true }));
+    label.position.set(x, BENCH_Y + 0.62, z + 0.505); g.add(label);
+    g.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    scene.add(g);
+}
+
+/* 전자저울 */
+function makeBalance(x, z) {
+    const g = new THREE.Group();
+    const bodyMat = SVLReal.glossy(0xe9edf1, { roughness: 0.45 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.34, 1.9), bodyMat);
+    body.position.set(x, BENCH_Y + 0.17, z); g.add(body);
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 40), SVLReal.metal('steel', { roughness: 0.35 }));
+    pan.position.set(x, BENCH_Y + 0.37, z); g.add(pan);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+    const gg = c.getContext('2d'); gg.fillStyle = '#10241c'; gg.fillRect(0, 0, 256, 96);
+    gg.fillStyle = '#7dffb0'; gg.font = 'bold 46px monospace'; gg.textAlign = 'right'; gg.fillText('0.00 g', 240, 62);
+    const disp = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.49), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+    disp.position.set(x, BENCH_Y + 0.2, z + 0.956); g.add(disp);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 20), SVLReal.metal('alu'));
+    btn.rotation.x = Math.PI / 2; btn.position.set(x + 0.72, BENCH_Y + 0.2, z + 0.96); g.add(btn);
+    g.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    scene.add(g);
+}
+
+/* 스탠드 + 고리 + 가열 삼각대 */
+const standInfo = { x: 2.3, z: -3.0 };
+(function makeStand() {
+    const x = standInfo.x, z = standInfo.z;
+    const rodMat = SVLReal.metal('chrome', { roughness: 0.26 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 1.6), SVLReal.metal('iron'));
+    base.position.set(x, BENCH_Y + 0.1, z); base.castShadow = true; base.receiveShadow = true; scene.add(base);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.7, 16), rodMat);
+    rod.position.set(x + 0.95, BENCH_Y + 2.45, z); rod.castShadow = true; scene.add(rod);
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.32, 16), SVLReal.metal('black'));
+    boss.rotation.z = Math.PI / 2; boss.position.set(x + 0.95, BENCH_Y + 2.45, z); scene.add(boss);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.25, 12), rodMat);
+    arm.rotation.z = Math.PI / 2; arm.position.set(x + 0.33, BENCH_Y + 2.45, z); scene.add(arm);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 10, 40), SVLReal.metal('steel'));
+    ring.rotation.x = Math.PI / 2; ring.position.set(x - 0.25, BENCH_Y + 2.35, z); scene.add(ring);
+    const gauze = new THREE.Mesh(new THREE.CircleGeometry(0.66, 36), new THREE.MeshStandardMaterial({ color: 0x8b9199, roughness: 0.7, metalness: 0.6, side: THREE.DoubleSide }));
+    gauze.rotation.x = -Math.PI / 2; gauze.position.set(x - 0.25, BENCH_Y + 2.37, z); scene.add(gauze);
+    /* 분젠 버너 (연소 반응에서만 보인다) */
+    const burner = new THREE.Group();
+    const bBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.14, 24), SVLReal.metal('iron'));
+    bBase.position.y = 0.07; burner.add(bBase);
+    const bBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.95, 20), SVLReal.metal('brass', { roughness: 0.3 }));
+    bBarrel.position.y = 0.6; burner.add(bBarrel);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.16, 20), SVLReal.metal('black'));
+    collar.position.y = 0.95; burner.add(collar);
+    const flame = SVLReal.flame({ radius: 0.15, height: 1.05, color: 0x5a9bff, core: 0xa8d8ff, alpha: 0.85, additive: true });
+    flame.position.y = 1.02; burner.add(flame);
+    burner.position.set(x - 0.25, BENCH_Y, z);
+    burner.visible = false;
+    scene.add(burner);
+    standInfo.burner = burner; standInfo.flame = flame;
+    /* 고리 위에서 가열 중인 비커 */
+    const heatBeaker = makeBeaker(x - 0.25, z, 0.55, 1.15, 0xbfe2f5, 0.55);
+    heatBeaker.group.position.y = 2.37;
+    heatBeaker.group.visible = false;
+    standInfo.heatBeaker = heatBeaker;
+})();
+
+/* 가열판 */
+(function makeHotplate() {
+    const x = -2.5, z = -2.9;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 2.0), SVLReal.glossy(0x3c4249, { roughness: 0.5 }));
+    body.position.set(x, BENCH_Y + 0.225, z); body.castShadow = true; scene.add(body);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.06, 44),
+        new THREE.MeshStandardMaterial({ color: 0xdadfe4, roughness: 0.28, metalness: 0.75 }));
+    plate.position.set(x, BENCH_Y + 0.48, z); scene.add(plate);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 22), SVLReal.metal('alu'));
+    knob.position.set(x + 0.8, BENCH_Y + 0.48, z + 0.72); scene.add(knob);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff5a2a }));
+    led.position.set(x - 0.8, BENCH_Y + 0.49, z + 0.7); scene.add(led);
+    makeBeaker(x, z, 0.62, 1.3, 0xcfe9f7, 0.5);
+})();
+
+/* ---------- 배치 ---------- */
+makeBeaker(-8.4, -2.6, 1.1, 2.2, 0x7cc6ee, 0.68);
+makeCylinder(-6.6, -2.95, 0.42, 2.7, 0xe8d98a, 0.42);
+makeReagentBottle(-8.9, -0.85, 0x8a5a20, 'H₂O₂', '30% · 500 mL');
+makeReagentBottle(-7.5, -0.85, 0xb8d6e2, 'NaOH', '0.1 M');
+makeFlask(8.3, -2.1, 1.2, 2.9, 0x5fb0e6, 0.8);
+makeTubeRack(5.3, -3.05);
+makeBalance(8.2, 2.0);
+const bubbleBeaker = makeBeaker(-4.8, -3.0, 0.92, 1.85, 0xbfe4f5, 0.6);
+const dropBeaker = { x: -8.4, z: -2.6, top: BENCH_Y + 1.5 };
+
+/* ---------- 반응별 효과: 거품 · 물방울 · 불꽃 ---------- */
+const bubbleGroup = new THREE.Group();
+scene.add(bubbleGroup);
+const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0, clearcoat: 1 });
+SVLReal.useEnv(bubbleMat, 1.5);
+const bubbleData = [];
+for (let i = 0; i < 34; i++) {
+    const r = 0.025 + Math.random() * 0.05;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), bubbleMat);
+    m.visible = false; bubbleGroup.add(m);
+    bubbleData.push({ m: m, a: Math.random() * Math.PI * 2, r: 0.1 + Math.random() * 0.5, h: Math.random(), sp: 0.35 + Math.random() * 0.5 });
+}
+const dropGroup = new THREE.Group();
+scene.add(dropGroup);
+const dropMat = new THREE.MeshPhysicalMaterial({ color: 0xa9dcf7, transparent: true, opacity: 0.7, roughness: 0.05, clearcoat: 1 });
+const drops = [];
+for (let i = 0; i < 9; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), dropMat);
+    m.visible = false; dropGroup.add(m);
+    drops.push({ m: m, h: Math.random(), x: 0, z: 0 });
+}
+
+function syncBenchToReaction(key) {
+    const heat = (key === 'carbon');
+    if (standInfo.burner) standInfo.burner.visible = heat;
+    if (standInfo.heatBeaker) standInfo.heatBeaker.group.visible = heat;
+    bubbleGroup.visible = (key === 'peroxide');
+    dropGroup.visible = (key === 'water');
+}
+
+function updateBenchFX(dt, t) {
+    /* 거품: 과산화 수소 분해 */
+    if (bubbleGroup.visible) {
+        bubbleData.forEach(function (b) {
+            b.h += dt * b.sp;
+            if (b.h > 1) { b.h -= 1; b.a = Math.random() * Math.PI * 2; b.r = 0.1 + Math.random() * 0.5; }
+            const y = BENCH_Y + 0.12 + b.h * 0.92;
+            b.m.position.set(bubbleBeaker.x + Math.cos(b.a) * b.r, y, bubbleBeaker.z + Math.sin(b.a) * b.r);
+            b.m.visible = b.h < 0.96;
+            b.m.scale.setScalar(1 + Math.sin(t * 6 + b.a) * 0.12);
+        });
+    }
+    /* 물방울: 물 합성 */
+    if (dropGroup.visible) {
+        drops.forEach(function (d, i) {
+            d.h += dt * (0.55 + i * 0.02);
+            if (d.h > 1) d.h -= 1;
+            const y = dropBeaker.top + 3.0 - d.h * 2.6;
+            d.m.position.set(dropBeaker.x + Math.sin(i * 2.1) * 0.18, y, dropBeaker.z + Math.cos(i * 1.7) * 0.18);
+            d.m.visible = true;
+            d.m.scale.set(1, 1.5, 1);
+        });
+    }
+    if (standInfo.flame && standInfo.burner && standInfo.burner.visible) {
+        standInfo.flame.setPower(0.85 + Math.sin(t * 7) * 0.08);
+    }
+}
+
+/* 유리 기구가 분자와 겹치지 않도록 그림자만 받는다 */
+scene.traverse(function (o) { if (o.isMesh && o.material && o.material.isMeshBasicMaterial === false) o.receiveShadow = true; });
 
 /* ---------- 4. 텍스트 라벨 ---------- */
 function roundRect(g, x, y, w, h, r) {
@@ -1251,8 +1622,9 @@ Object.keys(ELEM).forEach(function (k) {
     sphereGeo[k] = new THREE.SphereGeometry(ELEM[k].radius, 36, 26);
 });
 const bondGeo = new THREE.CylinderGeometry(0.16, 0.16, 1, 16, 1, false);
-const bondMatReact = new THREE.MeshStandardMaterial({ color: 0xc3ccda, roughness: 0.4, metalness: 0.35, transparent: true, opacity: 1 });
-const bondMatProd = new THREE.MeshStandardMaterial({ color: 0x9fb6d4, roughness: 0.4, metalness: 0.35, transparent: true, opacity: 0 });
+const bondMatReact = new THREE.MeshStandardMaterial({ color: 0xc9d2df, roughness: 0.28, metalness: 0.55, transparent: true, opacity: 1 });
+const bondMatProd = new THREE.MeshStandardMaterial({ color: 0xa8bfdc, roughness: 0.28, metalness: 0.55, transparent: true, opacity: 0 });
+SVLReal.useEnv(bondMatReact, 1.2); SVLReal.useEnv(bondMatProd, 1.2);
 
 /* 충돌 섬광 */
 const flashTex = (function () {
@@ -1308,10 +1680,13 @@ function buildReaction(key) {
             const local = new THREE.Vector3().fromArray(SHAPE_POS[mol.shape][i]);
             const start = eulerPoint(local, mol.rot).add(new THREE.Vector3().fromArray(mol.pos));
             const mid = eulerPoint(local, mol.rot).add(new THREE.Vector3().fromArray(mol.mid));
-            const mesh = new THREE.Mesh(sphereGeo[el], new THREE.MeshStandardMaterial({
-                color: ELEM[el].color, roughness: el === 'H' ? 0.35 : 0.28, metalness: 0.18,
-                emissive: new THREE.Color(ELEM[el].color), emissiveIntensity: el === 'H' ? 0.02 : 0.10
-            }));
+            const atomMat = new THREE.MeshPhysicalMaterial({
+                color: ELEM[el].color, roughness: el === 'H' ? 0.26 : 0.2, metalness: 0.05,
+                clearcoat: 0.85, clearcoatRoughness: 0.22,
+                emissive: new THREE.Color(ELEM[el].color), emissiveIntensity: el === 'H' ? 0.02 : 0.08
+            });
+            SVLReal.useEnv(atomMat, 0.9);
+            const mesh = new THREE.Mesh(sphereGeo[el], atomMat);
             mesh.castShadow = true;
             molRoot.add(mesh);
             atoms.push({ el: el, start: start, mid: mid, prod: new THREE.Vector3(), gather: new THREE.Vector3(), mesh: mesh, local: local, mol: mol });
@@ -1370,6 +1745,7 @@ function buildReaction(key) {
     $('summary-box').innerHTML = spec.note + '<br><b>' + spec.heat.split(' · ')[0] + '</b>, 반응이 진행될수록 원자가 재배열돼요.';
     renderCounters();
 
+    syncBenchToReaction(key);
     state.p = 0;
     state.playing = false;
     $('sld-progress').value = 0;
@@ -1592,9 +1968,9 @@ $('theme-toggle').addEventListener('click', function () {
     isDark = !isDark;
     document.body.classList.toggle('dark-mode', isDark);
     this.textContent = isDark ? '☀️' : '🌙';
-    const bg = isDark ? 0x111823 : 0xf2f2f7;
-    scene.background.setHex(bg);
-    benchMat.color.setHex(isDark ? 0x1a2330 : 0xe7ecf4);
+    scene.background = isDark ? bgDark : bgLight;
+    benchMat.color.setHex(isDark ? 0x4a4e55 : 0x666a71);
+    floorMat.color.setHex(isDark ? 0x767d86 : 0xffffff);
     hemi.intensity = isDark ? 0.45 : 0.9;
     ambient.intensity = isDark ? 0.25 : 0.42;
     key.intensity = isDark ? 0.7 : 0.95;
@@ -1620,6 +1996,8 @@ function animate() {
         if (state.p >= 1) { state.p = 1; state.playing = false; updatePlayUI(); }
         setP(state.p);
     }
+
+    updateBenchFX(dt, performance.now() * 0.001);
 
     if (state.spin) {
         molRoot.rotation.y += dt * 0.35;
