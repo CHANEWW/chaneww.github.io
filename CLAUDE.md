@@ -134,6 +134,25 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 - **타이포 스케일**(고정값, 임의 변경 금지): 제목 `h2{font-size:clamp(25px,3vw,40px)}` · `h3{font-size:clamp(17px,1.6vw,22px)}` · 본문 `p{font-size:clamp(16px,1.4vw,20px);line-height:1.6}` · 보조 `.small{font-size:clamp(14.5px,1.18vw,17px);color:var(--muted)}` · `.eyebrow`·`.badge{font-size:clamp(14px,1.18vw,17px)}`(앞에 7px 점). 작은 글씨도 교실 프로젝터에서 읽히도록 **본문 16~20px, 보조·캡션 14~17px, 칩·라벨 13~16px, 하단 바 15~17px** 범위를 지킵니다. 세부: `.cover-lead{clamp(16px,1.46vw,21px)}` · `.txtcard p{clamp(15.5px,1.4vw,19.5px)}` · `.keybox p{clamp(14.5px,1.28vw,18.5px)}` · `.figcap{clamp(14px,1.18vw,17px)}` · `.rstep{clamp(14px,1.18vw,17px)}` · `.idx{15px}` · `.navbtn{17px}` · `.labhint{clamp(13.5px,1.12vw,16px)}`. 560px 이하에서는 넘침 방지를 위해 `.figcap` 13.5px · `.rstep` 13.5px · `.keybox p` 14px · `.labhint` 13px로 1px 안팎 낮춥니다. 제목·본문 모두 `word-break:keep-all`.
 - **성능**: `blur()`, `backdrop-filter`, 큰 `drop-shadow` 금지. 전환은 `opacity` + `translate3d`만 사용합니다(윈도우 60Hz 프로젝터에서 버벅임 방지).
 
+#### 교실용 기본 글자 크기 (필수 · 전 차시 공통)
+- 교실 뒷줄과 프로젝터에서 읽히도록 **본문 기준 한 단계 크게** 씁니다. 모든 차시는 아래 값을 최소로 씁니다(PC 1440px 기준, 모바일은 줄여서 적용).
+
+| 요소 | PC 크기 | 모바일(560px 이하) |
+|---|---|---|
+| 제목 `h2` | clamp(28px,3.4vw,46px) | clamp(24px,7vw,32px) |
+| 소제목 `h3` | clamp(21px,1.95vw,27px) | clamp(18px,5.4vw,22px) |
+| 본문 `p`, 목록 | clamp(18px,1.6vw,23px) | clamp(16px,4.6vw,19px) |
+| 상자·카드 설명 (`keybox`, `ctxcard`, `rcard`) | clamp(18px,1.6vw,23px) | clamp(15.5px,4.4vw,18px) |
+| 표지 질문 `cover-lead` | clamp(19px,1.9vw,27px) | 기본 값 |
+| 목표 문장 `goaltext` | clamp(21px,2.3vw,32px) | clamp(18px,5.4vw,23px) |
+| 보조·출처·캡션 (`small`, `eyebrow`, `figcap`) | clamp(17px,1.4vw,21px) | clamp(14.5px,4vw,17px) |
+| 단원 배지 `badge` (표지 상단, 예: 「Ⅷ. 별과 우주 · 중학교 2학년 과학」) | clamp(14px,1.18vw,17px) (원래 크기 유지, 더 작아도 됨) | 기본 값 |
+| 표지 단원 제목 `cover-title` (예: 「별까지의 거리」) | 현재 크기 유지 (`long`·`long2` 규칙 포함) | 현재 크기 유지 |
+
+- **단원 배지와 표지 제목은 키우지 않습니다.** 단원 배지는 원래 크기를 유지하거나 더 작게 두고, 표지 제목은 지금 크기를 유지합니다. 키우는 대상은 수업 본문(제목·본문·상자·목록·캡션)입니다.
+- 글자가 줄어드는 것은 **화면이 좁을 때만** 허용합니다. PC에서 본문을 16px 이하로 두지 않습니다.
+- 새 차시에는 `class/lessons/*_v2_slides.html`의 `/* 교실용 글자 크기 */` 블록(또는 템플릿 공통 CSS)을 그대로 넣습니다.
+
 ### 4.2 구성 원칙 — 장수는 유연하게, 한 장 1메시지
 
 - **분량**: 장수를 특정 숫자로 묶지 않습니다. 단원 분량과 흐름에 따라 **필요한 만큼 유연하게** 정하되, 한 화면에 내용을 몰지 않고 **1메시지씩 여유 있게** 나눕니다. 10장이어도 20장이어도 괜찮습니다. 표지·도입 질문·학습 목표·마무리는 장수와 관계없이 반드시 남기고, 넘치는 분량은 장수를 줄이기보다 2차시로 나눕니다.
