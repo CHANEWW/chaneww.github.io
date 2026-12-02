@@ -331,30 +331,54 @@ if (slides[i] !== answerSlide) setAnswer(false);
   <div class="labframe">
     <iframe id="labFrame" title="전류에 의한 자기장 3D 가상실험" data-src="../../labs/physics/electric/oersted.html" allow="fullscreen" allowfullscreen></iframe>
     <div class="labmask" id="labMask" aria-hidden="true"><span class="spinner"></span><span>가상실험을 불러오는 중…</span></div>
+    <div class="labposter">   <!-- 휴대폰(≤560px)에서만 보이는 대체 화면 -->
+      <img src="data:image/webp;base64,…" alt="전류에 의한 자기장 3D 가상실험 화면" width="640" height="403">
+      <p>휴대폰에서는 실험 화면이 좁아요. 새 창으로 열면 화면에 꼭 맞게 쓸 수 있어요.</p>
+      <a class="labopen" href="../../labs/physics/electric/oersted.html" target="_blank" rel="noopener">가상실험 새 창으로 열기</a>
+    </div>
   </div>
   <p class="labhint">전류의 방향과 세기를 바꿔 보세요. 실험 화면을 조작해도 슬라이드는 넘어가지 않아요 — 넘기려면 <b>다음</b> 버튼이나 화면 바깥 여백을 누르세요.</p>
 </div>
 ```
 
 ```css
-.labframe{position:relative;height:clamp(280px,50vh,520px);border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
+.labframe{position:relative;height:clamp(300px,52vh,560px);border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
 .labframe iframe{display:block;width:100%;height:100%;border:0}
 .labmask{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;pointer-events:none;background:linear-gradient(160deg,#F7FCFF,#E4F3FD);transition:opacity .35s ease}
 .labmask.hide{opacity:0}
+.labposter{display:none}
+@media (max-width:560px){
+  .labframe{height:auto;background:#fff}
+  .labframe iframe{display:none}
+  .labposter{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 0 14px}
+  .labposter img{display:block;width:100%;height:auto}
+  .labhead .labopen{display:none}
+}
 ```
 
 ```js
 /* ① 이 장에 처음 들어올 때 한 번만 로드 (lazy) ② 로드 후 로딩 마스크 제거
    ③ iframe 안의 '⬅ 메인' 버튼이 슬라이드 프레임을 다른 페이지로 데려가지 않게 감춘다 */
-function loadLab(){ if(!labFrame||labFrame.getAttribute('src')) return; var s=labFrame.getAttribute('data-src'); if(s) labFrame.setAttribute('src',s); }
+function loadLab(){
+  if(!labFrame || labFrame.getAttribute('src')) return;
+  /* 휴대폰(≤560px)은 실험 UI가 좁아 iframe 을 불러오지 않고 포스터로 대체한다 */
+  if (window.matchMedia && window.matchMedia('(max-width:560px)').matches) { labMask.classList.add('hide'); return; }
+  var s = labFrame.getAttribute('data-src'); if (s) labFrame.setAttribute('src', s);
+}
+window.addEventListener('resize', function(){ if (window.innerWidth > 560) loadLab(); });
 labFrame.addEventListener('load', function(){
   setTimeout(function(){ labMask.classList.add('hide'); }, 260);
-  try { var b = labFrame.contentDocument.querySelector('.top-left-bar .back-btn'); if (b) b.style.display='none'; } catch(e){}
+  /* 실험 페이지의 '⬅ 메인' 이 iframe 을 다른 페이지로 데려가지 않게 — CSS !important 에도 이기도록 */
+  try {
+    var b = labFrame.contentDocument.querySelector('.top-left-bar .back-btn');
+    if (b) { b.removeAttribute('href'); b.style.setProperty('display','none','important'); }
+  } catch(e){}
 });
 if (slides[i].querySelector('#labFrame')) loadLab();
 ```
 
 - iframe 격리: 클릭·터치·휠은 iframe 문서 안에서 처리되어 부모로 전파되지 않습니다. 다만 **화면 넘김 예외 목록에 `.askcard`, `.labwrap`을 추가**해 여백 클릭으로 장이 넘어가지 않게 합니다.
+- **휴대폰 대체 화면**: 560px 이하에서는 실험 UI가 뭉개지므로 iframe을 띄우지 않고, **실험 실제 화면을 캡처한 포스터(640px WebP) + `가상실험 새 창으로 열기` 버튼**을 보여 줍니다. 창을 넓히면(`resize`) 그때 iframe을 불러옵니다.
 - `src`는 반드시 `../../labs/...` 상대경로. `labs/`에 해당 단원 실험이 없을 때만 간이 조작 패널(슬라이더)을 만들고, 그때도 `data-step`·`aria` 규칙은 동일하게 적용합니다.
 
 (현재 단원별 연결 실험 예: 전류와 자기장 → `labs/physics/electric/oersted.html`)
