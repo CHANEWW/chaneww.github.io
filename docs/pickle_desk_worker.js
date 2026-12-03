@@ -1,0 +1,458 @@
+/* ============================================================================
+   Science Virtual LAB — 「Pickle Desk」 공용 작업함 Worker
+   ----------------------------------------------------------------------------
+   박찬우 선생님의 블루젤리 · 레드젤리가 함께 쓰는 작업 창구(desk/index.html)의
+   서버입니다. 화면(chaneww.github.io/desk/)이 적은 작업을 KV에 저장하고,
+   두 피클(에이전트)이 HTTP로 읽어 처리한 뒤 상태·답변·결과를 다시 적습니다.
+
+   ■ 구성
+     · Cloudflare Workers (모듈 형식) + Workers KV
+     · 인증: X-Desk-Pin 헤더(= env.DESK_PIN Secret) 또는
+             Authorization: Bearer <env.AGENT_TOKEN 또는 DESK_PIN>
+     · PIN 값은 이 파일 어디에도 적지 않습니다. 오직 Secret 으로만 넣습니다.
+
+   ■ 꼭 필요한 바인딩 (Settings → Variables and Secrets / Bindings)
+       DESK_KV   : KV Namespace 바인딩 (작업 목록 저장, 키 이름 "tasks")
+       DESK_PIN  : Secret — 화면 잠금 해제용 PIN (레드젤리가 직접 등록)
+     선택:
+       AGENT_TOKEN : Secret — 피클 에이전트 전용 토큰(없으면 DESK_PIN 으로도 인증)
+       ALLOW_ORIGIN: 화면 주소를 바꿀 때 (기본 https://chaneww.github.io)
+
+   ■ wrangler.toml 예시
+     ---------------------------------------------------------------
+     name = "svl-pickle-desk"
+     main = "pickle_desk_worker.js"
+     compatibility_date = "2026-11-01"
+
+     [[kv_namespaces]]
+     binding = "DESK_KV"
+     id = "<KV 네임스페이스 id>"
+
+     [observability]
+     enabled = true
+     ---------------------------------------------------------------
+     npx wrangler kv namespace create DESK_KV     # 나온 id 를 위에 적기
+     npx wrangler secret put DESK_PIN             # PIN 입력(화면에 남기지 않음)
+     npx wrangler secret put AGENT_TOKEN          # (선택)
+     npx wrangler deploy
+     → https://svl-pickle-desk.<계정>.workers.dev
+
+   ■ 배포 확인
+     curl https://svl-pickle-desk.<계정>.workers.dev/ping
+       → {"ok":true,"service":"svl-pickle-desk"}
+
+   ■ 엔드포인트
+     GET    /ping                 인증 없음 · 상태 확인
+     POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
+     GET    /tasks                ?target=all|blue|red &status=all|pending|running|done|failed
+                                  &limit=1..500 (기본 200) · 최신순 { ok:true, tasks:[...] }
+     POST   /tasks                { target:"blue"|"red", task:"...", category?:"..." }
+                                  → 201 { ok:true, task:{...} }
+     PATCH  /tasks/:id            { status?, reply?, result? } → { ok:true, task:{...} }
+     DELETE /tasks/:id            → { ok:true, deleted:true, id }
+
+   ■ 피클(에이전트) 사용 예 — PIN 은 환경변수로만 다룹니다
+     BASE=https://svl-pickle-desk.<계정>.workers.dev
+     # 1) 대기 중인 내 작업 보기
+     curl -s "$BASE/tasks?target=blue&status=pending" -H "X-Desk-Pin: $DESK_PIN"
+     # 2) 시작 알리기
+     curl -s -X PATCH "$BASE/tasks/<id>" -H "X-Desk-Pin: $DESK_PIN" \
+          -H "Content-Type: application/json" -d '{"status":"running"}'
+     # 3) 끝내고 답·결과 적기
+     curl -s -X PATCH "$BASE/tasks/<id>" -H "X-Desk-Pin: $DESK_PIN" \
+          -H "Content-Type: application/json" \
+          -d '{"status":"done","reply":"한 줄 요약","result":"자세한 결과"}'
+     처리 순서: pending 을 오래된 것부터 → running 으로 바꾼 뒤 작업 →
+               done(또는 failed) + reply(한두 줄) + result(자세히).
+
+   ■ 저장 방식
+     KV 의 "tasks" 키 하나에 { v:1, tasks:[...] } JSON 으로 둡니다(최대 500개,
+     넘치면 오래된 것부터 정리). 한 사람이 쓰는 작업함이라 충분하고, 같은
+     isolate 안에서는 쓰기를 직렬화해 동시 요청으로 인한 덮어쓰기를 막습니다.
+     Worker 여러 개가 동시에 같은 순간에 쓸 때의 마지막 쓰기 우선은 KV의 한계입니다.
+
+   ■ 보안
+     · PIN 은 Secret 으로만 보관하며, 비교는 SHA-256 다이제스트의 상수 시간 비교.
+     · /auth 는 IP당 10분에 20회까지만 실패를 허용(메모리 기반, 최선 노력).
+     · CORS 는 https://chaneww.github.io 와 http://localhost·127.0.0.1 만 허용.
+     · 응답은 전부 Cache-Control: no-store. 화면은 모든 글자를 textContent 로
+       그리므로 저장된 HTML 이 실행되지 않습니다.
+   ========================================================================== */
+
+const SERVICE = 'svl-pickle-desk';
+const TASKS_KEY = 'tasks';
+const STATE_VERSION = 1;
+
+const MAX_TASK = 4000;
+const MAX_REPLY = 2000;
+const MAX_RESULT = 20000;
+const MAX_CATEGORY = 24;
+const MAX_BODY = 64 * 1024;
+const MAX_TASKS = 500;
+
+const STATUSES = ['pending', 'running', 'done', 'failed'];
+const TARGETS = ['blue', 'red'];
+
+const AUTH_WINDOW_MS = 10 * 60 * 1000;
+const AUTH_MAX_FAILS = 20;
+
+const CORS_HEADERS = 'Content-Type, X-Desk-Pin, Authorization';
+const CORS_METHODS = 'GET, POST, PATCH, DELETE, OPTIONS';
+
+/* 요청 하나가 실패해도 응답 형식을 통일한다. */
+class HttpError extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('Origin') || '';
+    const allowedOrigin = allowed(origin, env);
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors(origin, allowedOrigin) });
+    }
+
+    try {
+      const path = normalizePath(url.pathname);
+
+      if (path === '/ping' && (request.method === 'GET' || request.method === 'HEAD')) {
+        return json({ ok: true, service: SERVICE }, 200, origin, allowedOrigin);
+      }
+
+      if (path === '/' && request.method === 'GET') {
+        return json(
+          {
+            ok: true,
+            service: SERVICE,
+            endpoints: ['GET /ping', 'POST /auth', 'GET /tasks', 'POST /tasks', 'PATCH /tasks/:id', 'DELETE /tasks/:id'],
+          },
+          200,
+          origin,
+          allowedOrigin,
+        );
+      }
+
+      if (path === '/auth' && request.method === 'POST') {
+        return await handleAuth(request, env, origin, allowedOrigin);
+      }
+
+      if (path === '/tasks' || path.startsWith('/tasks/')) {
+        return await handleTasks(request, env, origin, allowedOrigin, path, url);
+      }
+
+      throw new HttpError(404, 'not_found');
+    } catch (err) {
+      if (err instanceof HttpError) {
+        return json({ ok: false, error: err.code }, err.status, origin, allowedOrigin);
+      }
+      console.error('pickle-desk unexpected', err && err.stack ? err.stack : err);
+      return json({ ok: false, error: 'server_error' }, 500, origin, allowedOrigin);
+    }
+  },
+};
+
+/* ── 라우팅 ─────────────────────────────────────────────────────────────── */
+
+async function handleTasks(request, env, origin, allowedOrigin, path, url) {
+  if (!env.DESK_KV) throw new HttpError(500, 'kv_not_configured');
+  if (!(await authorized(request, env))) throw new HttpError(401, 'unauthorized');
+
+  if (path === '/tasks') {
+    if (request.method === 'GET') {
+      const state = await loadState(env);
+      const target = url.searchParams.get('target') || 'all';
+      const status = url.searchParams.get('status') || 'all';
+      if (target !== 'all' && !TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
+      if (status !== 'all' && !STATUSES.includes(status)) throw new HttpError(400, 'invalid_status');
+
+      let list = state.tasks.slice().sort(byNewest);
+      if (target !== 'all') list = list.filter((t) => t.target === target);
+      if (status !== 'all') list = list.filter((t) => t.status === status);
+
+      const limit = clampInt(url.searchParams.get('limit'), 200, 1, 500);
+      const tasks = list.slice(0, limit);
+      return json({ ok: true, tasks, total: list.length }, 200, origin, allowedOrigin);
+    }
+
+    if (request.method === 'POST') {
+      const body = await readJson(request);
+      const target = cleanText(body.target, 8);
+      if (!TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
+      const task = cleanText(body.task, MAX_TASK);
+      if (!task) throw new HttpError(400, 'empty_task');
+      const category = cleanText(body.category, MAX_CATEGORY) || 'general';
+
+      const now = new Date().toISOString();
+      const item = {
+        id: crypto.randomUUID(),
+        target,
+        task,
+        category,
+        status: 'pending',
+        reply: '',
+        result: '',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const saved = await updateState(env, (state) => {
+        state.tasks.unshift(item);
+        trim(state.tasks);
+        return item;
+      });
+      return json({ ok: true, task: saved }, 201, origin, allowedOrigin);
+    }
+
+    throw new HttpError(405, 'method_not_allowed');
+  }
+
+  /* /tasks/:id */
+  const id = decodeURIComponent(path.slice('/tasks/'.length));
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new HttpError(400, 'invalid_id');
+
+  if (request.method === 'GET') {
+    const state = await loadState(env);
+    const found = state.tasks.find((t) => t.id === id);
+    if (!found) throw new HttpError(404, 'not_found');
+    return json({ ok: true, task: found }, 200, origin, allowedOrigin);
+  }
+
+  if (request.method === 'PATCH') {
+    const body = await readJson(request);
+    const patch = {};
+    if (body.status !== undefined) {
+      const status = cleanText(body.status, 16);
+      if (!STATUSES.includes(status)) throw new HttpError(400, 'invalid_status');
+      patch.status = status;
+    }
+    if (body.reply !== undefined) patch.reply = cleanText(body.reply, MAX_REPLY);
+    if (body.result !== undefined) patch.result = cleanText(body.result, MAX_RESULT);
+    if (!Object.keys(patch).length) throw new HttpError(400, 'no_fields');
+
+    const updated = await updateState(env, (state) => {
+      const t = state.tasks.find((x) => x.id === id);
+      if (!t) return null;
+      Object.assign(t, patch, { updatedAt: new Date().toISOString() });
+      return t;
+    });
+    if (!updated) throw new HttpError(404, 'not_found');
+    return json({ ok: true, task: updated }, 200, origin, allowedOrigin);
+  }
+
+  if (request.method === 'DELETE') {
+    const removed = await updateState(env, (state) => {
+      const i = state.tasks.findIndex((x) => x.id === id);
+      if (i < 0) return false;
+      state.tasks.splice(i, 1);
+      return true;
+    });
+    if (!removed) throw new HttpError(404, 'not_found');
+    return json({ ok: true, deleted: true, id }, 200, origin, allowedOrigin);
+  }
+
+  throw new HttpError(405, 'method_not_allowed');
+}
+
+async function handleAuth(request, env, origin, allowedOrigin) {
+  if (!env.DESK_PIN) throw new HttpError(500, 'pin_not_configured');
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const now = Date.now();
+  const record = authAttempts.get(ip);
+  if (record && now - record.first < AUTH_WINDOW_MS && record.fails >= AUTH_MAX_FAILS) {
+    const res = json({ ok: false, error: 'too_many_attempts' }, 429, origin, allowedOrigin);
+    res.headers.set('Retry-After', String(Math.ceil((AUTH_WINDOW_MS - (now - record.first)) / 1000)));
+    return res;
+  }
+
+  const body = await readJson(request);
+  const pin = cleanText(body.pin, 64) || cleanText(request.headers.get('X-Desk-Pin'), 64);
+
+  if (pin && (await sameSecret(pin, env.DESK_PIN))) {
+    authAttempts.delete(ip);
+    return json({ ok: true }, 200, origin, allowedOrigin);
+  }
+
+  const rec = record && now - record.first < AUTH_WINDOW_MS ? record : { first: now, fails: 0 };
+  rec.fails += 1;
+  authAttempts.set(ip, rec);
+  if (authAttempts.size > 2000) pruneAttempts(now);
+  return json({ ok: false, error: 'invalid_pin' }, 401, origin, allowedOrigin);
+}
+
+/* ── 인증 ──────────────────────────────────────────────────────────────── */
+
+async function authorized(request, env) {
+  const pin = request.headers.get('X-Desk-Pin') || '';
+  if (env.DESK_PIN && pin && (await sameSecret(pin, env.DESK_PIN))) return true;
+
+  const header = request.headers.get('Authorization') || '';
+  const m = header.match(/^Bearer\s+(.+)$/i);
+  if (m) {
+    const token = m[1].trim();
+    if (env.AGENT_TOKEN && (await sameSecret(token, env.AGENT_TOKEN))) return true;
+    if (env.DESK_PIN && (await sameSecret(token, env.DESK_PIN))) return true;
+  }
+  return false;
+}
+
+/* 길이 차이로 정보가 새지 않도록 SHA-256 다이제스트를 상수 시간 비교한다. */
+async function sameSecret(given, expected) {
+  if (typeof given !== 'string' || typeof expected !== 'string' || !given || !expected) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(given)),
+    crypto.subtle.digest('SHA-256', enc.encode(expected)),
+  ]);
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < x.length; i += 1) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+const authAttempts = new Map();
+
+function pruneAttempts(now) {
+  for (const [ip, rec] of authAttempts) {
+    if (now - rec.first >= AUTH_WINDOW_MS) authAttempts.delete(ip);
+  }
+}
+
+/* ── 저장 ──────────────────────────────────────────────────────────────── */
+
+async function loadState(env) {
+  const raw = await env.DESK_KV.get(TASKS_KEY);
+  if (!raw) return { v: STATE_VERSION, tasks: [] };
+  try {
+    const data = JSON.parse(raw);
+    const tasks = Array.isArray(data && data.tasks) ? data.tasks : Array.isArray(data) ? data : [];
+    return { v: STATE_VERSION, tasks: tasks.filter(isTask) };
+  } catch {
+    return { v: STATE_VERSION, tasks: [] };
+  }
+}
+
+/* 같은 isolate 안의 읽기-수정-쓰기를 차례로 실행한다. */
+let writeChain = Promise.resolve();
+
+function updateState(env, mutate) {
+  const run = writeChain.then(async () => {
+    const state = await loadState(env);
+    const result = mutate(state);
+    await putWithRetry(env, JSON.stringify({ v: STATE_VERSION, tasks: state.tasks }));
+    return result;
+  });
+  writeChain = run.catch(() => {});
+  return run;
+}
+
+/* 같은 키에 짧은 시간에 여러 번 쓸 때 KV 가 잠깐 거절할 수 있어 세 번까지 다시 쓴다. */
+async function putWithRetry(env, value) {
+  let lastErr;
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      await env.DESK_KV.put(TASKS_KEY, value);
+      return;
+    } catch (err) {
+      lastErr = err;
+      await new Promise((resolve) => setTimeout(resolve, 250 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+function isTask(t) {
+  return (
+    t &&
+    typeof t === 'object' &&
+    typeof t.id === 'string' &&
+    (t.target === 'blue' || t.target === 'red') &&
+    typeof t.task === 'string' &&
+    STATUSES.includes(t.status)
+  );
+}
+
+function trim(tasks) {
+  if (tasks.length <= MAX_TASKS) return;
+  tasks.sort(byNewest);
+  tasks.length = MAX_TASKS;
+}
+
+function byNewest(a, b) {
+  const ta = Date.parse(a.createdAt) || 0;
+  const tb = Date.parse(b.createdAt) || 0;
+  if (tb !== ta) return tb - ta;
+  return String(b.id).localeCompare(String(a.id));
+}
+
+/* ── 유틸 ──────────────────────────────────────────────────────────────── */
+
+function normalizePath(pathname) {
+  if (pathname.length > 1 && pathname.endsWith('/')) return pathname.replace(/\/+$/, '');
+  return pathname || '/';
+}
+
+function allowed(origin, env) {
+  if (!origin) return false;
+  const fixed = env.ALLOW_ORIGIN || 'https://chaneww.github.io';
+  if (origin === fixed) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin);
+}
+
+function cors(origin, allowedOrigin) {
+  const h = new Headers({
+    'Access-Control-Allow-Methods': CORS_METHODS,
+    'Access-Control-Allow-Headers': CORS_HEADERS,
+    'Access-Control-Max-Age': '86400',
+    'Cache-Control': 'no-store',
+    Vary: 'Origin',
+  });
+  if (allowedOrigin && origin) h.set('Access-Control-Allow-Origin', origin);
+  return h;
+}
+
+function json(data, status, origin, allowedOrigin) {
+  const headers = cors(origin, allowedOrigin);
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+async function readJson(request) {
+  const len = Number(request.headers.get('Content-Length') || 0);
+  if (len > MAX_BODY) throw new HttpError(413, 'payload_too_large');
+  const text = await request.text();
+  if (text.length > MAX_BODY) throw new HttpError(413, 'payload_too_large');
+  if (!text.trim()) return {};
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, 'invalid_json');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'invalid_json');
+  return data;
+}
+
+/* 앞뒤 공백을 지우고, 제어문자를 걷어내고, 길이를 자른다. */
+function cleanText(value, max) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\r\n/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, max);
+}
+
+function clampInt(value, fallback, min, max) {
+  const n = Number.parseInt(value, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}

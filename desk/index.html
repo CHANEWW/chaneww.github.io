@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pickle Desk</title>
+<meta name="description" content="블루젤리와 레드젤리에게 일을 맡기고 결과를 확인하는 공용 작업 창구">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f6f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1210" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pickle Desk">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="blobs" aria-hidden="true"><i class="blob blob-blue"></i><i class="blob blob-red"></i><i class="blob blob-green"></i></div>
+
+<!-- ── 잠금 화면 ─────────────────────────────────────────────── -->
+<section id="lock" class="lock" aria-labelledby="lock-title">
+  <style>
+    /* 잠금 화면이 가장 먼저 그려지므로 필요한 최소 규칙은 여기에도 둡니다. */
+    #lock[hidden]{display:none}
+    .lock{min-height:100dvh;display:grid;place-items:center;padding:24px}
+  </style>
+  <main class="lock-card">
+    <img class="lock-mark" src="icon.svg" alt="" width="76" height="76">
+    <h1 id="lock-title">Pickle Desk</h1>
+    <p class="lock-sub">블루젤리 · 레드젤리 공용 작업 창구</p>
+    <form id="lock-form" novalidate>
+      <label class="sr-only" for="pin">접속 PIN</label>
+      <input id="pin" class="pin-input" type="password" inputmode="numeric" autocomplete="current-password"
+             maxlength="32" placeholder="PIN" aria-describedby="lock-msg" enterkeyhint="go">
+      <button id="unlock" class="btn-primary" type="submit">잠금 해제</button>
+    </form>
+    <p id="lock-msg" class="lock-msg" role="status" aria-live="polite"></p>
+    <p class="lock-note">PIN은 Cloudflare Worker에서만 확인해요.</p>
+  </main>
+</section>
+
+<!-- ── 메인 화면 ─────────────────────────────────────────────── -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-mark" src="icon.svg" alt="" width="38" height="38">
+        <div class="brand-text">
+          <h1>Pickle Desk</h1>
+          <p class="status-line">
+            <span id="conn" class="conn" data-state="idle">
+              <span class="dot" aria-hidden="true"></span><span id="conn-text">연결 안 됨</span>
+            </span>
+            <span id="sync" class="sync"></span>
+          </p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="refresh" class="icon-btn" type="button" title="새로고침" aria-label="새로고침">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V10h-5.5"/></svg>
+        </button>
+        <button id="open-settings" class="icon-btn" type="button" title="설정" aria-label="설정">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="7" cy="17" r="2.2"/></svg>
+        </button>
+        <button id="logout" class="icon-btn" type="button" title="로그아웃" aria-label="로그아웃">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17l5-5-5-5"/><path d="M19.5 12H9"/><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabs-wrap" aria-label="담당 젤리 필터">
+      <div class="tabs" id="target-tabs" role="group">
+        <button type="button" role="button" aria-pressed="true" data-ft="all" class="on">전체 <span class="tcount" data-count="all"></span></button>
+        <button type="button" role="button" aria-pressed="false" data-ft="blue">🔵 블루젤리 <span class="tcount" data-count="blue"></span></button>
+        <button type="button" role="button" aria-pressed="false" data-ft="red">🔴 레드젤리 <span class="tcount" data-count="red"></span></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="main">
+    <div id="banner" class="banner" hidden role="status">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 16.5h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      <span id="banner-text">서버에 연결할 수 없어요.</span>
+      <button id="banner-retry" type="button" class="banner-btn">다시 시도</button>
+    </div>
+
+    <section class="composer" aria-label="새 작업">
+      <div class="composer-top">
+        <div class="seg" id="target-seg" role="radiogroup" aria-label="담당 젤리">
+          <button type="button" role="radio" data-target="blue" aria-checked="true" class="seg-btn on">🔵 블루젤리</button>
+          <button type="button" role="radio" data-target="red" aria-checked="false" class="seg-btn">🔴 레드젤리</button>
+        </div>
+        <div class="cats" id="cat-row" role="radiogroup" aria-label="분류">
+          <button type="button" role="radio" data-cat="general" aria-checked="true" class="on">일반</button>
+          <button type="button" role="radio" data-cat="class" aria-checked="false">수업</button>
+          <button type="button" role="radio" data-cat="site" aria-checked="false">사이트</button>
+          <button type="button" role="radio" data-cat="life" aria-checked="false">생활</button>
+        </div>
+      </div>
+      <div class="composer-input">
+        <textarea id="task-input" rows="1" maxlength="4000" placeholder="블루젤리에게 맡길 일" aria-label="새 작업 내용"></textarea>
+        <button id="send" class="send" type="button" aria-label="전송" title="전송" disabled>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+        </button>
+      </div>
+      <p class="hint">Enter 전송 · Shift+Enter 줄바꿈</p>
+    </section>
+
+    <section class="filters" aria-label="상태 필터">
+      <div class="chips" id="status-filters" role="group" aria-label="상태 필터">
+        <button type="button" role="button" aria-pressed="true" data-fs="all" class="chip on">전체 <span class="ccount" data-count="all"></span></button>
+        <button type="button" role="button" aria-pressed="false" data-fs="pending" class="chip">대기 <span class="ccount" data-count="pending"></span></button>
+        <button type="button" role="button" aria-pressed="false" data-fs="running" class="chip">진행 중 <span class="ccount" data-count="running"></span></button>
+        <button type="button" role="button" aria-pressed="false" data-fs="done" class="chip">완료 <span class="ccount" data-count="done"></span></button>
+        <button type="button" role="button" aria-pressed="false" data-fs="failed" class="chip">실패 <span class="ccount" data-count="failed"></span></button>
+      </div>
+      <p class="list-count" id="list-count" aria-live="polite"></p>
+    </section>
+
+    <div id="skeleton" class="skeleton" hidden aria-hidden="true">
+      <div class="sk"></div><div class="sk sk-short"></div><div class="sk"></div>
+    </div>
+
+    <section id="list" class="list" aria-label="작업 목록"></section>
+
+    <div id="empty" class="empty" hidden>
+      <img src="icon.svg" alt="" width="56" height="56">
+      <h2 id="empty-title">아직 작업이 없어요</h2>
+      <p id="empty-body">위 입력창에서 젤리를 골라 첫 작업을 맡겨 보세요.</p>
+    </div>
+  </main>
+
+  <button id="fab" class="fab" type="button" aria-label="새 작업 쓰기" title="새 작업 쓰기" hidden>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</div>
+
+<!-- ── 설정 ──────────────────────────────────────────────────── -->
+<dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
+  <div class="dialog-head">
+    <h2 id="settings-title">설정</h2>
+    <button id="close-settings" class="icon-btn small" type="button" aria-label="닫기" title="닫기">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="dialog-body">
+    <label class="field">
+      <span class="field-label">Worker 주소</span>
+      <input id="api-input" class="text-input" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://....workers.dev">
+      <span class="field-help">작업을 저장하는 Cloudflare Worker 주소예요.</span>
+    </label>
+    <div class="field">
+      <label class="switch-row" for="auto-toggle">
+        <span>
+          <span class="field-label">자동 새로고침</span>
+          <span class="field-help" id="auto-help">화면을 켜 둔 동안 정기적으로 새 답변을 확인해요.</span>
+        </span>
+        <input id="auto-toggle" class="switch" type="checkbox" role="switch" checked>
+      </label>
+      <label class="field inline">
+        <span class="field-label">주기</span>
+        <select id="interval-select" class="select">
+          <option value="10000">10초</option>
+          <option value="12000">12초</option>
+          <option value="15000">15초</option>
+          <option value="30000">30초</option>
+        </select>
+      </label>
+    </div>
+    <p class="dialog-note">PIN은 이 기기에만 저장되고, 모든 요청에서 Worker가 확인해요.</p>
+  </div>
+  <div class="dialog-foot">
+    <button id="save-settings" class="btn-primary" type="button">저장</button>
+    <button id="dialog-logout" class="btn-ghost danger" type="button">로그아웃</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<noscript><p class="noscript">Pickle Desk는 JavaScript가 필요해요. 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+
+<script src="app.js" defer></script>
+</body>
+</html>
