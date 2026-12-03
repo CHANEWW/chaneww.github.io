@@ -528,7 +528,7 @@ export class ExamStore {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', '', ?, NULL, ?)`,
           cls, str(s.num, 4), str(s.name, NAME_MAX), str(s.grade, 2), str(s.school, 40),
           str(s.ts || s.timestamp, 20), str(s.summary, 300), str(s.detail, 300), 0,
-          str(s.securityLog, 200), str(s.photoRef || s.photoSrc, 300), kst().key
+          str(s.securityLog, 200), str(s.photoRef || s.photoSrc, 300).replace(/^link:/, ''), kst().key
         );
       }
     }
