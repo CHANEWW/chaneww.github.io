@@ -453,9 +453,12 @@
     }
     toast(ok ? '복사했어요' : '복사하지 못했어요. 길게 눌러 선택해 주세요.', !ok);
     if (ok && button) {
-      var old = button.textContent;
-      button.textContent = '복사됨';
-      window.setTimeout(function () { button.textContent = old; }, 1400);
+      var label = button.querySelector('.copy-label');
+      if (label) {
+        var old = label.textContent;
+        label.textContent = '복사됨';
+        window.setTimeout(function () { label.textContent = old; }, 1400);
+      }
     }
   }
 
@@ -645,7 +648,8 @@
       copy.type = 'button';
       copy.dataset.action = 'copy';
       copy.appendChild(svgIcon(['M9 9h10v10H9z', 'M5 15V5h10'], 13));
-      copy.appendChild(document.createTextNode('복사'));
+      var copyLabel = make('span', 'copy-label', '복사');
+      copy.appendChild(copyLabel);
       tools.appendChild(copy);
       body.appendChild(tools);
       var bodyText = make('div');
