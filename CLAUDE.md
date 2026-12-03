@@ -131,7 +131,7 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 .grad{background:linear-gradient(135deg,var(--sky-500),var(--sky-700));-webkit-background-clip:text;background-clip:text;color:transparent}
 ```
 
-- **타이포 스케일**(고정값, 임의 변경 금지): 제목 `h2{font-size:clamp(25px,3vw,40px)}` · `h3{font-size:clamp(17px,1.6vw,22px)}` · 본문 `p{font-size:clamp(16px,1.4vw,20px);line-height:1.6}` · 보조 `.small{font-size:clamp(14.5px,1.18vw,17px);color:var(--muted)}` · `.eyebrow`·`.badge{font-size:clamp(14px,1.18vw,17px)}`(앞에 7px 점). 작은 글씨도 교실 프로젝터에서 읽히도록 **본문 16~20px, 보조·캡션 14~17px, 칩·라벨 13~16px, 하단 바 15~17px** 범위를 지킵니다. 세부: `.cover-lead{clamp(16px,1.46vw,21px)}` · `.txtcard p{clamp(15.5px,1.4vw,19.5px)}` · `.keybox p{clamp(14.5px,1.28vw,18.5px)}` · `.figcap{clamp(14px,1.18vw,17px)}` · `.rstep{clamp(14px,1.18vw,17px)}` · `.idx{15px}` · `.navbtn{17px}` · `.labhint{clamp(13.5px,1.12vw,16px)}`. 560px 이하에서는 넘침 방지를 위해 `.figcap` 13.5px · `.rstep` 13.5px · `.keybox p` 14px · `.labhint` 13px로 1px 안팎 낮춥니다. 제목·본문 모두 `word-break:keep-all`.
+- **타이포 스케일**(고정값, 임의 변경 금지 · 2026-12-03 교실 대형 모니터 기준으로 확대): 제목 `h2{font-size:clamp(25px,3.111vw,49.6px)}` · `h3{font-size:clamp(17px,1.711vw,27.3px)}` · 본문 `p{font-size:clamp(16px,1.556vw,24.8px);line-height:1.6}` · 보조 `.small{font-size:clamp(14.5px,1.322vw,21.1px);color:var(--muted)}` · `.eyebrow`·`.badge{font-size:clamp(14px,1.322vw,21.1px)}`(앞에 7px 점). 1920×1080 교실 모니터에서 **본문 20~25px, 보조·캡션 21px 전후, 하단 바 15~17px**가 되도록 잡은 값입니다(무대 폭·배율 규칙은 **4.8**). 세부: `.cover-lead{clamp(16px,1.633vw,26px)}` · `.txtcard p{clamp(15.5px,1.517vw,24.2px)}` · `.keybox p{clamp(14.5px,1.439vw,22.9px)}` · `.figcap{clamp(14px,1.322vw,21.1px)}` · `.rstep{clamp(14px,1.322vw,21.1px)}` · `.qtext{clamp(17px,1.867vw,29.8px)}` · `.opt .otxt{clamp(15px,1.517vw,24.2px)}` · `.idx{15px}` · `.navbtn{17px}` · `.labhint{clamp(13.5px,1.12vw,16px)}`. 560px 이하에서는 넘침 방지를 위해 `.figcap` 13.5px · `.rstep` 13.5px · `.keybox p` 14px · `.labhint` 13px로 1px 안팎 낮춥니다. 제목·본문 모두 `word-break:keep-all`.
 - **성능**: `blur()`, `backdrop-filter`, 큰 `drop-shadow` 금지. 전환은 `opacity` + `translate3d`만 사용합니다(윈도우 60Hz 프로젝터에서 버벅임 방지).
 
 #### 교실용 기본 글자 크기 (필수 · 전 차시 공통)
@@ -139,17 +139,17 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 
 | 요소 | PC 크기 | 모바일(560px 이하) |
 |---|---|---|
-| 제목 `h2` | clamp(28px,3.4vw,46px) | clamp(24px,7vw,32px) |
-| 소제목 `h3` | clamp(21px,1.95vw,27px) | clamp(18px,5.4vw,22px) |
-| 본문 `p`, 목록 | clamp(18px,1.6vw,23px) | clamp(16px,4.6vw,19px) |
-| 상자·카드 설명 (`keybox`, `ctxcard`, `rcard`) | clamp(18px,1.6vw,23px) | clamp(15.5px,4.4vw,18px) |
-| 표지 질문 `cover-lead` | clamp(19px,1.9vw,27px) | 기본 값 |
-| 목표 문장 `goaltext` | clamp(21px,2.3vw,32px) | clamp(18px,5.4vw,23px) |
-| 보조·출처·캡션 (`small`, `eyebrow`, `figcap`) | clamp(17px,1.4vw,21px) | clamp(14.5px,4vw,17px) |
-| 단원 배지 `badge` (표지 상단, 예: 「Ⅷ. 별과 우주 · 중학교 2학년 과학」) | clamp(14px,1.18vw,17px) (원래 크기 유지, 더 작아도 됨) | 기본 값 |
-| 표지 단원 제목 `cover-title` (예: 「별까지의 거리」) | 현재 크기 유지 (`long`·`long2` 규칙 포함) | 현재 크기 유지 |
+| 제목 `h2` | clamp(28px,3.578vw,57px) | clamp(24px,7vw,32px) |
+| 소제목 `h3` | clamp(21px,2.1vw,33.5px) | clamp(18px,5.4vw,22px) |
+| 본문 `p`, 목록 | clamp(18px,1.789vw,28.5px) | clamp(16px,4.6vw,19px) |
+| 상자·카드 설명 (`keybox`, `ctxcard`, `rcard`) | clamp(18px,1.789vw,28.5px) | clamp(15.5px,4.4vw,18px) |
+| 표지 질문 `cover-lead` | clamp(19px,2.1vw,33.5px) | 기본 값 |
+| 목표 문장 `goaltext` | clamp(21px,2.489vw,39.7px) | clamp(18px,5.4vw,23px) |
+| 보조·출처·캡션 (`small`, `eyebrow`, `figcap`) | clamp(17px,1.633vw,26px) | clamp(14.5px,4vw,17px) |
+| 단원 배지 `badge` (표지 상단, 예: 「Ⅷ. 별과 우주 · 중학교 2학년 과학」) | clamp(14px,1.322vw,21.1px) | 기본 값 |
+| 표지 단원 제목 `cover-title` (예: 「별까지의 거리」) | clamp(30px,4.822vw,76.9px) (`long`·`long2` 규칙 포함, 한 줄 유지) | 현재 크기 유지 |
 
-- **단원 배지와 표지 제목은 키우지 않습니다.** 단원 배지는 원래 크기를 유지하거나 더 작게 두고, 표지 제목은 지금 크기를 유지합니다. 키우는 대상은 수업 본문(제목·본문·상자·목록·캡션)입니다.
+- **2026-12-03 변경**: 표지 제목·단원 배지도 다른 요소와 같은 배율(×1.24, 1920에서 최대 76.9px)로 키웁니다. 커진 제목이 한 줄을 넘지 않는지는 4.8의 3화면 점검에서 `scrollWidth-clientWidth=0`으로 확인합니다(넘치면 그 슬라이드만 제목 `max`를 낮춥니다).
 - 글자가 줄어드는 것은 **화면이 좁을 때만** 허용합니다. PC에서 본문을 16px 이하로 두지 않습니다.
 - 새 차시에는 `class/lessons/*_v2_slides.html`의 `/* 교실용 글자 크기 */` 블록(또는 템플릿 공통 CSS)을 그대로 넣습니다.
 
@@ -192,8 +192,8 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 - **표지 규칙(엄수)**:
   - 배지는 `단원명 · 학교급/학년`까지만. **교과서 쪽수 표기 금지**.
   - `시작하기` 같은 CTA 버튼 **금지**(화면 아무 곳이나 눌러 넘어가는 구조).
-  - 대단원 제목은 `clamp(30px,4.3vw,62px)` + `white-space:nowrap`으로 **한 줄 유지**(390px 이하에서만 줄바꿈 허용).
-  - 오른쪽 대표 이미지: `border-radius:24px`, `max-width:520px`, WebP base64 내장.
+  - 대단원 제목은 `clamp(30px,4.822vw,76.9px)` + `white-space:nowrap`으로 **한 줄 유지**(390px 이하에서만 줄바꿈 허용).
+  - 오른쪽 대표 이미지: `border-radius:26px`, `max-width:660px`, WebP base64 내장.
 - **도입 질문 패턴**: 상황 카드로 맥락을 주고, 바로 아래 **「생각해 보기 · 정답 확인」 토글 버튼**으로 학생이 30초 생각한 뒤 교사가 한 번 눌러 답을 펼칩니다. 답을 처음부터 노출하지 마세요.
 - **PART 간지**: 큰 번호 + 한 줄 핵심 + 그 파트의 키워드 태그 3개. 파트가 바뀔 때 반드시 넣습니다.
 - **퀴즈**: 4지선다 1문제, 정답/오답 즉시 색 + 해설 문장 + `다시 풀기`. 한 장에 문제 1개.
@@ -472,7 +472,7 @@ function reveal(slide) {
 
 ### 4.7 완성 전 QA (필수)
 
-1. **3개 화면 전 장 넘침 0**: 1440×900(프로젝터), 1024×768(태블릿), 390×844(모바일). 각 장에서 `scrollHeight - clientHeight = 0`, `scrollWidth - clientWidth = 0`.
+1. **4개 화면 전 장 넘침 0**: **1920×1080(교실 대형 모니터 — 세로 넘침 반드시 0)**, 1440×900(프로젝터), 1024×768(태블릿), 390×844(모바일). 각 장에서 `scrollHeight - clientHeight = 0`, `scrollWidth - clientWidth = 0`. 1920에서 세로가 남으면 4.8의 사진·도해 상한(`vh`)을 먼저 조정합니다.
 2. **콘솔 오류 0**, 네트워크 4xx/5xx 0 (단, `thumb`/`manifest` 등 기존 예외 제외).
 3. **표지**: 한 줄 유지, 쪽수 표기 없음, CTA 버튼 없음, 대표 이미지 디코드 성공(`img.naturalWidth > 0`).
 4. **도입 토글**: 클릭 시 정답 카드가 펼쳐지고 **장이 넘어가지 않음**, 다른 장을 갔다 오면 접혀 있음.
@@ -486,6 +486,107 @@ function reveal(slide) {
 () => Array.from(document.querySelectorAll('.slide')).map((e,i)=>({i,
   v:e.scrollHeight-e.clientHeight, h:e.scrollWidth-e.clientWidth}))
 ```
+
+### 4.8 교실 대형 모니터 비율 기준 (1920×1080) — 무대 폭 · 글자 · 도해 상한
+
+**왜 바꿨나(2026-12-03 찬우님 지시)**: 무대 폭이 `1180px`이라 1920 교실 모니터에서 화면의 **61%만 쓰고 좌우에 370px씩 여백**이 남았고, 뒷자리에서 글자가 작았습니다. 이제 **무대는 화면의 약 87~93%(좌우 여백 각 약 120px)**를 채우고, 글자·카드·도해도 같은 비율로 키웁니다.
+
+**절대 금지 — `transform: scale()` 확대**: 부모에 `transform:scale()`을 걸어 통째로 키우면 (1) 브라우저가 래스터화해 **글자·SVG 테두리가 뿌옇게** 되고, (2) 레이아웃 좌표는 그대로라 **클릭·스와이프·내부 스크롤 판정이 어긋나며**, (3) `100vh`·`clamp()`가 화면 크기를 잘못 읽습니다. 크기는 반드시 **`max-width` + `clamp(min, vw, max)`**로만 키웁니다(벡터 그대로 선명).
+
+**(1) 무대 폭**
+
+| 선택자 | 이전 | 지금 |
+|---|---|---|
+| `.wrap` (본문 장) | `max-width:1180px` | `max-width:min(1680px,94vw)` — 1920에서 1680px |
+| `.qwrap` (도입 질문 장) | `max-width:980px` | `max-width:min(1380px,88vw)` |
+| `.askcard` | `max-width:980px` | `min(1240px,88vw)` |
+
+**(2) 글자 크기 — `clamp()` 규칙 하나만 기억하면 됩니다**
+
+```
+새 max  = 기존 max × 1.24          (1920×1080에서의 목표 크기)
+새 vw   = (1.12 × 기존 max ÷ 1440) × 100   (= 1440px 화면에서 기존 max의 1.12배)
+min     = 기존 min 그대로           (390 모바일은 min이 잡혀 기존과 동일)
+```
+
+예: `clamp(25px,3vw,40px)` → `clamp(25px,3.111vw,49.6px)` · `clamp(16px,1.4vw,20px)` → `clamp(16px,1.556vw,24.8px)`.
+같은 식을 슬라이드 템플릿의 **모든 `font-size:clamp()`**(본문 CSS 전체, `@media (max-width:1024px)` 이하 모바일 블록은 제외)에 적용한 결과:
+
+| 요소 | 이전 | 지금 |
+|---|---|---|
+| `h2` | `clamp(25px,3vw,40px)` | `clamp(25px,3.111vw,49.6px)` |
+| `h3` | `clamp(17px,1.6vw,22px)` | `clamp(17px,1.711vw,27.3px)` |
+| `p` | `clamp(16px,1.4vw,20px)` | `clamp(16px,1.556vw,24.8px)` |
+| `.small`·`.eyebrow` | `clamp(14px,1.18vw,17px)` | `clamp(14px,1.322vw,21.1px)` |
+| `.cover-title` | `clamp(30px,4.3vw,62px)` | `clamp(30px,4.822vw,76.9px)` |
+| `.cover-lead` | `clamp(16px,1.46vw,21px)` | `clamp(16px,1.633vw,26px)` |
+| `.qbig` | `clamp(23px,2.9vw,38px)` | `clamp(23px,2.956vw,47.1px)` |
+| `.goaltext` | `clamp(17px,1.95vw,27px)` | `clamp(17px,2.1vw,33.5px)` |
+| `.rstep` | `clamp(14px,1.18vw,17px)` | `clamp(14px,1.322vw,21.1px)` |
+| `.step h3` / `.step p` | `clamp(16px,1.4vw,19px)` / `clamp(14px,1.22vw,17.5px)` | `clamp(16px,1.478vw,23.6px)` / `clamp(14px,1.361vw,21.7px)` |
+| `.txtcard p` | `clamp(15.5px,1.4vw,19.5px)` | `clamp(15.5px,1.517vw,24.2px)` |
+| `.cmpcard h3`·`h3 .k` | 19~20px / 14px | `clamp(16px,1.556vw,24.8px)` / 16.5px |
+| `.ucard p`·`.keybox p`·`.tipbox p` | 18~18.5px 상한 | `clamp(14px,1.4vw,22.3px)`·`clamp(14.5px,1.439vw,22.9px)` |
+| `.qtext` / `.qsub` / `.opt .otxt` | 24 / 17 / 19.5 | `clamp(17px,1.867vw,29.8px)` / `clamp(13.5px,1.322vw,21.1px)` / `clamp(15px,1.517vw,24.2px)` |
+| 고정 px 캡션(`.cover-hint`·`.rchip`·`.pk`·`.qhead`·`.opt .key`·`.keybox .kn`·`.sumrow .lab` 등) | 13~15px | **×1.18** (15.3~17.7px) |
+| 아이콘 박스 `.goalmark` / `.step .sn` / `.uico` | 54 / 38 / 50 | 66 / 46 / 60 |
+
+**(3) 카드·도해 크기**
+
+| 요소 | 이전 | 지금 |
+|---|---|---|
+| `.rfig svg` (복습 도해) | `max-width:290px` | `370px` |
+| `.cmpfig svg` (비교 도해) | `max-width:380px` | `480px` + `max-height:26vh` |
+| `.cover-art img` (표지 사진) | `max-width:520px` | `660px` |
+| `.rfig.rphoto img` (본문 사진) | `max-width:340px` | `430px` |
+| `.figcard svg` | `max-height:44vh` | `max-height:36vh` |
+
+**(4) 사진·도해 세로 상한 — 넘침을 막는 안전장치**
+
+사진은 폭을 따라 커지므로(`width:100%`), 무대가 넓어지면 세로가 화면을 넘습니다. 그래서 **폭 기준 확대와 별개로 높이 상한(`vh`)을 반드시 함께 넣습니다**(아래 블록을 템플릿 CSS 마지막, `/* 반응형 */` 앞에 그대로 복사):
+
+```css
+/* ---------- 대형 교실 모니터: 사진·도해 세로 상한 ---------- */
+@media (min-width:861px){
+  .photocard>img,.figcard>img,.rfig.rphoto img{max-height:38vh;height:auto;width:100%;object-fit:contain}
+  .cmpfig>img{max-height:26vh;height:auto;width:100%;object-fit:contain}
+  .figcard svg{max-height:36vh}
+  .cmpfig svg{max-height:26vh}
+  .rfig svg{max-height:25vh}
+  .graphstack svg,.graphstack .photocard>img{max-height:27vh}
+  .labframe{height:clamp(300px,50vh,540px)}
+}
+/* 노트북·구형 프로젝터처럼 높이가 낮은 화면: 세로 여유 확보 */
+@media (min-width:861px) and (max-height:1000px){
+  .slide{padding-top:clamp(6px,1.2vh,12px);padding-bottom:clamp(8px,1.4vh,14px)}
+  .wrap{gap:clamp(7px,1.4vh,13px)}
+  .photocard>img,.figcard>img,.rfig.rphoto img{max-height:32vh}
+  .cmpfig>img{max-height:24vh}
+  .figcard svg{max-height:32vh}
+  .graphstack svg,.graphstack .photocard>img{max-height:24vh}
+  .labframe{height:clamp(250px,45vh,500px)}
+}
+@media (min-width:861px) and (max-height:820px){
+  :root{--top:60px;--bottom:72px}
+}
+```
+
+- `object-fit:contain`은 세로 상한에 걸린 사진을 찌그러뜨리지 않고 프레임 안에 맞춥니다(양옆에 카드 배경이 남을 수 있음 — 자르지 않는 쪽을 택함).
+- `vh` 상한은 **SVG 도해에도 적용**합니다. SVG는 `preserveAspectRatio`가 비율을 지켜 주므로 왜곡이 없습니다.
+- 새 슬라이드를 만들 때 상한을 빼면 1920에서 사진 장이 세로로 넘칩니다(과거 5장이 이 이유로 90~240px 넘쳤음).
+
+**(5) 3화면 동시 충족 조건 — 이 4개를 다 재야 완료**
+
+| 화면 | 조건(acceptance) |
+|---|---|
+| 1920×1080 교실 모니터 | 전 장 `scrollHeight-clientHeight=0`, `scrollWidth-clientWidth=0`, 콘솔 오류 0 |
+| 1440×900 노트북·프로젝터 | 넘치는 장은 한 자리(20px 이내)까지만 허용, 가로 넘침 0 |
+| 1280×720 구형 프로젝터 | 2026-12-03 이전보다 나빠지지 않을 것(당시에도 밀집 장은 30~260px 스크롤 있었음) |
+| 390×844 모바일 | `min` 값이 잡히므로 **기존과 픽셀 단위로 동일**, 가로 넘침 0, 버튼 깨짐 0 |
+
+- 모바일 블록(`@media (max-width:1024px/860px/560px/380px)`)의 값은 **건드리지 않습니다**. 모바일 크기는 `clamp()`의 `min`과 이 블록이 결정합니다.
+- 글자가 박스 밖으로 잘렸는지도 확인합니다(`nowrap`·`overflow:hidden` 요소에서 `scrollWidth-clientWidth>2`면 잘림).
+- 12개 덱(「전류에 의한 자기장」~「우주 탐사」)에 이 기준을 적용했고, 2026-12-03 실측 결과 1920×1080 전 장 넘침 0입니다.
 
 ---
 
@@ -507,7 +608,7 @@ function reveal(slide) {
 - 여러 파일을 한 번에 고치기 전에 **기준 파일 1개에서 레이아웃·폰트를 먼저 확정**한 뒤 확장하세요.
 - 수정 후 반드시 확인:
   1. `SeoulNamsanM.woff` 외 404 나는 폰트 URL이 없는가?
-  2. PC(1440×900) · 모바일(390×844)에서 겹침·잘림·가로 넘침이 없는가?
+  2. 교실 모니터(1920×1080) · PC(1440×900) · 모바일(390×844)에서 겹침·잘림·가로 넘침이 없는가? (4.8 기준)
   3. 콘솔 JS 오류 및 네트워크 4xx/5xx가 0건인가?
   4. 요청받지 않은 기존 기능이나 타인의 파일 구조를 임의로 훼손하지 않았는가?
 - **블루젤리 작업 중 표시된 파일은 건드리지 마세요**(3차 생명과학 7종 등). 수정 전 `git status`로 확인합니다.
