@@ -80,7 +80,7 @@ const CORS_BASE = {
 function json(data, status, extra) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
-    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, CORS_BASE, extra || {})
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }, CORS_BASE, extra || {})
   });
 }
 function corsWrap(res) {
