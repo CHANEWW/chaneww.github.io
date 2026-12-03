@@ -328,6 +328,29 @@ body.dark-mode .tc-lv { color: #a9ccff; }
 .buy-up:disabled { filter: grayscale(0.6); opacity: 0.6; cursor: default; }
 .buy-sell { background: rgba(239, 68, 68, 0.12); color: #c02636; border: 1px solid rgba(239, 68, 68, 0.3) !important; }
 body.dark-mode .buy-sell { color: #ff9db1; }
+/* 합체 버튼 (같은 종류·같은 레벨 타워 2개 → 한 단계 위) */
+.buy-merge {
+    width: 100%; margin-top: 2px; cursor: pointer; font-family: inherit;
+    padding: 9px 10px; border-radius: 11px; font-size: 11.5px; font-weight: 900;
+    color: #8a5a00; background: linear-gradient(135deg, rgba(255, 209, 102, 0.26), rgba(255, 160, 120, 0.22));
+    border: 1.5px solid rgba(240, 165, 0, 0.45);
+    transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+.buy-merge:active { transform: scale(0.985); }
+.buy-merge.on {
+    color: #3a2400; border-color: transparent;
+    background: linear-gradient(135deg, #ffd166, #ff9f68);
+    box-shadow: 0 6px 18px rgba(255, 160, 80, 0.38);
+}
+.buy-merge:disabled { opacity: 0.5; filter: grayscale(0.45); cursor: default; box-shadow: none; }
+body.dark-mode .buy-merge { color: #ffd166; border-color: rgba(255, 209, 102, 0.42); }
+body.dark-mode .buy-merge.on { color: #3a2400; }
+/* 모바일 하단 시트에서는 가로 flex 안에 놓이므로 폭을 내용에 맡긴다 */
+#towerSheet .buy-merge { width: auto; margin-top: 0; }
+@media (max-width: 420px) {
+    #towerSheet { gap: 6px; }
+    #towerSheet button { padding: 9px 7px; font-size: 10.5px; }
+}
 
 /* ---------------- 웨이브 정보 / 통계 ---------------- */
 .info-card {
@@ -546,6 +569,7 @@ body.dark-mode .quiz-reward { color: #ffd166; }
                     <div class="ts-stats" id="tsStats"></div>
                 </div>
                 <button class="buy-up" id="tsUp" type="button">업그레이드</button>
+                <button class="buy-merge" id="tsMerge" type="button">🔗 합체</button>
                 <button class="buy-sell" id="tsSell" type="button">판매</button>
             </div>
         </section>
@@ -647,6 +671,23 @@ body.dark-mode .quiz-reward { color: #ffd166; }
         return out;
     }
     var $ = function (s) { return document.querySelector(s); };
+
+    /* ---------------- 합체(머지) UI 문구 — 5개국어 ---------------- */
+    try {
+        if (window.SVL_I18N_DICT) Object.assign(window.SVL_I18N_DICT, {
+            "🔗 합체하기": ["🔗 Merge towers", "🔗 合体する", "🔗 塔合成", "🔗 Fusionar torres"],
+            "🔗 합체": ["🔗 Merge", "🔗 合体", "🔗 合成", "🔗 Fusionar"],
+            "합체 취소": ["Cancel merge", "合体をやめる", "取消合成", "Cancelar fusión"],
+            "합체!": ["Merged!", "合体！", "合成！", "¡Fusión!"],
+            "합체할 짝을 고르세요 — 빛나는 같은 종류·같은 레벨 타워를 누르면 합쳐져요": ["Tap a glowing tower of the same type and level to merge", "同じ種類・同じレベルの光るタワーを押すと合体します", "点击发光的同种类、同等级塔即可合成", "Toca una torre brillante del mismo tipo y nivel para fusionarla"],
+            "합체할 수 있는 짝이 없어요. 같은 종류·같은 레벨 타워를 하나 더 세우면 합체할 수 있어요.": ["No partner tower yet. Build one more of the same tower at the same level and you can merge them.", "合体できる相手がいません。同じ種類のタワーを同じレベルでもう1つ建てると合体できます。", "没有可合成的塔。再建一座同种类、同等级的塔就能合成。", "Aún no hay torre pareja. Construye otra del mismo tipo y nivel y podrás fusionarlas."],
+            "같은 종류·같은 레벨 타워끼리만 합체할 수 있어요": ["Only towers of the same type and level can merge.", "同じ種類・同じレベルのタワー同士だけ合体できます。", "只有同种类、同等级的塔才能合成。", "Solo se fusionan torres del mismo tipo y nivel."],
+            "이미 최고 레벨이라 합체할 수 없어요": ["Already at the top level — no more merging.", "すでに最高レベルなので合体できません。", "已是最高等级，无法再合成。", "Ya está al nivel máximo: no se puede fusionar más."],
+            "합체할 타워를 먼저 고르세요": ["Pick a tower to merge first.", "先に合体するタワーを選んでください。", "请先选择要合成的塔。", "Elige primero una torre para fusionar."],
+            "{0} 합체! Lv.{1} → Lv.{2}": ["{0} merged! Lv.{1} → Lv.{2}", "{0} 合体！Lv.{1} → Lv.{2}", "{0} 合成！Lv.{1} → Lv.{2}", "¡{0} fusionada! Nv.{1} → Nv.{2}"],
+            "합체를 취소했어요": ["Merge cancelled", "合体をキャンセルしました", "已取消合成", "Fusión cancelada"]
+        });
+    } catch (e0) {}
 
     /* ---------------- 숫자·유틸 ---------------- */
     function fmt(n) { return String(Math.max(0, Math.floor(Number(n) || 0))); }
@@ -785,6 +826,8 @@ body.dark-mode .quiz-reward { color: #ffd166; }
     }
     state = newState();
     var speed = 1, selectedId = null, selectedTower = null, modalOpen = false;
+    var mergeMode = false, mergeSrc = null, mergeHalos = [];
+    var mergeHaloMat = null, mergeRingGeo = null, mergeTorusGeo = null;
 
     /* ============================================================
        사운드
@@ -826,6 +869,10 @@ body.dark-mode .quiz-reward { color: #ffd166; }
     function sfxBuild() { tone(420, 0.08, 'square', 0.05); tone(640, 0.1, 'triangle', 0.05, 0.06); }
     function sfxUpgrade() { tone(720, 0.08, 'triangle', 0.05); tone(980, 0.1, 'sine', 0.05, 0.07); tone(1240, 0.12, 'sine', 0.04, 0.14); }
     function sfxSell() { tone(520, 0.08, 'triangle', 0.04); tone(360, 0.1, 'triangle', 0.04, 0.07); }
+    function sfxMerge() {
+        [660, 880, 1175, 1568].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.05, i * 0.06); });
+        tone(1318, 0.34, 'sine', 0.05, 0.28);
+    }
     function sfxError() { tone(200, 0.12, 'square', 0.04); }
     function sfxWave() { [392, 523, 659].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.05, i * 0.09); }); }
     function sfxClear() { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.18, 'sine', 0.055, i * 0.08); }); }
@@ -1476,7 +1523,134 @@ body.dark-mode .quiz-reward { color: #ffd166; }
         updateInfo(); updateShop(); updateHUD(); updateTowerSheet();
     }
 
+    /* ============================================================
+       타워 합체(머지) — 같은 종류·같은 레벨 타워 2개를 한 단계 위로
+       ============================================================ */
+    function mergeCandidates(t) {
+        var out = [];
+        if (!t || t.level >= MAX_LEVEL) return out;
+        for (var i = 0; i < S.slots.length; i++) {
+            var o = S.slots[i].tower;
+            if (o && o !== t && o.def.id === t.def.id && o.level === t.level) out.push(o);
+        }
+        return out;
+    }
+    function canMerge(a, b) {
+        return !!(a && b && a !== b && a.def && b.def &&
+            a.def.id === b.def.id && a.level === b.level && a.level < MAX_LEVEL);
+    }
+
+    function clearMergeHalos() {
+        for (var i = 0; i < mergeHalos.length; i++) {
+            S.scene.remove(mergeHalos[i].ring);
+            S.scene.remove(mergeHalos[i].torus);
+        }
+        mergeHalos = [];
+    }
+
+    /* 합체할 수 있는 짝 타워에 금색으로 빛나는 표시를 달아 준다 */
+    function showMergeHalos(list) {
+        clearMergeHalos();
+        if (!S.ready || !list.length) return;
+        if (!mergeHaloMat) mergeHaloMat = new THREE.MeshBasicMaterial({
+            color: 0xffd166, transparent: true, opacity: 0.85,
+            blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        });
+        if (!mergeRingGeo) mergeRingGeo = new THREE.RingGeometry(0.62, 0.82, 40);
+        if (!mergeTorusGeo) mergeTorusGeo = new THREE.TorusGeometry(0.62, 0.035, 8, 32);
+        list.forEach(function (t) {
+            var ring = new THREE.Mesh(mergeRingGeo, mergeHaloMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(t.x, 0.16, t.z);
+            ring.frustumCulled = false;
+            S.scene.add(ring);
+            var torus = new THREE.Mesh(mergeTorusGeo, mergeHaloMat);
+            torus.rotation.x = Math.PI / 2;
+            torus.position.set(t.x, 1.0, t.z);
+            torus.frustumCulled = false;
+            S.scene.add(torus);
+            mergeHalos.push({ tower: t, ring: ring, torus: torus });
+        });
+    }
+
+    function cancelMerge(quiet) {
+        var was = mergeMode;
+        mergeMode = false;
+        mergeSrc = null;
+        clearMergeHalos();
+        if (!was) return;
+        updateInfo(); updateTowerSheet(); updateHint();
+        if (!quiet) toast(T('합체를 취소했어요'));
+    }
+
+    /* 상세 패널의 「합체하기」 — 짝이 있으면 강조 표시를 켜고, 없으면 안내한다 */
+    function toggleMerge() {
+        if (modalOpen) return;
+        if (mergeMode) { cancelMerge(); return; }
+        var t = selectedTower;
+        if (!t) { toast(T('합체할 타워를 먼저 고르세요')); return; }
+        if (t.level >= MAX_LEVEL) { toast(T('이미 최고 레벨이라 합체할 수 없어요')); sfxError(); return; }
+        var list = mergeCandidates(t);
+        if (!list.length) {
+            toast(T('합체할 수 있는 짝이 없어요. 같은 종류·같은 레벨 타워를 하나 더 세우면 합체할 수 있어요.'));
+            sfxError();
+            return;
+        }
+        mergeMode = true;
+        mergeSrc = t;
+        showMergeHalos(list);
+        tone(880, 0.1, 'triangle', 0.05);
+        tone(1175, 0.12, 'triangle', 0.045, 0.08);
+        toast(T('합체할 짝을 고르세요 — 빛나는 같은 종류·같은 레벨 타워를 누르면 합쳐져요'));
+        updateInfo(); updateTowerSheet(); updateHint();
+    }
+
+    function performMerge(src, other) {
+        if (!canMerge(src, other)) {
+            toast(T('같은 종류·같은 레벨 타워끼리만 합체할 수 있어요'));
+            sfxError();
+            return;
+        }
+        var nextLevel = src.level + 1;
+        var otherSlot = other.slot;
+        var ox = other.x, oz = other.z;
+
+        /* 합쳐지는 쪽 타워를 치운다 */
+        var oi = S.pickables.indexOf(other.view);
+        if (oi >= 0) S.pickables.splice(oi, 1);
+        S.scene.remove(other.view);
+        if (otherSlot) {
+            otherSlot.tower = null;
+            otherSlot.pad.material.emissiveIntensity = 0.32;
+            otherSlot.ring.material.opacity = 0.62;
+        }
+
+        /* 남는 쪽 타워를 한 단계 진화 (두 타워의 투자 금액을 합쳐 판매가에 반영) */
+        src.invested += other.invested;
+        src.level = nextLevel;
+        applyLevel(src);
+
+        mergeMode = false;
+        mergeSrc = null;
+        clearMergeHalos();
+
+        sfxMerge();
+        spawnBeam(new THREE.Vector3(ox, 1.0, oz), new THREE.Vector3(src.x, 1.0, src.z), 0xffd166, 0.08, 0.5);
+        spawnRing(src.x, src.z, 0xffd166, 0.25, 3.2, 0.85, 0.14);
+        spawnRing(src.x, src.z, 0x4fd1ff, 0.2, 1.9, 0.6, 0.16);
+        spawnBurst(src.x, 1.25, src.z, 0xffd166, 14);
+        spawnBurst(ox, 0.9, oz, 0x9fe8ff, 7);
+        popText(src.x, 2.0, src.z, T('합체!'), 'plus');
+        toast(TR('{0} 합체! Lv.{1} → Lv.{2}', T(src.def.name), nextLevel - 1, nextLevel));
+
+        /* 진화한 타워를 그대로 선택해 두어 바로 업그레이드·합체를 이어 갈 수 있게 한다 */
+        selectedTower = src;
+        selectedId = null;
+        updateHUD(); updateShop(); updateInfo(); updateTowerSheet(); updateHint();
+    }
+
     function selectTower(t) {
+        if (mergeMode) cancelMerge(true);
         selectedTower = t || null;
         selectedId = null;
         updateShop();
@@ -1486,6 +1660,7 @@ body.dark-mode .quiz-reward { color: #ffd166; }
     }
 
     function selectBuild(id) {
+        if (mergeMode) cancelMerge(true);
         selectedId = (selectedId === id) ? null : id;
         selectedTower = null;
         updateShop();
@@ -1890,6 +2065,7 @@ body.dark-mode .quiz-reward { color: #ffd166; }
             s.ring.material.opacity = 0.62;
         });
         selectedTower = null; selectedId = null;
+        mergeMode = false; mergeSrc = null; clearMergeHalos();
         queue = []; spawnIdx = 0; waveElapsed = 0;
         speed = 1;
         closeModal();
@@ -1976,13 +2152,19 @@ body.dark-mode .quiz-reward { color: #ffd166; }
                 '<button class="buy-up" type="button" id="upBtn"' + (t.level >= MAX_LEVEL || state.gold < up ? ' disabled' : '') + '>' +
                 (t.level >= MAX_LEVEL ? T('최고 레벨') : T('업그레이드') + ' ' + up) + '</button>' +
                 '<button class="buy-sell" type="button" id="sellBtn">' + T('판매') + ' ' + sellValue(t) + '</button>' +
+                '</div>' +
+                '<button class="buy-merge' + (mergeMode ? ' on' : '') + '" type="button" id="mergeBtn"' +
+                (t.level >= MAX_LEVEL ? ' disabled' : '') + '>' +
+                (mergeMode ? T('합체 취소') : T('🔗 합체하기')) + '</button>' +
                 '</div></div>';
             if (html !== infoCache) {
                 box.innerHTML = html;
                 infoCache = html;
                 var ub = document.getElementById('upBtn'), sb = document.getElementById('sellBtn');
+                var mb = document.getElementById('mergeBtn');
                 if (ub) ub.addEventListener('click', upgradeSelected);
                 if (sb) sb.addEventListener('click', sellSelected);
+                if (mb) mb.addEventListener('click', toggleMerge);
             }
             if (box.style.display !== 'block') box.style.display = 'block';
         } else {
@@ -2035,6 +2217,12 @@ body.dark-mode .quiz-reward { color: #ffd166; }
         var ub = $('#tsUp');
         ub.textContent = t.level >= MAX_LEVEL ? T('최고 레벨') : T('업그레이드') + ' ' + up;
         ub.disabled = (t.level >= MAX_LEVEL || state.gold < up);
+        var mb = $('#tsMerge');
+        if (mb) {
+            mb.textContent = mergeMode ? T('합체 취소') : T('🔗 합체');
+            mb.disabled = (t.level >= MAX_LEVEL);
+            mb.classList.toggle('on', mergeMode);
+        }
         $('#tsSell').textContent = T('판매') + ' ' + sellValue(t);
         sheet.classList.add('on');
         if (stageEl) stageEl.classList.add('sheet-on');
@@ -2045,6 +2233,7 @@ body.dark-mode .quiz-reward { color: #ffd166; }
         if (!h) return;
         var txt;
         if (state.phase === 'over') txt = T('다시 도전하려면 아래 버튼을 누르세요');
+        else if (mergeMode) txt = T('합체할 짝을 고르세요 — 빛나는 같은 종류·같은 레벨 타워를 누르면 합쳐져요');
         else if (state.phase === 'wave') txt = selectedTower ? T('업그레이드·판매는 아래 카드에서') : T('웨이브 진행 중 · 타워를 눌러 업그레이드하세요');
         else if (selectedId) txt = TR('{0}을(를) 놓을 슬롯을 누르세요', T(TOWER_BY[selectedId].name));
         else if (selectedTower) txt = T('업그레이드·판매는 아래 카드에서');
@@ -2206,6 +2395,18 @@ body.dark-mode .quiz-reward { color: #ffd166; }
     function handleTap(ev) {
         if (modalOpen) return;
         var hit = pickAt(ev);
+        /* 합체 대기 중: 강조된 짝을 누르면 합체, 빈 곳을 누르면 취소 */
+        if (mergeMode) {
+            if (hit && hit.tower) {
+                if (hit.tower === mergeSrc) { cancelMerge(); return; }
+                if (canMerge(mergeSrc, hit.tower)) { performMerge(mergeSrc, hit.tower); return; }
+                toast(T('같은 종류·같은 레벨 타워끼리만 합체할 수 있어요'));
+                sfxError();
+                return;
+            }
+            cancelMerge();
+            return;
+        }
         if (!hit) { selectTower(null); return; }
         if (hit.tower) { selectTower(hit.tower); return; }
         if (hit.slot) {
@@ -2279,11 +2480,14 @@ body.dark-mode .quiz-reward { color: #ffd166; }
             if (state.sound) tone(660, 0.09, 'sine', 0.05);
         });
         $('#tsUp').addEventListener('click', upgradeSelected);
+        var tsm = $('#tsMerge');
+        if (tsm) tsm.addEventListener('click', toggleMerge);
         $('#tsSell').addEventListener('click', sellSelected);
         $('#modalX').addEventListener('click', closeModal);
         $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal')) closeModal(); });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { closeModal(); return; }
+            if (e.key === 'Escape') { if (mergeMode) { cancelMerge(); return; } closeModal(); return; }
+            if (e.key === 'm' || e.key === 'M') { toggleMerge(); return; }
             if (e.key === '1') selectBuild('laser');
             else if (e.key === '2') selectBuild('cryo');
             else if (e.key === '3') selectBuild('tesla');
@@ -2334,6 +2538,15 @@ body.dark-mode .quiz-reward { color: #ffd166; }
                 }
             } else if (!st.hover) {
                 st.ring.material.opacity = 0.5 + Math.sin(S.time * 1.8 + st.c) * 0.14;
+            }
+        }
+
+        if (mergeHalos.length && mergeHaloMat) {
+            mergeHaloMat.opacity = 0.5 + Math.sin(S.time * 5) * 0.28;
+            var msc = 1 + Math.sin(S.time * 5) * 0.07;
+            for (var mh = 0; mh < mergeHalos.length; mh++) {
+                mergeHalos[mh].ring.scale.setScalar(msc);
+                mergeHalos[mh].torus.rotation.z += dt * 1.5;
             }
         }
 
