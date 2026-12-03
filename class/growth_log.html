@@ -23,7 +23,9 @@
    ------------------------------------------------------------
    · 상단 바·버튼·토스트는 사이트 공통 work-tool.css 를 그대로 쓴다.
    · 로그인(학번+PIN) → 과목 13칩 → 기록 3탭 → 저장/누적 카드
-   · 구글 시트(Apps Script 웹앱) 미연결이면 localStorage 로만 쌓인다.
+   · 저장은 기본으로 Cloudflare Worker(svl-growth-log · Durable Objects)에 남는다.
+     서버에 닿지 않을 때만 이 기기(localStorage)에 보관하고, 연결되면 다시 보낼 수 있다.
+   · 구글 시트(Apps Script 웹앱)는 선택 사항인 백업 연동으로만 쓴다.
    ============================================================ */
 :root{
   --gl-ink:#0F172A; --gl-ink2:#334155; --gl-muted:#64748B; --gl-ink3:#8A9AA8;
@@ -204,6 +206,14 @@ body.gl.dark .rec-kind{background:#1B2833;color:#B7C7D4}
 .rec-foot button{margin-left:auto;border:0;background:none;color:var(--gl-ink3);font-family:inherit;font-size:10.5px;font-weight:900;cursor:pointer;padding:3px 5px;border-radius:7px}
 .rec-foot button:hover{color:#E11D48;background:rgba(225,29,72,.07)}
 .rec-foot .retry{color:var(--gl-sky-d);border:1px solid var(--gl-line);margin-left:0;padding:4px 9px;border-radius:999px;background:var(--gl-card)}
+/* 교사 카드의 수정·삭제 버튼 묶음 */
+.rec-foot .foot-acts{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.rec-foot .foot-acts button{margin-left:0}
+.rec-foot .act{color:var(--gl-sky-d);border:1px solid var(--gl-line);padding:4px 9px;border-radius:999px;background:var(--gl-card)}
+.rec-foot .act:hover{color:var(--gl-sky-d);background:var(--gl-sky-soft);border-color:var(--gl-sky)}
+.rec-foot .act.del{color:#E11D48;border-color:rgba(225,29,72,.28)}
+.rec-foot .act.del:hover{color:#E11D48;background:rgba(225,29,72,.08);border-color:rgba(225,29,72,.5)}
+.rec.updated{border-color:var(--gl-sky)}
 .empty{padding:26px 16px;border-radius:18px;border:1px dashed var(--gl-line);background:rgba(255,255,255,.55);text-align:center;font-size:12.5px;line-height:1.8;color:var(--gl-muted);word-break:keep-all}
 body.gl.dark .empty{background:rgba(21,30,39,.55)}
 
@@ -280,7 +290,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
       <button class="go" id="btnLogin" type="button">일지 열기</button>
       <p class="err" id="gateErr" role="alert" aria-live="assertive"></p>
       <p class="alt" id="gateAlt" hidden><button type="button" id="btnLocalOpen">서버 연결 없이 이 기기 기록만 보기</button></p>
-      <p class="foot" id="pinHelp">PIN은 선생님께 받은 4자리예요. 기록은 구글 시트와 이 기기에 함께 남습니다.</p>
+      <p class="foot" id="pinHelp">PIN은 선생님께 받은 4자리예요. 기록은 ☁️ Cloudflare 서버에 저장됩니다.</p>
     </div>
   </section>
 
@@ -301,9 +311,9 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
 
     <div class="conn" id="connBadge">
       <span class="dot" aria-hidden="true"></span>
-      <span id="connText">구글 시트 미연결 — 기록은 이 기기에만 저장돼요.</span>
+      <span id="connText">☁️ 서버 상태를 확인하는 중…</span>
       <span class="sp"></span>
-      <button type="button" id="connFix">시트 연결하기</button>
+      <button type="button" id="connFix">연결 설정</button>
     </div>
 
     <h2 class="sec-title"><span class="n">1</span> 과목을 골라요</h2>
@@ -345,7 +355,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     <div class="t-head">
       <h1>📊 모아보기</h1>
       <div class="sp">
-        <button class="wt-btn" type="button" id="btnSheetPull">🔄 시트에서 불러오기</button>
+        <button class="wt-btn" type="button" id="btnSheetPull">🔄 서버에서 새로고침</button>
         <button class="wt-btn" type="button" id="btnCsv">⬇️ CSV 내려받기</button>
         <button class="wt-btn" type="button" id="btnTeacherClose">← 학생 화면</button>
       </div>
@@ -377,10 +387,15 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
 <!-- ============ 설정 모달 ============ -->
 <div class="gl-modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="box">
-    <h2 id="setTitle">⚙️ 구글 시트 연결 <button class="x" type="button" data-close aria-label="닫기">×</button></h2>
-    <p class="lead">Apps Script를 배포하고 받은 <b>웹 앱 URL</b>(끝이 <code>/exec</code>)을 붙여 넣으면, 저장한 기록이 그 과목 시트에 한 줄씩 쌓입니다. 주소는 이 기기에만 저장돼요.</p>
+    <h2 id="setTitle">⚙️ 연결 설정 <button class="x" type="button" data-close aria-label="닫기">×</button></h2>
+    <p class="lead">기록은 기본으로 <b>Cloudflare 서버</b>에 저장됩니다. 주소를 넣을 필요 없이 바로 연결돼요.</p>
+    <p class="gl-note" id="cloudState">서버 주소: <code>svl-growth-log.lovesyat.workers.dev</code></p>
+    <div class="acts" style="margin-top:10px">
+      <button class="wt-btn" type="button" id="btnCloudTest">☁️ 서버 상태 확인</button>
+    </div>
+    <p class="gl-note">아래는 <b>선택 사항</b>인 백업 시트(Apps Script) 설정이에요. Cloudflare 서버에 저장하지 못했을 때만 이 주소로 한 번 더 보냅니다.</p>
     <div class="gl-fld">
-      <label for="hookIn">웹 앱 URL</label>
+      <label for="hookIn">백업 웹 앱 URL (선택)</label>
       <input class="gl-in" id="hookIn" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/AKfycb…/exec">
     </div>
     <div class="acts">
@@ -389,7 +404,36 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
       <button class="wt-btn ghost" type="button" id="btnHookClear">연결 해제</button>
     </div>
     <p class="gl-note" id="hookState"></p>
-    <p class="gl-note">주소를 붙이지 않고 <code>growth_log.html?hook=웹앱주소</code> 로 열어도 자동 저장됩니다. 선생님은 <code>downloads/growth_log_apps_script.gs</code> 코드를 스프레드시트의 <b>확장 프로그램 ▸ Apps Script</b>에 붙여 넣고 <b>웹 앱(모든 사용자)</b>으로 배포하면 됩니다.</p>
+    <p class="gl-note">주소를 붙이지 않고 <code>growth_log.html?hook=웹앱주소</code> 로 열어도 백업 주소로 저장됩니다. 선생님은 <code>downloads/growth_log_apps_script.gs</code> 코드를 스프레드시트의 <b>확장 프로그램 ▸ Apps Script</b>에 붙여 넣고 <b>웹 앱(모든 사용자)</b>으로 배포하면 됩니다.</p>
+  </div>
+</div>
+
+<!-- ============ 기록 수정 모달 (선생님) ============ -->
+<div class="gl-modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+  <div class="box">
+    <h2 id="editTitle">✏️ 기록 수정 <button class="x" type="button" data-eclose aria-label="닫기">×</button></h2>
+    <p class="lead" id="editWho"></p>
+    <div class="gl-fld">
+      <label for="editSubject">과목</label>
+      <select class="gl-in" id="editSubject"></select>
+    </div>
+    <div class="gl-fld">
+      <label>구분</label>
+      <div class="kind-tabs" id="editKinds" role="tablist" aria-label="기록 종류"></div>
+    </div>
+    <div class="gl-fld">
+      <label for="editTopic">활동 주제 <span class="opt"><span id="editTopicCnt">0</span>/80</span></label>
+      <input class="gl-in" id="editTopic" type="text" maxlength="80">
+    </div>
+    <div class="gl-fld">
+      <label for="editContent">내용 <span class="opt"><span id="editCnt">0</span>/2000</span></label>
+      <textarea class="gl-ta" id="editContent" maxlength="2000"></textarea>
+    </div>
+    <div class="acts">
+      <button class="wt-btn primary" type="button" id="btnEditSave">저장</button>
+      <button class="wt-btn ghost" type="button" id="btnEditCancel">취소</button>
+    </div>
+    <p class="gl-note" id="editState"></p>
   </div>
 </div>
 
@@ -412,8 +456,12 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     { id: '발표·수행 소감', ic: '🎤', hint: '발표나 수행평가를 하며 느낀 점, 잘한 점과 다음에 바꿀 점을 적어 보세요.' },
     { id: '독서·배움 성찰', ic: '🌱', hint: '읽은 책이나 영상에서 마음에 남은 문장, 내 생각이 달라진 부분을 적어 보세요.' }
   ];
-  /* 학생 4자리 PIN은 코드에 평문으로 두지 않는다. 이 해시는 화면 잠금용이고,
-     실제 확인은 Apps Script(학생명단 시트)의 PIN 검증이 담당한다. */
+
+  /* 기록은 기본으로 Cloudflare Worker(svl-growth-log)에 남는다. */
+  var CF_API = 'https://svl-growth-log.lovesyat.workers.dev';
+
+  /* 학생 4자리 PIN은 코드에 평문으로 두지 않는다. 이 해시는 서버에 닿지 않을 때
+     '이 기기 기록만 보기'를 잠그는 용도이고, 실제 확인은 Worker 가 한다. */
   var PIN_SHA = 'a73060afb61efe1b7c817645d00c342df02407f65435a64c88d251d56150ff42';
   var CLS_PREFIX = '205';   /* 2학년 5반 학번 앞자리 */
   var STU_COUNT = 27;
@@ -429,12 +477,15 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var state = {
     me: null,             /* {no, hakbun, name, pin, offline} */
+    mine: null,           /* 서버에서 받은 내 기록 (없으면 기기 기록 사용) */
     subject: SUBJECTS[0].id,
     kind: KINDS[0].id,
     filterSubject: '',
     filterKind: '',
-    teacher: { on: false, unlocked: false, pin: '', rows: [], sheetLoaded: false }
+    cloud: { ok: null, checked: false },
+    teacher: { on: false, unlocked: false, pin: '', rows: [], loaded: false, source: '' }
   };
+  var editCtx = { id: '', kind: KINDS[0].id, row: null };
 
   /* ---------- 작은 도구들 ---------- */
   function esc(s) {
@@ -444,7 +495,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
   }
   function toast(msg) {
     var t = $('#toast'); t.textContent = msg; t.classList.add('on');
-    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2400);
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2600);
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function hakbunOf(no) { return CLS_PREFIX + (no < 10 ? '0' : '') + no; }
@@ -464,7 +515,53 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d.getTime();
   }
 
-  /* ---------- 저장소 ---------- */
+  /* ---------- Cloudflare 서버 ---------- */
+  function cf(path, opts) {
+    var o = opts || {};
+    var init = { method: o.method || 'GET', cache: 'no-store' };
+    if (o.body !== undefined) {
+      init.headers = { 'Content-Type': 'application/json' };
+      init.body = typeof o.body === 'string' ? o.body : JSON.stringify(o.body);
+    }
+    var ctrl = null;
+    try { if (typeof AbortController !== 'undefined') ctrl = new AbortController(); } catch (e) {}
+    if (ctrl) init.signal = ctrl.signal;
+    var timer = setTimeout(function () { if (ctrl) { try { ctrl.abort(); } catch (e) {} } }, 12000);
+    function stop() { clearTimeout(timer); }
+    return fetch(CF_API + path, init).then(function (res) {
+      return res.text().then(function (txt) {
+        stop();
+        var data = {};
+        try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = {}; }
+        if (!res.ok || data.ok === false) {
+          var err = new Error((data && data.message) || ('HTTP ' + res.status));
+          err.status = res.status; err.data = data;
+          throw err;
+        }
+        return data;
+      });
+    }, function (e) { stop(); var err = new Error('network'); err.network = true; throw err; });
+  }
+
+  function health() {
+    return cf('/health').then(function () {
+      state.cloud.ok = true; state.cloud.checked = true; connRender(); return true;
+    }).catch(function () {
+      state.cloud.ok = false; state.cloud.checked = true; connRender(); return false;
+    });
+  }
+
+  /* 서버 한 줄을 화면에서 쓰는 모양으로 바꾼다 */
+  function normRow(r) {
+    var no = r.studentNo || noOf(r.studentId);
+    return {
+      id: r.id, hakbun: String(r.studentId || ''), no: no, name: r.name || '',
+      subject: r.subject, kind: r.category, topic: r.title, content: r.content,
+      ts: r.createdAt, updatedAt: r.updatedAt, synced: true, remote: true
+    };
+  }
+
+  /* ---------- 이 기기 보관소(캐시·미전송분) ---------- */
   function loadLog() {
     try {
       var raw = localStorage.getItem(LS_LOG);
@@ -475,11 +572,6 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
   function saveLog(list) {
     try { localStorage.setItem(LS_LOG, JSON.stringify(list)); } catch (e) { toast('이 브라우저에 저장하지 못했어요 (용량 부족)'); }
   }
-  function myLog() {
-    if (!state.me) return [];
-    return loadLog().filter(function (e) { return e.hakbun === state.me.hakbun; })
-      .sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
-  }
   function upsertEntry(entry) {
     var list = loadLog(), i;
     for (i = 0; i < list.length; i++) if (list[i].id === entry.id) { list[i] = entry; saveLog(list); return; }
@@ -488,8 +580,19 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
   function deleteEntry(id) {
     saveLog(loadLog().filter(function (e) { return e.id !== id; }));
   }
+  function cachedMine() {
+    if (!state.me) return [];
+    return loadLog().filter(function (e) { return e.hakbun === state.me.hakbun; })
+      .sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
+  }
+  function cacheMine(rows) {
+    if (!state.me) return;
+    var list = loadLog().filter(function (e) { return e.hakbun !== state.me.hakbun; });
+    rows.forEach(function (r) { list.push(r); });
+    saveLog(list);
+  }
 
-  /* ---------- Apps Script 연동 ---------- */
+  /* ---------- 백업 시트 (Apps Script · 선택) ---------- */
   function getHook() {
     try { return (localStorage.getItem(LS_HOOK) || '').trim(); } catch (e) { return ''; }
   }
@@ -504,9 +607,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       redirect: 'follow'
-    }).then(function (res) {
-      return res.text();
-    }).then(function (txt) {
+    }).then(function (res) { return res.text(); }).then(function (txt) {
       var t = String(txt || '').trim();
       try { return JSON.parse(t); }
       catch (e) {
@@ -516,7 +617,6 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
       }
     });
   }
-  /* Apps Script 응답 헤더가 막히는 환경에서는 JSONP(GET)로 다시 시도한다. */
   function apiJsonp(payload) {
     var url = getHook();
     if (!url) return Promise.reject(new Error('nohook'));
@@ -536,7 +636,6 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
   }
   function api(payload) {
     return apiPost(payload).catch(function (err) {
-      /* 저장은 본문이 길어 JSONP가 불안하므로 POST 한 번만 시도한다. */
       if (payload.action === 'save') throw err;
       return apiJsonp(payload);
     });
@@ -585,6 +684,10 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     var tStu = '<option value="">학생 전체</option>';
     for (var n = 1; n <= STU_COUNT; n++) tStu += '<option value="' + hakbunOf(n) + '">' + (n < 10 ? '0' + n : n) + '번 (' + hakbunOf(n) + ')</option>';
     $('#tStudent').innerHTML = tStu;
+
+    var eS = '';
+    SUBJECTS.forEach(function (s) { eS += '<option value="' + esc(s.id) + '">' + s.ic + ' ' + esc(s.id) + '</option>'; });
+    $('#editSubject').innerHTML = eS;
   }
 
   function renderSubjects() {
@@ -600,42 +703,66 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     var k = KINDS.filter(function (x) { return x.id === state.kind; })[0] || KINDS[0];
     $('#kindHint').textContent = k.hint;
   }
+  function renderEditKinds() {
+    $('#editKinds').innerHTML = KINDS.map(function (k) {
+      var on = k.id === editCtx.kind;
+      return '<button type="button" class="kind-tab' + (on ? ' on' : '') + '" data-ekind="' + esc(k.id) + '" role="tab" aria-selected="' + on + '"><span class="ic" aria-hidden="true">' + k.ic + '</span>' + esc(k.id) + '</button>';
+    }).join('');
+  }
 
   function connRender() {
-    var h = getHook(), badge = $('#connBadge');
-    if (h) {
+    var badge = $('#connBadge');
+    if (state.cloud.ok === true) {
       badge.classList.add('on');
-      $('#connText').textContent = '구글 시트 연결됨 — 저장하면 [' + state.subject + '] 시트에 바로 쌓여요.';
-      $('#connFix').textContent = '연결 설정';
+      $('#connText').innerHTML = '<b>☁️ Cloudflare 서버 연결됨</b> — 저장하면 서버에 바로 남아요.';
+    } else if (state.cloud.ok === false) {
+      badge.classList.remove('on');
+      $('#connText').innerHTML = '서버에 연결하지 못했어요 — 저장한 기록은 이 기기에 보관됩니다.';
     } else {
       badge.classList.remove('on');
-      $('#connText').textContent = '구글 시트 미연결 — 기록은 이 기기에만 저장돼요.';
-      $('#connFix').textContent = '시트 연결하기';
+      $('#connText').innerHTML = '☁️ 서버 상태를 확인하는 중…';
+    }
+    var cs = $('#cloudState');
+    if (cs) {
+      cs.innerHTML = '서버 주소: <code>svl-growth-log.lovesyat.workers.dev</code> · ' +
+        (state.cloud.ok === true ? '<b>연결됨</b>' : state.cloud.ok === false ? '<b>연결 안 됨</b>' : '확인 중…');
     }
   }
 
   function recCard(e, withStudent) {
-    var sync = e.synced ? '<span class="ok">✓ 시트에 저장됨</span>'
-      : (e.sent ? '<span>시트로 전송됨 · 시트에서 확인</span>' : '<span>이 기기에만 저장됨</span>');
-    var retry = (!withStudent && !e.synced && !e.sent && getHook()) ? '<button type="button" class="retry" data-retry="' + e.id + '">시트로 다시 보내기</button>' : '';
+    var sync;
+    if (e.synced) sync = '<span class="ok">☁️ 서버에 저장됨</span>';
+    else if (e.sent) sync = '<span>전송됨 · 서버에서 확인</span>';
+    else sync = '<span>이 기기에만 저장됨</span>';
+
+    var acts = '';
+    if (withStudent) {
+      acts = '<span class="foot-acts">' +
+        '<button type="button" class="act" data-edit="' + e.id + '" aria-label="이 기록 수정">✏️ 수정</button>' +
+        '<button type="button" class="act del" data-tdel="' + e.id + '" aria-label="이 기록 삭제">🗑️ 삭제</button>' +
+        '</span>';
+    } else {
+      var retry = (!e.synced && !e.sent && getHook()) ? '<button type="button" class="retry" data-retry="' + e.id + '">시트로 다시 보내기</button>' : '';
+      var localDel = (!e.synced) ? '<button type="button" data-del="' + e.id + '" aria-label="이 기기에서 지우기">삭제</button>' : '';
+      acts = (retry || localDel) ? '<span class="foot-acts">' + retry + localDel + '</span>' : '';
+    }
+
     return '<article class="rec" data-id="' + e.id + '">' +
       '<div class="rec-top">' +
-        (withStudent ? '<span class="rec-stu">' + esc(e.no ? (e.no < 10 ? '0' + e.no : e.no) + '번' : '') + '</span>' : '') +
+        (withStudent ? '<span class="rec-stu">' + esc(e.no ? (e.no < 10 ? '0' + e.no : e.no) + '번' : (e.hakbun || '')) + '</span>' : '') +
         '<span class="rec-sub">' + subjectIcon(e.subject) + ' ' + esc(e.subject) + '</span>' +
         '<span class="rec-kind">' + kindIcon(e.kind) + ' ' + esc(e.kind) + '</span>' +
         '<span class="when">' + esc(fmtWhen(e.ts)) + '</span>' +
       '</div>' +
       '<h3>' + esc(e.topic) + '</h3>' +
       '<p>' + esc(e.content) + '</p>' +
-      '<div class="rec-foot">' + sync + retry +
-        (withStudent ? '' : '<button type="button" data-del="' + e.id + '" aria-label="이 기록 삭제">삭제</button>') +
-      '</div>' +
+      '<div class="rec-foot">' + sync + acts + '</div>' +
     '</article>';
   }
 
   function renderRecords() {
     if (!state.me) return;
-    var all = myLog();
+    var all = state.mine || cachedMine();
     var list = all.filter(function (e) {
       return (!state.filterSubject || e.subject === state.filterSubject) && (!state.filterKind || e.kind === state.filterKind);
     });
@@ -656,6 +783,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
 
   function login(detail) {
     state.me = detail;
+    state.mine = detail.offline ? cachedMine() : null;
     try {
       sessionStorage.setItem(SS_PIN, detail.pin);
       sessionStorage.setItem(SS_HB, detail.hakbun);
@@ -669,7 +797,24 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     renderSubjects(); renderKinds(); renderRecords();
     connRender();
     if (detail.offline) toast('서버에 연결하지 못해 이 기기 기록만 보여요');
+    else loadMine();
     window.scrollTo(0, 0);
+  }
+
+  function loadMine() {
+    if (!state.me || !state.me.pin) return;
+    var qs = '/entries?studentId=' + encodeURIComponent(state.me.hakbun) + '&pin=' + encodeURIComponent(state.me.pin);
+    cf(qs).then(function (r) {
+      state.mine = (r.entries || []).map(normRow);
+      cacheMine(state.mine);
+      state.cloud.ok = true; state.cloud.checked = true;
+      connRender(); renderRecords();
+    }).catch(function (err) {
+      if (err && err.status === 401) { toast('PIN 확인이 필요해요'); return; }
+      state.cloud.ok = false; state.cloud.checked = true;
+      connRender(); renderRecords();
+      toast('서버에서 기록을 불러오지 못해 이 기기 기록을 보여요');
+    });
   }
 
   function doLogin(forceLocal) {
@@ -685,34 +830,47 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     btn.disabled = true; btn.textContent = '확인 중…';
     function done() { btn.disabled = false; btn.textContent = '일지 열기'; }
 
-    if (getHook() && !forceLocal) {
-      api({ action: 'auth', hakbun: hakbun, pin: pin }).then(function (r) {
+    if (forceLocal) {
+      checkLocalPin(pin).then(function (ok) {
         done();
-        if (r && r.ok) {
-          login({ no: no, hakbun: hakbun, name: r.name || '', pin: pin, offline: false });
-        } else {
-          gateErr((r && r.message) || '학번과 PIN이 맞지 않아요. 선생님께 확인해 주세요.');
-        }
-      }).catch(function () {
-        done();
-        gateErr('구글 시트에 연결하지 못했어요. 잠시 뒤 다시 시도하거나, 이 기기 기록만 열 수 있어요.');
-        $('#gateAlt').hidden = false;
+        if (ok) login({ no: no, hakbun: hakbun, name: '', pin: pin, offline: true });
+        else { gateErr('PIN이 맞지 않아요. 다시 확인해 주세요.'); $('#pinIn').value = ''; $('#pinIn').focus(); }
       });
       return;
     }
 
-    checkLocalPin(pin).then(function (ok) {
+    cf('/auth', { method: 'POST', body: { studentId: hakbun, pin: pin } }).then(function (r) {
       done();
-      if (ok || forceLocal) {
-        login({ no: no, hakbun: hakbun, name: '', pin: pin, offline: forceLocal });
-      } else {
-        gateErr('PIN이 맞지 않아요. 다시 확인해 주세요.');
+      state.cloud.ok = true; state.cloud.checked = true;
+      login({ no: no, hakbun: hakbun, name: r.name || '', pin: pin, offline: false });
+    }).catch(function (err) {
+      done();
+      if (err && err.data && err.data.error === 'pin') {
+        gateErr('PIN이 맞지 않아요. 선생님께 확인해 주세요.');
         $('#pinIn').value = ''; $('#pinIn').focus();
+        return;
       }
+      if (err && err.data && err.data.error === 'student') {
+        gateErr('학번을 확인해 주세요.'); return;
+      }
+      state.cloud.ok = false; state.cloud.checked = true; connRender();
+      /* 서버에 닿지 않는 상황 — 이 기기에 남은 기록만 열 수 있게 안내한다. */
+      checkLocalPin(pin).then(function (ok) {
+        if (ok) {
+          gateErr('서버에 연결하지 못했어요. 이 기기에 남은 기록만 열 수 있어요.');
+          $('#gateAlt').hidden = false;
+        } else {
+          gateErr('서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        }
+      });
     });
   }
 
   /* ---------- 저장 ---------- */
+  function clearComposer() {
+    $('#topicIn').value = ''; $('#contentIn').value = ''; updateCounts();
+  }
+
   function doSave() {
     if (!state.me) return;
     var topic = $('#topicIn').value.trim();
@@ -720,47 +878,91 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     if (!topic) { toast('활동 주제를 적어 주세요'); $('#topicIn').focus(); return; }
     if (content.length < 2) { toast('내용을 조금 더 적어 주세요'); $('#contentIn').focus(); return; }
 
-    var entry = {
-      id: uid(), ts: new Date().toISOString(),
-      hakbun: state.me.hakbun, no: state.me.no, name: state.me.name || '',
-      subject: state.subject, kind: state.kind, topic: topic, content: content, synced: false
-    };
-    upsertEntry(entry);
-    renderRecords();
-    $('#topicIn').value = ''; $('#contentIn').value = '';
-    updateCounts();
+    var subject = state.subject, kind = state.kind;
 
-    if (!getHook()) { toast('이 기기에 저장했어요 · 시트를 연결하면 함께 쌓여요'); return; }
-    $('#btnSave').disabled = true;
-    api({ action: 'save', hakbun: entry.hakbun, pin: state.me.pin, subject: entry.subject, kind: entry.kind, topic: entry.topic, content: entry.content, ts: entry.ts })
-      .then(function (r) {
-        $('#btnSave').disabled = false;
-        if (r && r.ok) { entry.synced = true; upsertEntry(entry); renderRecords(); toast('[' + entry.subject + '] 시트에 저장했어요'); }
-        else { toast((r && r.message) || '시트에 저장하지 못했어요 · 이 기기에는 남아 있어요'); }
-      })
-      .catch(function () {
-        $('#btnSave').disabled = false;
-        /* 응답을 읽지 못했어도 요청은 시트에 닿았을 수 있다. 연결을 한 번 확인해
-           두 번 들어가는 일을 막고, 전송 여부만 '확인 필요'로 남긴다. */
-        api({ action: 'ping' }).then(function () {
-          entry.sent = true; upsertEntry(entry); renderRecords();
-          toast('시트로 보냈어요 · 화면 응답만 확인하지 못했어요');
-        }).catch(function () {
-          toast('시트에 연결하지 못했어요 · 이 기기에는 남아 있어요');
-        });
-      });
+    if (state.me.offline) {
+      var off = {
+        id: uid(), ts: new Date().toISOString(), hakbun: state.me.hakbun, no: state.me.no,
+        name: state.me.name || '', subject: subject, kind: kind, topic: topic, content: content, synced: false
+      };
+      upsertEntry(off);
+      if (state.mine) { state.mine.unshift(off); } 
+      clearComposer(); renderRecords();
+      toast('이 기기에 저장했어요 · 연결되면 서버로 보낼 수 있어요');
+      return;
+    }
+
+    var btn = $('#btnSave');
+    btn.disabled = true;
+    cf('/entries', {
+      method: 'POST',
+      body: { studentId: state.me.hakbun, pin: state.me.pin, subject: subject, category: kind, title: topic, content: content }
+    }).then(function (r) {
+      btn.disabled = false;
+      var e = normRow(r.entry);
+      upsertEntry(e);
+      if (!state.mine) state.mine = cachedMine();
+      else state.mine.unshift(e);
+      cacheMine(state.mine);
+      clearComposer(); renderRecords();
+      state.cloud.ok = true; state.cloud.checked = true; connRender();
+      toast('☁️ 서버에 저장했어요');
+    }).catch(function (err) {
+      btn.disabled = false;
+      if (err && err.status === 401) { toast('PIN이 맞지 않아 저장하지 못했어요'); return; }
+      /* 서버에 닿지 않았을 때만 이 기기에 보관하고, 응답을 읽지 못했어도 전송됐을 수 있으니
+         '확인 필요'로 남겨 두 번 들어가는 일을 막는다. */
+      var local = {
+        id: uid(), ts: new Date().toISOString(), hakbun: state.me.hakbun, no: state.me.no,
+        name: state.me.name || '', subject: subject, kind: kind, topic: topic, content: content, synced: false
+      };
+      upsertEntry(local);
+      if (state.mine) state.mine.unshift(local);
+      clearComposer(); renderRecords();
+      if (getHook()) {
+        api({ action: 'save', hakbun: local.hakbun, pin: state.me.pin, subject: subject, kind: kind, topic: topic, content: content, ts: local.ts })
+          .then(function (r) {
+            if (r && r.ok) { local.sent = true; local.synced = false; upsertEntry(local); renderRecords(); toast('백업 시트로 보냈어요'); }
+            else toast('서버에 저장하지 못했어요 · 이 기기에 남겨 두었어요');
+          })
+          .catch(function () { toast('서버에 저장하지 못했어요 · 이 기기에 남겨 두었어요'); });
+      } else {
+        state.cloud.ok = false; state.cloud.checked = true; connRender();
+        toast('서버에 저장하지 못했어요 · 이 기기에 남겨 두었어요');
+      }
+    });
   }
 
   function retrySend(id) {
     var list = loadLog(), e = null;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) e = list[i];
     if (!e) return;
+    if (!state.me || !state.me.pin) return;
+    cf('/entries', {
+      method: 'POST',
+      body: { studentId: e.hakbun, pin: state.me.pin, subject: e.subject, category: e.kind, title: e.topic, content: e.content }
+    }).then(function (r) {
+      var fresh = normRow(r.entry);
+      deleteEntry(e.id);
+      if (state.mine) state.mine = state.mine.filter(function (x) { return x.id !== e.id; });
+      upsertEntry(fresh);
+      if (state.mine) state.mine.unshift(fresh);
+      cacheMine(state.mine || cachedMine());
+      renderRecords();
+      toast('☁️ 서버로 보냈어요');
+    }).catch(function () {
+      if (getHook()) retryHook(e);
+      else toast('아직 서버에 보내지 못했어요');
+    });
+  }
+
+  function retryHook(e) {
     api({ action: 'save', hakbun: e.hakbun, pin: state.me.pin, subject: e.subject, kind: e.kind, topic: e.topic, content: e.content, ts: e.ts })
       .then(function (r) {
-        if (r && r.ok) { e.synced = true; upsertEntry(e); renderRecords(); toast('시트로 보냈어요'); }
+        if (r && r.ok) { e.sent = true; upsertEntry(e); renderRecords(); toast('백업 시트로 보냈어요'); }
         else toast((r && r.message) || '아직 보내지 못했어요');
       })
-      .catch(function () { toast('아직 시트에 연결하지 못했어요'); });
+      .catch(function () { toast('아직 백업 시트에 연결하지 못했어요'); });
   }
 
   function updateCounts() {
@@ -768,7 +970,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     $('#topicCnt').textContent = String($('#topicIn').value.length);
   }
 
-  /* ---------- 모아보기 ---------- */
+  /* ---------- 모아보기 (선생님) ---------- */
   function openTeacher() {
     if (!state.me) { toast('먼저 일지를 열어 주세요'); return; }
     state.teacher.on = true;
@@ -790,101 +992,183 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     window.scrollTo(0, 0);
   }
 
-  function teachRows() {
-    var all = loadLog().slice();
-    if (state.teacher.rows && state.teacher.rows.length) {
-      var seen = {};
-      all.forEach(function (e) { seen[e.hakbun + '|' + e.kind + '|' + e.topic] = 1; });
-      state.teacher.rows.forEach(function (r) {
-        var k = r.hakbun + '|' + r.kind + '|' + r.topic;
-        if (seen[k]) return;
-        seen[k] = 1;
-        all.push({
-          id: 'sheet-' + k, ts: r.ts, hakbun: String(r.hakbun), no: noOf(r.hakbun), name: r.name || '',
-          subject: r.subject, kind: r.kind, topic: r.topic, content: r.content, synced: true, fromSheet: true
-        });
-      });
-    }
-    return all.sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
-  }
-
   function tFiltered() {
     var stu = $('#tStudent').value, sub = $('#tSubject').value, kind = $('#tKind').value;
     var q = ($('#tSearch').value || '').trim().toLowerCase();
-    return teachRows().filter(function (e) {
+    return state.teacher.rows.filter(function (e) {
       if (stu && String(e.hakbun) !== stu) return false;
       if (sub && e.subject !== sub) return false;
       if (kind && e.kind !== kind) return false;
-      if (q && (e.topic + ' ' + e.content).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (e.topic + ' ' + e.content + ' ' + (e.name || '')).toLowerCase().indexOf(q) < 0) return false;
       return true;
-    });
+    }).sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
   }
 
   function renderTeacher() {
     var rows = tFiltered();
     $('#tList').innerHTML = rows.map(function (e) { return recCard(e, true); }).join('');
     $('#tEmpty').hidden = rows.length > 0;
-    var total = teachRows().length;
-    $('#tSum').textContent = '전체 ' + total + '건 · 지금 조건 ' + rows.length + '건' +
-      (state.teacher.sheetLoaded ? ' (시트에서 불러온 기록 포함)' : ' (이 기기 기록)');
+    var total = state.teacher.rows.length;
+    var src = state.teacher.source === 'cloud' ? '☁️ Cloudflare 서버' : state.teacher.source === 'local' ? '이 기기 기록' : '';
+    $('#tSum').textContent = '전체 ' + total + '건 · 지금 조건 ' + rows.length + '건' + (src ? ' · ' + src : '');
+  }
+
+  function unlockTeacher() {
+    state.teacher.unlocked = true;
+    $('#tGate').hidden = true; $('#tBody').hidden = false;
+    renderTeacher();
+  }
+
+  function loadTeacherRows() {
+    var pin = state.teacher.pin;
+    return cf('/entries?role=teacher&pin=' + encodeURIComponent(pin) + '&limit=5000').then(function (r) {
+      state.teacher.rows = (r.entries || []).map(normRow);
+      state.teacher.loaded = true; state.teacher.source = 'cloud';
+      state.cloud.ok = true; state.cloud.checked = true; connRender();
+      return state.teacher.rows.length;
+    });
   }
 
   function doTeacherPin() {
     var pin = $('#tPin').value.trim();
     $('#tErr').textContent = '';
     if (!/^\d{4}$/.test(pin)) { $('#tErr').textContent = 'PIN 4자리를 입력해 주세요.'; return; }
-    function ok() {
-      state.teacher.unlocked = true;
-      state.teacher.pin = pin;
-      $('#tGate').hidden = true; $('#tBody').hidden = false;
-      renderTeacher();
-    }
-    if (getHook()) {
-      api({ action: 'list', teacher: 1, pin: pin, limit: 3000 }).then(function (r) {
-        if (r && r.ok) {
-          state.teacher.rows = (r.rows || []).slice();
-          state.teacher.sheetLoaded = true;
-          ok();
-          $('#tPin').value = '';
-          toast('시트 기록까지 불러왔어요');
-        } else {
-          checkLocalPin(pin).then(function (good) {
-            if (good) { ok(); $('#tPin').value = ''; }
-            else $('#tErr').textContent = 'PIN이 맞지 않아요.';
-          });
-        }
-      }).catch(function () {
-        checkLocalPin(pin).then(function (good) {
-          if (good) { ok(); $('#tPin').value = ''; toast('이 기기 기록만 보여요'); }
-          else $('#tErr').textContent = 'PIN이 맞지 않아요.';
-        });
-      });
-    } else {
+    var btn = $('#btnTPin');
+    btn.disabled = true;
+    function done() { btn.disabled = false; }
+
+    state.teacher.pin = pin;
+    loadTeacherRows().then(function () {
+      done();
+      unlockTeacher();
+      $('#tPin').value = '';
+      toast('서버 기록 ' + state.teacher.rows.length + '건을 불러왔어요');
+    }).catch(function (err) {
+      done();
+      if (err && err.status === 401) { $('#tErr').textContent = 'PIN이 맞지 않아요.'; return; }
+      /* 서버에 닿지 않으면 이 기기에 남은 기록으로라도 연다. */
       checkLocalPin(pin).then(function (good) {
-        if (good) { ok(); $('#tPin').value = ''; }
-        else $('#tErr').textContent = 'PIN이 맞지 않아요.';
+        if (!good) { $('#tErr').textContent = 'PIN이 맞지 않아요.'; return; }
+        state.teacher.rows = loadLog().slice().sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
+        state.teacher.source = 'local';
+        state.cloud.ok = false; state.cloud.checked = true; connRender();
+        unlockTeacher();
+        $('#tPin').value = '';
+        toast('서버에 연결하지 못해 이 기기 기록만 보여요');
       });
-    }
+    });
   }
 
-  function pullSheet() {
-    if (!getHook()) { toast('먼저 구글 시트를 연결해 주세요'); openSettings(); return; }
+  function refreshTeacher() {
     if (!state.teacher.unlocked) { toast('선생님 PIN으로 먼저 열어 주세요'); return; }
-    var pin = state.teacher.pin;
-    if (!pin) { toast('선생님 PIN으로 다시 열어 주세요'); return; }
-    toast('시트에서 불러오는 중…');
-    api({ action: 'list', teacher: 1, pin: pin, limit: 3000 }).then(function (r) {
-      if (r && r.ok) {
-        state.teacher.rows = (r.rows || []).slice();
-        state.teacher.sheetLoaded = true;
-        renderTeacher();
-        toast('시트 기록 ' + state.teacher.rows.length + '건을 불러왔어요');
-      } else { toast((r && r.message) || '시트를 불러오지 못했어요'); }
-    }).catch(function () { toast('시트에 연결하지 못했어요'); });
+    var btn = $('#btnSheetPull');
+    btn.disabled = true;
+    loadTeacherRows().then(function (n) {
+      btn.disabled = false;
+      renderTeacher();
+      toast('서버에서 ' + n + '건을 새로 불러왔어요');
+    }).catch(function (err) {
+      btn.disabled = false;
+      toast(err && err.status === 401 ? '선생님 PIN이 만료됐어요. 다시 열어 주세요' : '서버에서 불러오지 못했어요');
+    });
   }
 
+  function findRow(id) {
+    for (var i = 0; i < state.teacher.rows.length; i++) if (state.teacher.rows[i].id === id) return state.teacher.rows[i];
+    return null;
+  }
+
+  /* ---------- 수정 모달 ---------- */
+  function openEdit(id) {
+    var row = findRow(id);
+    if (!row) return;
+    if (!row.remote) { toast('서버에 저장된 기록만 수정할 수 있어요'); return; }
+    editCtx.id = id; editCtx.row = row;
+    editCtx.kind = KINDS.some(function (k) { return k.id === row.kind; }) ? row.kind : KINDS[0].id;
+    $('#editWho').innerHTML = '작성자 <b>' + esc(row.name || (row.no ? (row.no < 10 ? '0' + row.no : row.no) + '번' : row.hakbun)) + '</b> · ' + esc(fmtWhen(row.ts));
+    $('#editSubject').value = row.subject;
+    if ($('#editSubject').value !== row.subject) {
+      var o = document.createElement('option');
+      o.value = row.subject; o.textContent = row.subject;
+      $('#editSubject').appendChild(o);
+      $('#editSubject').value = row.subject;
+    }
+    renderEditKinds();
+    $('#editTopic').value = row.topic || '';
+    $('#editContent').value = row.content || '';
+    $('#editTopicCnt').textContent = String($('#editTopic').value.length);
+    $('#editCnt').textContent = String($('#editContent').value.length);
+    $('#editState').textContent = '';
+    $('#btnEditSave').disabled = false;
+    $('#editModal').classList.add('open');
+    setTimeout(function () { $('#editTopic').focus(); }, 70);
+  }
+  function closeEdit() { $('#editModal').classList.remove('open'); editCtx.id = ''; editCtx.row = null; }
+
+  function doEditSave() {
+    var row = editCtx.row;
+    if (!row) return;
+    var title = $('#editTopic').value.trim();
+    var content = $('#editContent').value.trim();
+    var subject = $('#editSubject').value;
+    var kind = editCtx.kind;
+    if (!title) { $('#editState').textContent = '활동 주제를 적어 주세요.'; return; }
+    if (content.length < 2) { $('#editState').textContent = '내용을 조금 더 적어 주세요.'; return; }
+
+    var btn = $('#btnEditSave');
+    btn.disabled = true;
+    $('#editState').textContent = '저장하는 중…';
+    cf('/entries/' + encodeURIComponent(row.id), {
+      method: 'PUT',
+      body: { pin: state.teacher.pin, subject: subject, category: kind, title: title, content: content }
+    }).then(function (r) {
+      btn.disabled = false;
+      var fresh = normRow(r.entry);
+      var i = state.teacher.rows.findIndex(function (x) { return x.id === fresh.id; });
+      if (i >= 0) state.teacher.rows[i] = fresh;
+      /* 같은 학생의 이 기기 캐시도 함께 맞춘다. */
+      var list = loadLog();
+      for (var j = 0; j < list.length; j++) if (list[j].id === fresh.id) { list[j] = fresh; saveLog(list); break; }
+      if (state.mine) {
+        var k = state.mine.findIndex(function (x) { return x.id === fresh.id; });
+        if (k >= 0) state.mine[k] = fresh;
+      }
+      closeEdit();
+      renderTeacher(); renderRecords();
+      toast('✏️ 수정했어요');
+    }).catch(function (err) {
+      btn.disabled = false;
+      $('#editState').textContent = (err && err.status === 401) ? '선생님 PIN이 맞지 않아요.' :
+        (err && err.data && err.data.message) ? err.data.message : '서버에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+    });
+  }
+
+  /* ---------- 삭제 ---------- */
+  function doTeacherDelete(id) {
+    var row = findRow(id);
+    if (!row) return;
+    var who = row.name || (row.no ? (row.no < 10 ? '0' + row.no : row.no) + '번' : row.hakbun);
+    if (!window.confirm(who + '의 기록을 서버에서 지울까요?\n\n· ' + row.topic + '\n\n지운 기록은 되돌릴 수 없어요.')) return;
+    cf('/entries/' + encodeURIComponent(id) + '?pin=' + encodeURIComponent(state.teacher.pin), { method: 'DELETE' }).then(function () {
+      state.teacher.rows = state.teacher.rows.filter(function (x) { return x.id !== id; });
+      deleteEntry(id);
+      if (state.mine) state.mine = state.mine.filter(function (x) { return x.id !== id; });
+      renderTeacher(); renderRecords();
+      toast('🗑️ 서버에서 지웠어요');
+    }).catch(function (err) {
+      if (err && err.status === 401) { toast('선생님 PIN이 맞지 않아 지우지 못했어요'); return; }
+      if (err && err.status === 404) {
+        state.teacher.rows = state.teacher.rows.filter(function (x) { return x.id !== id; });
+        renderTeacher(); toast('이미 지워진 기록이에요');
+        return;
+      }
+      toast('지우지 못했어요 · 잠시 뒤 다시 시도해 주세요');
+    });
+  }
+
+  /* ---------- CSV ---------- */
   function csvDownload() {
-    var rows = tFiltered();
+    var rows = state.teacher.unlocked ? tFiltered() : [];
     if (!rows.length) { toast('내려받을 기록이 없어요'); return; }
     var head = ['작성일시', '학번', '이름', '과목', '구분', '활동 주제', '내용'];
     function cell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
@@ -907,7 +1191,8 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
   function openSettings() {
     var h = getHook();
     $('#hookIn').value = h;
-    $('#hookState').innerHTML = h ? '지금 연결: <b>연결됨</b>' : '지금 연결: <b>미연결</b> (이 기기에만 저장)';
+    $('#hookState').innerHTML = h ? '지금 백업 시트: <b>연결됨</b>' : '지금 백업 시트: <b>미연결</b> (선택 사항)';
+    connRender();
     $('#setModal').classList.add('open');
     setTimeout(function () { $('#hookIn').focus(); }, 60);
   }
@@ -922,14 +1207,13 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     var u = normalizeHook($('#hookIn').value);
     if (u === null) { toast('https:// 로 시작하는 웹 앱 주소를 넣어 주세요'); return; }
     setHook(u);
-    $('#hookState').innerHTML = u ? '저장했어요. <b>연결 확인</b>을 눌러 응답을 볼 수 있어요.' : '연결을 해제했어요. 기록은 이 기기에만 저장됩니다.';
-    connRender();
-    toast(u ? '시트 주소를 저장했어요' : '연결을 해제했어요');
+    $('#hookState').innerHTML = u ? '저장했어요. <b>연결 확인</b>을 눌러 응답을 볼 수 있어요.' : '백업 시트 연결을 해제했어요.';
+    toast(u ? '백업 시트 주소를 저장했어요' : '백업 시트 연결을 해제했어요');
   }
   function testHook() {
     var u = normalizeHook($('#hookIn').value);
     if (u === null) { toast('https:// 로 시작하는 웹 앱 주소를 넣어 주세요'); return; }
-    if (!u) { toast('먼저 웹 앱 주소를 넣어 주세요'); return; }
+    if (!u) { toast('먼저 백업 웹 앱 주소를 넣어 주세요'); return; }
     var prev = getHook(); setHook(u);
     $('#btnHookTest').disabled = true;
     api({ action: 'ping' }).then(function (r) {
@@ -940,6 +1224,15 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
       $('#btnHookTest').disabled = false;
       if (!prev) setHook('');
       $('#hookState').innerHTML = '연결 확인 실패 — 배포 권한이 <b>모든 사용자</b>인지, 주소가 <code>/exec</code>로 끝나는지 확인해 주세요.';
+    });
+  }
+  function testCloud() {
+    var b = $('#btnCloudTest');
+    b.disabled = true;
+    $('#cloudState').textContent = '서버 상태를 확인하는 중…';
+    health().then(function (ok) {
+      b.disabled = false;
+      toast(ok ? '☁️ Cloudflare 서버 연결됨' : '서버에 연결하지 못했어요');
     });
   }
 
@@ -953,7 +1246,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     $('#subjNav').addEventListener('click', function (e) {
       var b = e.target.closest('.subj-chip'); if (!b) return;
       state.subject = b.getAttribute('data-subject');
-      renderSubjects(); connRender();
+      renderSubjects();
     });
     $('#kindTabs').addEventListener('click', function (e) {
       var b = e.target.closest('.kind-tab'); if (!b) return;
@@ -964,7 +1257,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     $('#contentIn').addEventListener('input', updateCounts);
     $('#btnSave').addEventListener('click', doSave);
     $('#btnClear').addEventListener('click', function () {
-      $('#topicIn').value = ''; $('#contentIn').value = ''; updateCounts(); $('#topicIn').focus();
+      clearComposer(); $('#topicIn').focus();
     });
     $('#filterSubject').addEventListener('change', function () { state.filterSubject = this.value; renderRecords(); });
     $('#filterKind').addEventListener('change', function () { state.filterKind = this.value; renderRecords(); });
@@ -972,8 +1265,10 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     $('#recList').addEventListener('click', function (e) {
       var del = e.target.closest('[data-del]');
       if (del) {
-        if (!window.confirm('이 기록을 지울까요? 구글 시트에 저장된 기록은 그대로 남습니다.')) return;
-        deleteEntry(del.getAttribute('data-del')); renderRecords(); toast('이 기기에서 지웠어요');
+        if (!window.confirm('이 기기에만 있는 기록을 지울까요?')) return;
+        deleteEntry(del.getAttribute('data-del'));
+        if (state.mine) state.mine = state.mine.filter(function (x) { return x.id !== del.getAttribute('data-del'); });
+        renderRecords(); toast('이 기기에서 지웠어요');
         return;
       }
       var rt = e.target.closest('[data-retry]');
@@ -986,8 +1281,27 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     $('#tPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') doTeacherPin(); });
     ['#tStudent', '#tSubject', '#tKind'].forEach(function (s) { $(s).addEventListener('change', renderTeacher); });
     $('#tSearch').addEventListener('input', renderTeacher);
-    $('#btnSheetPull').addEventListener('click', pullSheet);
+    $('#btnSheetPull').addEventListener('click', refreshTeacher);
     $('#btnCsv').addEventListener('click', csvDownload);
+
+    $('#tList').addEventListener('click', function (e) {
+      var ed = e.target.closest('[data-edit]');
+      if (ed) { openEdit(ed.getAttribute('data-edit')); return; }
+      var td = e.target.closest('[data-tdel]');
+      if (td) { doTeacherDelete(td.getAttribute('data-tdel')); return; }
+    });
+
+    $('#editKinds').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ekind]'); if (!b) return;
+      editCtx.kind = b.getAttribute('data-ekind');
+      renderEditKinds();
+    });
+    $('#editTopic').addEventListener('input', function () { $('#editTopicCnt').textContent = String(this.value.length); });
+    $('#editContent').addEventListener('input', function () { $('#editCnt').textContent = String(this.value.length); });
+    $('#btnEditSave').addEventListener('click', doEditSave);
+    $('#btnEditCancel').addEventListener('click', closeEdit);
+    $$('[data-eclose]').forEach(function (b) { b.addEventListener('click', closeEdit); });
+    $('#editModal').addEventListener('click', function (e) { if (e.target === this) closeEdit(); });
 
     $('#btnSettings').addEventListener('click', openSettings);
     $('#connFix').addEventListener('click', openSettings);
@@ -995,16 +1309,23 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     $('#setModal').addEventListener('click', function (e) { if (e.target === this) closeSettings(); });
     $('#btnHookSave').addEventListener('click', saveHook);
     $('#btnHookTest').addEventListener('click', testHook);
-    $('#btnHookClear').addEventListener('click', function () { setHook(''); $('#hookIn').value = ''; $('#hookState').innerHTML = '연결을 해제했어요.'; connRender(); toast('연결을 해제했어요'); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSettings(); });
+    $('#btnHookClear').addEventListener('click', function () {
+      setHook(''); $('#hookIn').value = ''; $('#hookState').innerHTML = '백업 시트 연결을 해제했어요.'; toast('백업 시트 연결을 해제했어요');
+    });
+    $('#btnCloudTest').addEventListener('click', testCloud);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeSettings(); closeEdit(); }
+    });
 
     $('#btnLogout').addEventListener('click', function () {
-      if (!window.confirm('일지를 닫을까요? 기록은 이 기기에 남아 있어요.')) return;
-      state.me = null; state.teacher.unlocked = false; state.teacher.pin = ''; state.teacher.rows = []; state.teacher.sheetLoaded = false;
+      if (!window.confirm('일지를 닫을까요? 서버에 저장된 기록은 그대로 남아 있어요.')) return;
+      state.me = null; state.mine = null;
+      state.teacher.unlocked = false; state.teacher.pin = ''; state.teacher.rows = []; state.teacher.loaded = false; state.teacher.source = '';
       try { sessionStorage.removeItem(SS_PIN); sessionStorage.removeItem(SS_HB); } catch (e) {}
       $('#studentView').hidden = true; $('#gateWrap').hidden = false; $('#btnLogout').hidden = true;
       $('#pinIn').value = ''; gateErr('');
       $('#teacherView').classList.remove('on');
+      $('#main').classList.remove('teacher');
     });
 
     $('#themeToggle').addEventListener('click', function () {
@@ -1019,7 +1340,7 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
     try {
       if (localStorage.getItem(LS_THEME) === 'dark') { document.body.classList.add('dark'); $('#themeToggle').textContent = '☀️'; }
     } catch (e) {}
-    /* ?hook=웹앱주소 로 들어오면 저장 */
+    /* ?hook=웹앱주소 로 들어오면 백업 주소로 저장 */
     try {
       var q = new URLSearchParams(location.search).get('hook');
       if (q) {
@@ -1039,11 +1360,18 @@ body.gl.dark .t-filters select,body.gl.dark .t-filters input{background:#101A23}
       var no = noOf(hb);
       if (no >= 1 && no <= STU_COUNT) {
         $('#selNo').value = String(no);
-        login({ no: no, hakbun: hb, name: '', pin: pin, offline: false });
+        cf('/auth', { method: 'POST', body: { studentId: hb, pin: pin } }).then(function (r) {
+          state.cloud.ok = true; state.cloud.checked = true;
+          login({ no: no, hakbun: hb, name: r.name || '', pin: pin, offline: false });
+        }).catch(function () {
+          state.cloud.ok = false; state.cloud.checked = true;
+          login({ no: no, hakbun: hb, name: '', pin: pin, offline: false });
+        });
         return;
       }
     }
     connRender();
+    health();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
