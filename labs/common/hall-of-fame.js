@@ -8,10 +8,9 @@
    3) 메인(index.html) 게임 탭: [🏆 명예의 전당] 카드 → 11개 게임 순위 모아보기
 
    ■ 연동 스위치
-     아래 HALL_OF_FAME_WEBAPP_URL 이 비어 있으면 이 기기(localStorage) 기록으로
-     동작하고 "구글 시트 연동 준비 중" 안내가 뜹니다.
-     Apps Script 웹앱을 배포해 .../exec 주소를 여기에 붙여 넣는 순간
-     전 기기 실시간 순위로 바뀝니다. (게임 파일은 다시 손댈 필요 없음)
+     아래 HALL_OF_FAME_WEBAPP_URL 이 Cloudflare Worker(svl-hall-of-fame) 주소입니다.
+     서버에 연결하지 못하면 이 기기(localStorage) 기록을 대신 보여 줍니다.
+     (게임 파일은 다시 손댈 필요 없음)
 
    ■ 게임에서 쓰는 법 (2줄)
      <script>window.HOF_GAME = { game:'element_ninja', result:'#ovOver .card' };</script>
@@ -27,14 +26,14 @@
        ========================================================== */
     /* 아래 한 줄만 바꾸면 됩니다(원하면 페이지에서 window.HALL_OF_FAME_WEBAPP_URL 로 덮어쓸 수도 있음). */
     var HALL_OF_FAME_WEBAPP_URL = (typeof window !== 'undefined' && window.HALL_OF_FAME_WEBAPP_URL) ||
-        'https://script.google.com/macros/s/AKfycbzxKLLB2AVGXZvtDAPmn-DQ3npb7wpVSBAVLS-WUTZBBXbbF-vDztdzWSngbR_l28HacA/exec';
+        'https://svl-hall-of-fame.lovesyat.workers.dev';
 
     var LS_KEY = 'svl_hof_v1_';
     var LS_NICK = 'svl_hof_nick';
     var MAX_LOCAL = 50;
     var TIMEOUT = 12000;
 
-    /* 게임 ID = Apps Script GAMES 키. tab 은 시트 탭 이름(참고용) */
+    /* 게임 ID — 서버(svl-hall-of-fame)와 같은 키. tab 은 예전 시트 탭 이름(참고용) */
     var GAMES = {
         element_ninja: { name: '원소 닌자', icon: '🔪', unit: '점', tab: '원소 닌자' },
         air_bounce: { name: '에어 튕기기', icon: '🏐', unit: '점', tab: '에어 튕기기' },
@@ -151,7 +150,7 @@
     }
 
     /* ==========================================================
-       3. 구글 시트(웹앱) 통신 — JSONP 읽기 / POST+JSONP 쓰기
+       3. Cloudflare Worker 통신 — JSONP 읽기 / POST+JSONP 쓰기
        ========================================================== */
     var seq = 0;
     function jsonp(url, cb) {
@@ -370,9 +369,9 @@
     }
 
     function modeBadge(source) {
-        if (source === 'live') return '<span class="hof-badge">🟢 실시간 · 구글 시트 연결됨</span>';
-        if (source === 'fallback') return '<span class="hof-badge off">⚠️ 구글 시트에 연결하지 못해 이 기기 기록을 보여 줘요</span>';
-        return '<span class="hof-badge off">📱 이 기기 기록 · 구글 시트 연동 준비 중</span>';
+        if (source === 'live') return '<span class="hof-badge">🟢 실시간 · Cloudflare 서버 연결됨</span>';
+        if (source === 'fallback') return '<span class="hof-badge off">⚠️ Cloudflare 서버에 연결하지 못해 이 기기 기록을 보여 줘요</span>';
+        return '<span class="hof-badge off">📱 이 기기 기록 · 서버 연결 준비 중</span>';
     }
 
     /* ==========================================================

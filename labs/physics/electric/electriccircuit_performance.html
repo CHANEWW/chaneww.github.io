@@ -3,35 +3,17 @@
   ============================================================================
   Science Virtual LAB · 전기 회로 3D (테스트)  —  수행평가 [풀 보안 v2]
   ============================================================================
-  제출함 스프레드시트:
-  https://docs.google.com/spreadsheets/d/1g6wvP20IaFOK4as0GixHQWRPXCCZA_bVOv140Ez4z64/edit
-  Apps Script v2 전문은 이 파일 아래쪽의 <script type="text/plain"> 블록(svlCodeSrc)에
-  그대로 들어 있습니다(= downloads/electriccircuit_apps_script_v2.gs 와 동일).
+  제출 서버: Cloudflare Worker `svl-exam-submit`
+  https://svl-exam-submit.lovesyat.workers.dev
+  (Durable Objects SQLite · 소스 docs/exam_submit_worker.js)
 
-  [교사 1회 설정 — Apps Script v2 로 업데이트]
-  1) 위 스프레드시트 → [확장 프로그램] → [Apps Script]
-  2) 기존 Code.gs 내용을 전체 삭제하고 v2 코드를 붙여넣기 → 저장
-     (v2 코드는 이 페이지에서 ?teacher=1 → [📋 v2 코드 복사] 로 복사)
-  3) [배포] → [배포 관리] → ✏️(편집) → 버전: "새 버전" → [배포]
-     ★ 반드시 '배포 관리 → 새 버전'으로! '새 배포'를 만들면 웹앱 URL이 바뀝니다.
-  4) 웹앱 URL이 기존과 같으면 이 페이지는 그대로 동작합니다.
-     (다른 URL을 쓰려면 ...electriccircuit_performance.html?hook=새URL 로 한 번 열어 주세요)
-
-  [시트 구조]
-  · '시험관리' 탭: 반 / 상태(열림·닫힘) / 입장코드(PIN) / 마감시각(선택) / 문제 내용 / 1인1회제출
-                   H1:I6 교사용 사용법, H8:I8 교사 마스터 코드
-  · '1반'~'14반' 탭: A 번호 | B 이름 | C 제출한 사진 | D 제출날짜 및 시간
-                     E 점수(ARRAYFORMULA) | F 회로 요약 | G 채점 이유(ARRAYFORMULA) | H 학년·보안로그
-
-  [수업 운영]
-  · 들어갈 반만 상태를 '열림'으로 바꾸고 칠판에 입장코드(PIN)를 적습니다.
-    (폰에서도 ?teacher=1 → 교사 마스터 코드 입력 → 반별 열기/닫기 가능)
-  · 학생은 학년·반·번호·이름·입장코드를 넣고, 서버(doGet?action=enter)가 확인해야만
-    회로 화면과 문제가 열립니다. 문제 문장은 이 HTML에 하드코딩되어 있지 않습니다.
-  · 수업이 끝나면 '닫힘'으로 되돌립니다 → 입장·제출이 서버에서 즉시 차단됩니다.
-  · 시험 중에는 학번 워터마크가 1초마다 갱신되고, 화면 이탈 횟수가 기록되어
-    제출 이미지와 H열(학년·보안로그)에 함께 남습니다.
-  · E열·G열은 ARRAYFORMULA 열이므로 서버도 절대 쓰지 않습니다(#REF! 방지).
+  [구성]
+  · 학생 화면: 학년·반·번호·이름·입장 코드(PIN) → 서버 `?action=enter` 확인 후 회로·문제 표시
+    (문제 문장은 HTML에 없고 서버 응답으로만 내려옵니다)
+  · 교사 화면: ?teacher=1 → 마스터 코드 → 14개 반 열기/닫기 · PIN · 마감 · 문제 원격 제어
+    + [📥 제출 내역 CSV] 로 제출 기록(사진 주소 포함)을 내려받습니다
+  · 서버 규칙: '열림'인 반만 입장·제출, 반별 PIN 일치, 마감시각, 1인1회제출
+  · 반별 PIN·마스터 코드는 공개 저장소에 없습니다(Cloudflare Secret + Durable Object 내부)
   ============================================================================
 -->
 <html lang="ko">
@@ -1315,14 +1297,14 @@ body.night #bRst.undo-ready, body.night #bRst.undo-ready:hover{
     <button class="svl-btn svl-btn-primary" id="svlGateBtn" type="button">🔓 입장하기</button>
     <div class="svl-status" id="svlGateStatus"></div>
     <div class="svl-gate-help" id="svlGateHelp" hidden>
-      <b>⚠️ 서버 보안 스크립트(Apps Script v2) 배포가 필요합니다</b>
+      <b>⚠️ Cloudflare 서버에 연결하지 못했습니다</b>
       <ol>
-        <li>스프레드시트 → [확장 프로그램] → [Apps Script]</li>
-        <li>기존 코드 전체 삭제 → v2 코드 붙여넣기 → 저장</li>
-        <li>[배포] → [배포 관리] → ✏️ → 버전 "새 버전" → [배포]</li>
+        <li>인터넷(학교 와이파이) 연결을 확인해 주세요</li>
+        <li>잠시 뒤 다시 시도해 주세요</li>
+        <li>계속 안 되면 선생님께 알려 주세요 (서버: svl-exam-submit)</li>
       </ol>
       <div class="svl-mini">
-        <button class="svl-mini-btn" id="svlGateCopyBtn" type="button">📋 v2 코드 복사</button>
+        <button class="svl-mini-btn" id="svlGateCopyBtn" type="button">🔄 다시 연결</button>
       </div>
     </div>
     <button class="svl-btn svl-btn-ghost" id="svlGateTeacherBtn" type="button" style="display:none">⚙ 교사용 관리 열기</button>
@@ -1335,7 +1317,7 @@ body.night #bRst.undo-ready, body.night #bRst.undo-ready:hover{
 <div class="svl-mask" id="svlTeacherMask" role="dialog" aria-modal="true" aria-labelledby="svlTTitle">
   <div class="svl-glass">
     <div class="svl-m-title" id="svlTTitle">⚙ 교사용 시험 관리</div>
-    <div class="svl-m-sub">시트 <b>시험관리</b> 탭을 실시간으로 열고 닫습니다. 교사 마스터 코드(시트 I8)를 입력하세요.</div>
+    <div class="svl-m-sub">☁️ Cloudflare 서버의 반별 설정을 실시간으로 열고 닫습니다. 교사 마스터 코드를 입력하세요.</div>
     <div class="svl-row">
       <div class="svl-field" style="flex:2">
         <label for="svlMaster">교사 마스터 코드</label>
@@ -1347,9 +1329,9 @@ body.night #bRst.undo-ready, body.night #bRst.undo-ready:hover{
     </div>
     <div class="svl-status" id="svlTStatus"></div>
     <div class="svl-t-table" id="svlTTable"></div>
-    <div class="svl-t-note">상태 버튼은 누르는 즉시 서버(시트)에 저장됩니다. 수업이 끝나면 그 반을 <b>닫힘</b>으로 되돌려 주세요.</div>
+    <div class="svl-t-note">상태 버튼은 누르는 즉시 서버(Cloudflare)에 저장됩니다. 수업이 끝나면 그 반을 <b>닫힘</b>으로 되돌려 주세요.</div>
     <button class="svl-btn svl-btn-ghost" id="svlTAllClose" type="button">🔒 전체 반 닫기</button>
-    <button class="svl-btn svl-btn-ghost" id="svlTCopy" type="button">📋 Apps Script v2 코드 복사</button>
+    <button class="svl-btn svl-btn-ghost" id="svlTCsv" type="button">📥 제출 내역 CSV 다운로드</button>
     <button class="svl-btn svl-btn-ghost" id="svlTPreview" type="button">👀 교사 미리보기(잠금 없이 화면 확인)</button>
     <button class="svl-btn svl-btn-ghost" id="svlTClose" type="button">닫기</button>
   </div>
@@ -1383,9 +1365,9 @@ body.night #bRst.undo-ready, body.night #bRst.undo-ready:hover{
     </div>
     <button class="svl-btn svl-btn-primary" id="svlResetGo" type="button">🔄 전체 초기화 실행</button>
     <div class="svl-status" id="svlResetStatus" role="status" aria-live="polite"></div>
-    <div class="svl-reset-out" id="svlResetOut">기본 마스터 코드는 <b>9999</b> 입니다. 시트에 다른 코드를 쓰고 있다면 그 코드도 함께 인식합니다.</div>
+    <div class="svl-reset-out" id="svlResetOut">기본 마스터 코드는 <b>9999</b> 입니다. 서버에 다른 코드를 쓰고 있다면 그 코드도 함께 인식합니다.</div>
     <button class="svl-btn svl-btn-ghost" id="svlResetCancel" type="button">취소</button>
-    <div class="svl-note">이미 시트(서버)에 저장된 제출 기록은 지워지지 않습니다. 필요하면 시트에서 직접 확인하세요.</div>
+    <div class="svl-note">이미 서버에 저장된 제출 기록은 지워지지 않습니다. 필요하면 교사 화면의 [📥 제출 내역 CSV]로 확인하세요.</div>
   </div>
 </div>
 
@@ -2920,17 +2902,17 @@ frame();
 /* ==========================================================================
    2026-11-14 · 전기 회로 3D (테스트) — 수행평가 [풀 보안 v2]
    --------------------------------------------------------------------------
-   · 입장 게이트: 학년·반·번호·이름·입장코드를 서버(Apps Script v2 doGet?action=enter)가
-     확인해야만 회로 화면이 열립니다. 문제 문장은 HTML에 없고 서버 응답으로만 표시됩니다.
+   · 입장 게이트: 학년·반·번호·이름·입장코드를 서버(Cloudflare Worker svl-exam-submit,
+     ?action=enter)가 확인해야만 회로 화면이 열립니다. 문제 문장은 HTML에 없고 서버 응답으로만 표시됩니다.
    · 시험 중: 실시간 학번 워터마크 · 화면 이탈 횟수 · 복사/저장/인쇄 억제 · 1인1회 제출 잠금.
    · 교사: ?teacher=1 → 마스터 코드 입력 → 14개 반 열기/닫기·PIN·마감·문제 원격 제어.
-   [교사 1회 설정] 시트 → 확장 프로그램 → Apps Script → v2 코드 붙여넣기
+   [교사 설정] ?teacher=1 → 마스터 코드로 연결 (서버: svl-exam-submit · Cloudflare Worker)
                    → 배포 관리 → 새 버전 → 배포 (웹앱 URL 유지)
    ========================================================================== */
 (function () {
   'use strict';
   /* 웹앱 URL을 주소창 없이 코드에 직접 넣고 싶으면 아래 따옴표 안에 붙여넣으세요. */
-  const SUBMIT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwqsSkfPB9mF2DCKisEgZ26wngeh06p9WlQSMxjxDm8wdbDLsZ7FG2DHaYL_89u7qTE/exec';
+  const SUBMIT_WEBHOOK_URL = 'https://svl-exam-submit.lovesyat.workers.dev';
   const DEF_SCHOOL = '문산중학교';
   const LS = { cls: 'svl_circuit_class', num: 'svl_circuit_num', name: 'svl_circuit_name', hook: 'svl_circuit_hook', school: 'svl_circuit_school', grade: 'svl_circuit_grade' };
   const readLS = k => { try { return svlStore.get(k) || ''; } catch (e) { return ''; } };
@@ -2951,7 +2933,13 @@ frame();
     num: params.get('num') || '', name: params.get('name') || '', pin: params.get('pin') || ''
   };
   const TEACHER_MODE = params.get('teacher') === '1';
-  const webhook = () => (readLS(LS.hook) || SUBMIT_WEBHOOK_URL || '').trim();
+  /* 기기에 예전 Apps Script 주소가 남아 있어도 서버 주소는 항상 Cloudflare Worker 로 간다 */
+  const LEGACY_HOOK = /^https?:\/\/(script\.google\.com|script\.googleusercontent\.com)\//i;
+  const webhook = () => {
+    const saved = (readLS(LS.hook) || '').trim();
+    if (!saved || LEGACY_HOOK.test(saved)) return (SUBMIT_WEBHOOK_URL || '').trim();
+    return saved;
+  };
   const schoolName = () => st.school || readLS(LS.school) || DEF_SCHOOL;
   const gradeTxt = g => GRADE_LABEL[g] || (g ? g + '학년' : '');
 
@@ -3046,8 +3034,8 @@ frame();
   pinIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !gateBtn.disabled) gateBtn.click(); });
   gateBtn.addEventListener('click', gateEnter);
 
-  /* ---------- 서버 호출 (Apps Script v2 doGet · JSONP 우선) ----------
-     정적 페이지 → Apps Script 호출이 CORS 에 막히지 않도록 callback(JSONP) 로 받고,
+  /* ---------- 서버 호출 (Cloudflare Worker · JSONP 우선) ----------
+     정적 페이지 → Worker 호출을 callback(JSONP) 로 받고,
      그것이 막혀 있을 때만 fetch GET 을 한 번 더 시도한다. 둘 다 읽기 전용이다. */
   function apiQuery(q) {
     const u = new URL(webhook());
@@ -3078,7 +3066,7 @@ frame();
       script.src = url.toString();
       script.async = true;
       script.onerror = function () { finish({ ok: false, code: 'NET', reason: '서버에 연결하지 못했습니다.' }); };
-      script.onload = function () { if (!done) finish({ ok: false, code: 'NOT_V2', reason: '서버가 v2 형식으로 응답하지 않았습니다.' }); };
+      script.onload = function () { if (!done) finish({ ok: false, code: 'NOT_V2', reason: '서버 응답 형식이 올바르지 않습니다.' }); };
       timer = setTimeout(function () { finish({ ok: false, code: 'NET', reason: '서버 응답이 없습니다.' }); }, 15000);
       document.head.appendChild(script);
     });
@@ -3163,7 +3151,7 @@ frame();
     const code = (r && r.code) || 'NOT_V2';
     const notV2 = (code === 'NO_HOOK' || code === 'NOT_V2' || code === 'NET' || code === 'TIMEOUT' || code === 'SETUP' || code === 'SERVER' || code === 'BAD_ACTION');
     setGateStatus('err', '⚠️ ' + (notV2
-      ? '서버 보안 스크립트(v2) 응답을 받지 못했습니다. 선생님께 알려 주세요.'
+      ? '☁️ 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
       : ((r && r.reason) || '서버 확인에 실패했습니다.')));
     if (code === 'BAD_PIN') { try { pinIn.focus(); pinIn.select(); } catch (e) {} }
     if (notV2) { if (gateHelp) gateHelp.hidden = false; }
@@ -3365,7 +3353,7 @@ frame();
   function openTeacher() {
     if (!tMask) return;
     tMask.classList.add('on');
-    if (!masterCode) { tStatus.className = 'svl-status info'; tStatus.textContent = '교사 마스터 코드(시트 시험관리 I8)를 입력하고 [🔗 연결]을 누르세요.'; }
+    if (!masterCode) { tStatus.className = 'svl-status info'; tStatus.textContent = '교사 마스터 코드를 입력하고 [🔗 연결]을 누르세요.'; }
     try { tMaster.focus(); } catch (e) {}
   }
   if (gateTeacherBtn) gateTeacherBtn.addEventListener('click', openTeacher);
@@ -3376,14 +3364,14 @@ frame();
     const m = tMaster.value.trim();
     if (!m) { tStatus.className = 'svl-status err'; tStatus.textContent = '마스터 코드를 입력하세요.'; return; }
     tConnect.disabled = true;
-    tStatus.className = 'svl-status info'; tStatus.textContent = '시험관리 탭을 불러오는 중…';
+    tStatus.className = 'svl-status info'; tStatus.textContent = '서버에서 반별 설정을 불러오는 중…';
     const r = await apiCall({ action: 'teacher_list', master: m });
     tConnect.disabled = false;
     if (!r || !r.ok) {
       const bad = !r || ['NET', 'NOT_V2', 'NO_HOOK', 'TIMEOUT'].indexOf(r.code) >= 0;
       tStatus.className = 'svl-status err';
       tStatus.textContent = bad
-        ? '⚠️ 서버(v2) 응답을 받지 못했습니다 — Apps Script v2 배포가 필요합니다.'
+        ? '⚠️ Cloudflare 서버에 연결하지 못했습니다 — 인터넷 연결을 확인하고 다시 시도해 주세요.'
         : '⚠️ ' + ((r && r.reason) || '연결하지 못했습니다.');
       return;
     }
@@ -3464,25 +3452,44 @@ frame();
     if (r2 && r2.ok) { teacherList = r2.classes || []; renderTeacherList(); }
   });
 
-  async function copyCodeGs() {
-    const src = el('svlCodeSrc');
-    if (!src) { toast('코드를 찾을 수 없습니다'); return; }
-    const text = (src.textContent || '').trim();
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('📋 Apps Script v2 코드를 복사했습니다');
-    } catch (e) {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
-      document.body.appendChild(ta); ta.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (e2) {}
-      ta.remove();
-      toast(ok ? '📋 v2 코드를 복사했습니다' : '복사가 막혔습니다 — 시트 편집기에서 붙여넣기 해 주세요');
+  /* 제출 내역 → 엑셀에서 바로 열리는 CSV(UTF-8 BOM) */
+  async function downloadSubmissionsCsv() {
+    if (!masterCode) { tStatus.className = 'svl-status err'; tStatus.textContent = '먼저 [🔗 연결]을 해 주세요.'; return; }
+    const btn = el('svlTCsv');
+    if (btn) btn.disabled = true;
+    tStatus.className = 'svl-status info'; tStatus.textContent = '제출 내역을 불러오는 중…';
+    const r = await apiCall({ action: 'teacher_submissions', master: masterCode });
+    if (btn) btn.disabled = false;
+    if (!r || !r.ok) {
+      tStatus.className = 'svl-status err';
+      tStatus.textContent = '⚠️ 제출 내역을 불러오지 못했습니다: ' + ((r && (r.reason || r.error)) || '알 수 없음');
+      return;
     }
+    const rows = r.rows || [];
+    if (!rows.length) {
+      tStatus.className = 'svl-status info';
+      tStatus.textContent = '아직 제출된 내역이 없습니다.';
+      return;
+    }
+    const esc = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    const head = ['반', '번호', '이름', '학년', '제출시각', '회로 요약', '회로 상세', '학년·보안로그', '사진'];
+    const lines = [head.map(esc).join(',')];
+    rows.forEach(function (x) {
+      lines.push([x.cls, x.num, x.name, x.grade, x.timestamp, x.summary, x.detail, x.securityLog, x.photo]
+        .map(esc).join(','));
+    });
+    const dt = stamp();
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '전기회로_수행평가_제출내역_' + dt.file + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
+    tStatus.className = 'svl-status ok';
+    tStatus.textContent = '📥 제출 ' + rows.length + '건을 CSV로 내려받았습니다.';
   }
-  if (el('svlTCopy')) el('svlTCopy').addEventListener('click', copyCodeGs);
-  if (gateCopyBtn) gateCopyBtn.addEventListener('click', copyCodeGs);
+  if (el('svlTCsv')) el('svlTCsv').addEventListener('click', downloadSubmissionsCsv);
+  if (gateCopyBtn) gateCopyBtn.addEventListener('click', function () { location.reload(); });
 
   if (el('svlTPreview')) el('svlTPreview').addEventListener('click', function () {
     const first = teacherList.filter(c => c.problem)[0];
@@ -3492,7 +3499,7 @@ frame();
       deadline: '', oneTime: false, enterAt: '', teacherPreview: true
     });
     tMask.classList.remove('on');
-    toast('👀 교사 미리보기 — 제출은 시트에 기록되지 않습니다');
+    toast('👀 교사 미리보기 — 제출은 서버에 기록되지 않습니다');
   });
 
   /* ---------- 시작 ---------- */
@@ -3504,9 +3511,9 @@ frame();
      🔑 교사 마스터 리셋 — 입장 잠금 / 시험 중 / 제출 완료 어느 화면에서도
         마스터 코드를 넣으면 이 기기의 상태(세션·제출 잠금·측정 기록장·회로)를
         전부 지우고 처음 입장 화면으로 돌려놓는다.
-        서버(시트)에 이미 기록된 제출은 지우지 않는다.
+        서버에 이미 기록된 제출은 지우지 않는다.
      ====================================================================== */
-  const MASTER_RESET_CODE = '9999';   /* 기본 마스터 코드 (시트 I8 값을 쓰는 경우 서버로도 확인) */
+  const MASTER_RESET_CODE = '9999';   /* 기본 마스터 코드 (서버 MASTER_CODE 와 같은 값) */
   const rMask = el('svlResetMask'), rCode = el('svlResetCode'), rGo = el('svlResetGo'),
         rStatus = el('svlResetStatus');
 
@@ -3597,7 +3604,7 @@ frame();
     }
     rGo.disabled = true; rGo.textContent = '확인 중…';
     if (code === MASTER_RESET_CODE) { finishReset(); return; }
-    /* 시트(I8) 마스터 코드가 기본값과 다를 수 있으므로 서버에서 한 번 더 확인한다 */
+    /* 서버 마스터 코드가 기본값과 다를 수 있으므로 서버에서 한 번 더 확인한다 */
     let r = null;
     try { r = await apiCall({ action: 'teacher_list', master: code }); } catch (e) { r = null; }
     if (r && r.ok) { finishReset(); return; }
@@ -4444,7 +4451,7 @@ frame();
         submitBtn.textContent = '✅ 제출 완료';
         submitBtn.disabled = true;
         writeSS(SUB_KEY, JSON.stringify({ at: lastStamp.text, cls: st.cls, num: st.num, name: st.name, grade: st.grade }));
-        setStatus('ok', '✅ 제출 완료! (' + lastStamp.text + ')' + (body && body.tab ? ' · ' + body.tab + ' 시트에 기록되었습니다.' : '') +
+        setStatus('ok', '✅ 제출 완료! (' + lastStamp.text + ')' + (body && body.tab ? ' · ' + body.tab + ' 서버에 기록되었습니다.' : '') +
           (body && body.preview ? ' · (교사 미리보기·기록 안 됨)' : ''));
         subSub.textContent = '제출이 완료되었습니다. 이 학번은 재제출이 잠겼습니다. 필요하면 이미지를 한 번 더 저장해 두세요.';
       } else {
@@ -4461,7 +4468,7 @@ frame();
   cfgBtn.addEventListener('click', function () {
     quiet(6000);
     const cur = webhook();
-    const v = window.prompt('Apps Script 웹앱 URL을 붙여넣으세요 (예: https://script.google.com/macros/s/…/exec)', cur);
+    const v = window.prompt('서버 주소(Cloudflare Worker URL)를 붙여넣으세요', cur);
     if (v === null) return;
     writeLS(LS.hook, v.trim());
     toast(v.trim() ? '✅ 제출 주소가 저장되었습니다' : '제출 주소를 비웠습니다');
@@ -4469,420 +4476,20 @@ frame();
 
 })();
 </script>
-<!-- ==== Apps Script v2 전문 (교사 1회 붙여넣기용 · ?teacher=1 → 📋 v2 코드 복사) ==== -->
+<!-- ==== 서버 안내 (2026-12-03 Cloudflare Worker 로 이전) ==== -->
 <script type="text/plain" id="svlCodeSrc">
-/* ============================================================================
-   Science Virtual LAB · 전기 회로 3D (테스트) — 수행평가 제출함  [v2 풀 보안]
+Science Virtual LAB · 전기회로 수행평가 제출함 — 서버 안내
+=============================================================
+이 페이지의 서버는 구글 Apps Script 웹앱에서 Cloudflare Worker 로 옮겨졌습니다.
 
-   ▣ 이 코드를 쓰는 곳
-     구글 스프레드시트 [Science Virtual LAB] 전기회로 수행평가 제출함
-     → [확장 프로그램] → [Apps Script] → 기존 Code.gs 전체를 지우고 이 내용을 붙여넣기 → 저장
-     → [배포] → [배포 관리] → 연필(편집) → 버전: "새 버전" → [배포]
-       (URL은 그대로 유지됩니다. 새 배포를 만들면 URL이 바뀌니 반드시 '배포 관리 → 새 버전'으로!)
+  서버 주소  https://svl-exam-submit.lovesyat.workers.dev
+  Worker 이름  svl-exam-submit  (Durable Objects SQLite)
+  소스·배포 문서  docs/exam_submit_worker.js · docs/exam_submit_deploy.md
 
-   ▣ 시트 구조
-     · '시험관리' 탭 (첫 번째 탭)
-        A 반 | B 상태(열림/닫힘) | C 입장코드(PIN) | D 마감시각(선택) | E 문제 내용 | F 1인1회제출
-        H1:I6 교사용 사용법 / H8 교사 마스터 코드 · I8 값
-     · '1반'~'14반' 탭
-        A 번호 | B 이름 | C 제출한 사진 | D 제출날짜 및 시간
-        E 점수(ARRAYFORMULA·절대 건드리지 않음) | F 회로 요약(비고)
-        G 채점 이유(ARRAYFORMULA·절대 건드리지 않음) | H 학년·보안로그
-
-   ▣ 보안 규칙 (서버에서 강제)
-     · '시험관리'에서 그 반이 '열림'일 때만 입장·제출할 수 있습니다.
-     · 입장코드(PIN)가 반별 값과 같아야 합니다.
-     · 마감시각이 지나면 입장·제출이 막힙니다.
-     · 1인1회제출 = '예'이면 같은 번호는 다시 제출할 수 없습니다.
-     · 문제 내용은 이 스크립트/시트에만 있고, 학생 화면(HTML)에는 들어 있지 않습니다.
-     · E열·G열에는 ARRAYFORMULA가 걸려 있으므로 절대 쓰지 않고,
-       A~D · F · H 열에만 기록합니다. (E/G에 쓰면 #REF! 로 채점표가 깨집니다)
-   ============================================================================ */
-
-var SHEET_ID = '1g6wvP20IaFOK4as0GixHQWRPXCCZA_bVOv140Ez4z64';
-var FOLDER_NAME = '전기회로 수행평가 제출';
-var ADMIN_TAB = '시험관리';
-var TZ = 'Asia/Seoul';
-var CLASS_MAX = 14;
-var NUM_MAX = 40;
-
-/* ---------------------------------------------------------------- 응답 도우미 */
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-/* JSONP 지원: callback=함수명 이 오면 자바스크립트로 감싸 돌려준다.
-   (정적 페이지에서 CORS 없이 안전하게 호출하기 위한 통로 — 읽기 전용 요청만 해당) */
-function jsonOut_(obj, cb) {
-  var body = JSON.stringify(obj);
-  if (cb && /^[A-Za-z_$][A-Za-z0-9_$.]{0,60}$/.test(cb)) {
-    return ContentService.createTextOutput(cb + '(' + body + ');')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return json_(obj);
-}
-function fail_(code, reason) {
-  return { ok: false, code: code, reason: reason };
-}
-function pad2_(n) {
-  n = String(n);
-  return n.length < 2 ? '0' + n : n;
-}
-function str_(v) {
-  return v === null || v === undefined ? '' : String(v).trim();
-}
-
-/* ================================================================== doGet ==== */
-function doGet(e) {
-  var p = (e && e.parameter) || {};
-  var action = str_(p.action);
-  var cb = str_(p.callback);
-  var out;
-  try {
-    if (action === 'enter') out = handleEnter_(p);
-    else if (action === 'teacher_list') out = handleTeacherList_(p);
-    else if (action === 'teacher_set') out = handleTeacherSet_(p);
-    else if (action === 'ping') out = { ok: true, v: 2, serverTime: nowHms_() };
-    else out = fail_('BAD_ACTION', '알 수 없는 요청입니다.');
-  } catch (err) {
-    out = fail_('SERVER', '서버 오류: ' + errText_(err));
-  }
-  return jsonOut_(out, cb);
-}
-
-function errText_(err) {
-  if (!err) return 'unknown';
-  return String(err.message || err);
-}
-function nowHms_() {
-  return Utilities.formatDate(new Date(), tz_(), 'HH:mm:ss');
-}
-/* 시트 자체의 시간대(기본 Asia/Seoul) — 셀에 직접 입력한 시각을 같은 기준으로 읽는다 */
-var __SS_TZ = null;
-function tz_() {
-  if (__SS_TZ) return __SS_TZ;
-  try { __SS_TZ = SpreadsheetApp.openById(SHEET_ID).getSpreadsheetTimeZone() || TZ; }
-  catch (e) { __SS_TZ = TZ; }
-  return __SS_TZ;
-}
-
-/* ------------------------------------------------------- 시트 접근 도우미 ---- */
-function book_() {
-  return SpreadsheetApp.openById(SHEET_ID);
-}
-function adminSheet_() {
-  var sh = book_().getSheetByName(ADMIN_TAB);
-  if (!sh) throw new Error("'" + ADMIN_TAB + "' 탭이 없습니다. 시트를 확인해 주세요.");
-  return sh;
-}
-function masterCode_(sh) {
-  return str_(sh.getRange('I8').getValue());
-}
-/* 시험관리 A2:F15 읽기 → [{cls:'1반', status, pin, deadlineRaw, problem, oneTime, row:2}, ...] */
-function readAdminRows_(sh) {
-  var vals = sh.getRange(2, 1, CLASS_MAX, 6).getValues();
-  var out = [];
-  for (var i = 0; i < vals.length; i++) {
-    var r = vals[i];
-    out.push({
-      row: i + 2,
-      cls: str_(r[0]),
-      status: str_(r[1]),
-      pin: str_(r[2]),
-      deadlineRaw: r[3],
-      problem: str_(r[4]),
-      oneTime: str_(r[5])
-    });
-  }
-  return out;
-}
-function findAdminRow_(sh, cls) {
-  var want = str_(cls).replace(/반$/, '') + '반';
-  var rows = readAdminRows_(sh);
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i].cls === want) return rows[i];
-  }
-  return null;
-}
-
-/* ----------------------------------------------------------- 마감시각 파싱 ---- */
-/* 'HH:MM' / 'YYYY-MM-DD HH:MM' / Date 셀값 / 오전·오후 표기 모두 처리.
-   반환: {kind:'none'} | {kind:'time', hm:'15:30'} | {kind:'date', key:'2026-11-28 15:30'} */
-function parseDeadline_(v) {
-  if (v === null || v === undefined || v === '') return { kind: 'none' };
-  if (Object.prototype.toString.call(v) === '[object Date]') {
-    if (isNaN(v.getTime())) return { kind: 'none' };
-    var y = Number(Utilities.formatDate(v, tz_(), 'yyyy'));
-    if (y < 1900) return { kind: 'time', hm: Utilities.formatDate(v, tz_(), 'HH:mm') };
-    return {
-      kind: 'moment',
-      ms: v.getTime(),
-      text: Utilities.formatDate(v, tz_(), 'yyyy-MM-dd HH:mm')
-    };
-  }
-  var raw = str_(v);
-  if (!raw) return { kind: 'none' };
-  var hm = raw.match(/(\d{1,2})\s*:\s*(\d{1,2})/);
-  if (!hm) return { kind: 'none' };
-  var h = parseInt(hm[1], 10), mi = parseInt(hm[2], 10);
-  if (!(h >= 0 && h <= 23 && mi >= 0 && mi <= 59)) return { kind: 'none' };
-  if (/오후|PM/i.test(raw) && h < 12) h += 12;
-  if (/오전|AM/i.test(raw) && h === 12) h = 0;
-  var hmStr = pad2_(h) + ':' + pad2_(mi);
-  var d = raw.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
-  if (d) return { kind: 'date', key: d[1] + '-' + pad2_(d[2]) + '-' + pad2_(d[3]) + ' ' + hmStr };
-  return { kind: 'time', hm: hmStr };
-}
-/* 마감이 지났으면 true */
-function deadlinePassed_(v) {
-  var d = parseDeadline_(v);
-  if (d.kind === 'none') return false;
-  if (d.kind === 'moment') return Date.now() >= d.ms;
-  var now = new Date();
-  if (d.kind === 'time') {
-    return Utilities.formatDate(now, tz_(), 'HH:mm') >= d.hm;
-  }
-  return Utilities.formatDate(now, tz_(), 'yyyy-MM-dd HH:mm') >= d.key;
-}
-/* 교사 화면에 보여줄 정규화 문자열 */
-function deadlineText_(v) {
-  var d = parseDeadline_(v);
-  if (d.kind === 'none') return '';
-  if (d.kind === 'moment') return d.text;
-  return d.kind === 'time' ? d.hm : d.key;
-}
-
-/* ------------------------------------------------------------ 중복 제출 확인 -- */
-/* 해당 반 탭 A열(번호)을 훑어 이미 제출한 번호인지 확인 */
-function alreadySubmitted_(clsTab, num, name) {
-  var sh = book_().getSheetByName(clsTab);
-  if (!sh) return false;
-  var maxRows = sh.getMaxRows();
-  if (maxRows < 2) return false;
-  var vals = sh.getRange(1, 1, Math.min(maxRows, 2000), 2).getValues();
-  var wantNum = str_(num);
-  var wantName = str_(name);
-  for (var i = 1; i < vals.length; i++) {
-    var a = str_(vals[i][0]);
-    if (!a) continue;
-    if (a === wantNum) return true;
-    if (wantName && a === wantNum && str_(vals[i][1]) === wantName) return true;
-  }
-  return false;
-}
-
-/* ================================================================ 입장(enter) */
-function handleEnter_(p) {
-  var grade = str_(p.grade);
-  var cls = str_(p.cls).replace(/반$/, '');
-  var num = str_(p.num);
-  var name = str_(p.name);
-  var pin = str_(p.pin);
-
-  if (!/^[1-3]$/.test(grade)) return fail_('BAD_INPUT', '학년을 선택해 주세요.');
-  if (!/^\d{1,2}$/.test(cls) || +cls < 1 || +cls > CLASS_MAX) return fail_('BAD_INPUT', '반을 선택해 주세요.');
-  if (!/^\d{1,2}$/.test(num) || +num < 1 || +num > NUM_MAX) return fail_('BAD_INPUT', '번호를 확인해 주세요.');
-  if (!name || name.length > 20) return fail_('BAD_INPUT', '이름을 입력해 주세요.');
-
-  var sh = adminSheet_();
-  var row = findAdminRow_(sh, cls);
-  if (!row) return fail_('SETUP', "'시험관리' 탭에 " + cls + "반 행이 없습니다. 시트를 확인해 주세요.");
-
-  if (row.status !== '열림') {
-    return fail_('CLOSED', '현재 ' + cls + '반 응시 시간이 아닙니다. 선생님이 시험을 열 때까지 기다려 주세요.');
-  }
-  if (str_(row.pin) !== pin) {
-    return fail_('BAD_PIN', '입장 코드가 올바르지 않습니다.');
-  }
-  if (deadlinePassed_(row.deadlineRaw)) {
-    return fail_('EXPIRED', '응시 마감 시간이 지났습니다.');
-  }
-  var oneTime = row.oneTime === '예';
-  if (oneTime && alreadySubmitted_(cls + '반', num, name)) {
-    return fail_('ALREADY_SUBMITTED', '이미 제출 완료된 학번입니다.');
-  }
-  return {
-    ok: true,
-    grade: grade,
-    cls: cls,
-    num: num,
-    name: name,
-    problem: row.problem,
-    deadline: deadlineText_(row.deadlineRaw),
-    serverTime: nowHms_(),
-    oneTime: oneTime,
-    version: 2
-  };
-}
-
-/* ============================================================== 교사 목록 조회 */
-function checkMaster_(p) {
-  var sh = adminSheet_();
-  var master = masterCode_(sh);
-  if (!master) return fail_('NO_MASTER', '교사 마스터 코드가 비어 있습니다. 시험관리 I8 셀을 확인해 주세요.');
-  if (str_(p.master) !== master) return fail_('BAD_MASTER', '교사 마스터 코드가 올바르지 않습니다.');
-  return { ok: true, sh: sh };
-}
-function handleTeacherList_(p) {
-  var chk = checkMaster_(p);
-  if (!chk.ok) return chk;
-  var rows = readAdminRows_(chk.sh);
-  var out = [];
-  for (var i = 0; i < rows.length; i++) {
-    out.push({
-      cls: rows[i].cls,
-      status: rows[i].status,
-      pin: rows[i].pin,
-      deadline: deadlineText_(rows[i].deadlineRaw),
-      problem: rows[i].problem,
-      oneTime: rows[i].oneTime
-    });
-  }
-  return { ok: true, classes: out, serverTime: nowHms_(), version: 2 };
-}
-
-/* ============================================================== 교사 설정 변경 */
-function handleTeacherSet_(p) {
-  var chk = checkMaster_(p);
-  if (!chk.ok) return chk;
-  var sh = chk.sh;
-  var row = findAdminRow_(sh, p.cls);
-  if (!row) return fail_('NO_ROW', "시험관리 탭에 " + str_(p.cls) + " 행이 없습니다.");
-
-  var has = function (k) { return Object.prototype.hasOwnProperty.call(p, k); };
-
-  if (has('status')) {
-    var st = str_(p.status);
-    if (st !== '열림' && st !== '닫힘') return fail_('BAD_INPUT', "상태는 '열림' 또는 '닫힘'만 가능합니다.");
-    sh.getRange(row.row, 2).setValue(st);
-  }
-  if (has('pin')) {
-    var pin = str_(p.pin).slice(0, 8);
-    sh.getRange(row.row, 3).setNumberFormat('@').setValue(pin);
-  }
-  if (has('deadline')) {
-    var dl = str_(p.deadline).slice(0, 32);
-    var cell = sh.getRange(row.row, 4).setNumberFormat('@');
-    cell.clearContent();
-    if (dl) cell.setValue(dl);
-  }
-  if (has('problem')) {
-    sh.getRange(row.row, 5).setValue(str_(p.problem).slice(0, 1000));
-  }
-  if (has('oneTime')) {
-    var ot = str_(p.oneTime);
-    if (ot !== '예' && ot !== '아니오') return fail_('BAD_INPUT', "1인1회제출은 '예' 또는 '아니오'만 가능합니다.");
-    sh.getRange(row.row, 6).setValue(ot);
-  }
-
-  SpreadsheetApp.flush();
-  var after = findAdminRow_(sh, p.cls);
-  return {
-    ok: true,
-    cls: after.cls,
-    status: after.status,
-    pin: after.pin,
-    deadline: deadlineText_(after.deadlineRaw),
-    problem: after.problem,
-    oneTime: after.oneTime,
-    serverTime: nowHms_()
-  };
-}
-
-/* ================================================================= doPost ==== */
-function doPost(e) {
-  try {
-    var raw = (e && e.postData && e.postData.contents) || (e && e.parameter && e.parameter.payload) || '{}';
-    var d = JSON.parse(raw);
-
-    /* 교사 미리보기: 기록하지 않고 성공만 돌려준다 */
-    if (d.teacherPreview === true) {
-      return json_({ ok: true, preview: true });
-    }
-
-    var cls = str_(d.className).replace(/반$/, '');
-    var num = str_(d.studentNum);
-    var name = str_(d.studentName);
-    var grade = str_(d.grade);
-
-    /* ---- 서버 재검증 (학생 제출은 예외 없음) ---- */
-    var sh = adminSheet_();
-    var row = findAdminRow_(sh, cls);
-    if (!row) return json_({ ok: false, code: 'SETUP', error: "'시험관리' 탭에 " + cls + "반 행이 없습니다." });
-    if (row.status !== '열림') {
-      return json_({ ok: false, code: 'CLOSED', error: '현재 ' + cls + '반 응시 시간이 아닙니다. 제출이 마감되었습니다.' });
-    }
-    if (str_(row.pin) !== str_(d.pin)) {
-      return json_({ ok: false, code: 'BAD_PIN', error: '입장 코드가 확인되지 않아 제출할 수 없습니다.' });
-    }
-    if (deadlinePassed_(row.deadlineRaw)) {
-      return json_({ ok: false, code: 'EXPIRED', error: '응시 마감 시간이 지나 제출할 수 없습니다.' });
-    }
-    if (row.oneTime === '예' && alreadySubmitted_(cls + '반', num, name)) {
-      return json_({ ok: false, code: 'ALREADY_SUBMITTED', error: '이미 제출 완료된 학번입니다. 재제출할 수 없습니다.' });
-    }
-
-    /* ---- 사진 저장 ---- */
-    var photo = '';
-    var b64 = String(d.imageBase64 || '').split(',')[1] || '';
-    var tabName = cls + '반';
-    if (b64) {
-      var gLabel = grade ? grade + '학년_' : '';
-      var fname = gLabel + cls + '반_' + num + '번_' + name + '_' + str_(d.fileStamp) + '.png';
-      var file = getFolder_(FOLDER_NAME).createFile(
-        Utilities.newBlob(Utilities.base64Decode(b64), 'image/png', fname)
-      );
-      photo = '=HYPERLINK("' + file.getUrl() + '","📷 사진 열기")';
-    }
-
-    /* ---- 기록 (E·G열 ARRAYFORMULA 보호 + 동시 제출 잠금) ---- */
-    var lock = LockService.getScriptLock();
-    if (!lock.tryLock(30000)) {
-      return json_({ ok: false, code: 'BUSY', error: '제출이 몰려 잠시 지연되고 있습니다. 잠시 후 다시 눌러 주세요.' });
-    }
-    try {
-      var clsSh = book_().getSheetByName(tabName);
-      if (!clsSh) return json_({ ok: false, code: 'SETUP', error: tabName + ' 시트 탭이 없습니다.' });
-
-      /* 잠금 안에서 중복 한 번 더 확인 (동시 제출 방지) */
-      if (row.oneTime === '예' && alreadySubmitted_(tabName, num, name)) {
-        return json_({ ok: false, code: 'ALREADY_SUBMITTED', error: '이미 제출 완료된 학번입니다. 재제출할 수 없습니다.' });
-      }
-
-      var r = nextRow_(clsSh);
-      clsSh.getRange(r, 1, 1, 4).setValues([[num, name, photo, str_(d.timestamp)]]);
-      clsSh.getRange(r, 6).setValue(str_(d.summary));
-      clsSh.getRange(r, 8).setValue(str_(d.securityLog));
-    } finally {
-      try { lock.releaseLock(); } catch (ignore) {}
-    }
-
-    return json_({ ok: true, tab: tabName, time: nowHms_() });
-  } catch (err) {
-    return json_({ ok: false, code: 'SERVER', error: '서버 오류: ' + errText_(err) });
-  }
-}
-
-/* A열에서 마지막으로 값이 있는 행 다음 행 번호 (ARRAYFORMULA E/G열과 무관) */
-function nextRow_(sh) {
-  var maxRows = sh.getMaxRows();
-  var vals = sh.getRange(1, 1, maxRows, 1).getValues();
-  var last = 0;
-  for (var i = 0; i < vals.length; i++) {
-    if (str_(vals[i][0]) !== '') last = i + 1;
-  }
-  var r = Math.max(2, last + 1);
-  if (r > maxRows) {
-    sh.insertRowsAfter(maxRows, r - maxRows + 20);
-  }
-  return r;
-}
-
-/* 제출 사진 폴더 */
-function getFolder_(n) {
-  var it = DriveApp.getFoldersByName(n);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(n);
-}
+· 교사는 ?teacher=1 화면에서 마스터 코드로 연결해 반별 열기/닫기·PIN·마감·문제를 바꿉니다.
+· 제출 기록은 [📥 제출 내역 CSV 다운로드]로 엑셀에서 바로 열 수 있게 받습니다.
+· 반별 PIN과 마스터 코드는 공개 저장소에 없고 Cloudflare Secret/서버 안에만 있습니다.
+· 구글 시트는 더 이상 쓰지 않습니다. (기존 기록은 모두 서버로 이관 완료)
 </script>
 
 <!-- @@/MOBILE-JS@@ -->
