@@ -30,17 +30,19 @@ enabled = true
 > `new_sqlite_classes`를 써야 무료 플랜에서 Durable Objects SQLite 저장소가 열립니다.
 > 코드의 `export class GrowthLogRoom`과 `env.ROOMS` 이름이 위 설정과 같아야 합니다.
 
-## 2. PIN Secret (선택)
+## 2. PIN Secret (필수)
 
-넣지 않으면 기본값으로 동작합니다.
+코드에 PIN 기본값은 없습니다. 두 Secret 을 넣지 않으면 `/auth` 가 401 로 막혀 아무도 들어올 수 없습니다.
+이미 배포된 `svl-growth-log` 는 지금 쓰는 PIN 그대로 동작합니다(이 문서를 바꿔도 이미 올라간 Worker 는 바뀌지 않습니다).
+Worker 코드를 다시 올릴 때는 아래 두 Secret 을 반드시 설정하세요. PIN 값은 저장소에 적지 않습니다.
 
 ```bash
-npx wrangler secret put STUDENT_PIN   # 기본 1028 (학생 공통 PIN)
-npx wrangler secret put TEACHER_PIN   # 기본 1028 (선생님 모아보기·수정·삭제)
+npx wrangler secret put STUDENT_PIN   # 필수 — 학생 공통 PIN (값은 여기에 적지 않습니다)
+npx wrangler secret put TEACHER_PIN   # 필수 — 선생님 모아보기·수정·삭제 (학생 PIN 과 다른 값 권장)
 ```
 
 - 두 값을 다르게 넣으면 학생은 자기 기록만, 선생님만 전체·수정·삭제를 할 수 있습니다.
-- 지금은 학생 PIN과 선생님 PIN이 같은 `1028`이라, 학생도 `/entries?role=teacher`를 부를 수 있습니다.
+- 지금은 학생 PIN과 선생님 PIN이 같은 값이라, 학생도 `/entries?role=teacher`를 부를 수 있습니다.
   분리하려면 `TEACHER_PIN`만 다른 값으로 넣으면 됩니다(화면 수정 없음).
 
 ## 3. 배포
@@ -82,7 +84,7 @@ curl -X POST "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts
 ```bash
 curl https://svl-growth-log.lovesyat.workers.dev/health
 curl -X POST https://svl-growth-log.lovesyat.workers.dev/auth \
-  -H 'Content-Type: application/json' --data '{"studentId":"20501","pin":"1028"}'
+  -H 'Content-Type: application/json' --data '{"studentId":"20501","pin":"<학생 PIN>"}'
 ```
 
 ```json
@@ -106,7 +108,7 @@ curl -X POST https://svl-growth-log.lovesyat.workers.dev/auth \
 
 ## 6. 알아 둘 것
 
-- 학생 PIN·교사 PIN은 저장소에 없습니다(Secret, 없으면 기본값). 화면의 `PIN_SHA`는 서버 미연결 시 잠금용 해시입니다.
+- 학생 PIN·교사 PIN은 저장소에 없습니다(Secret 필수, 코드에 기본값 없음). 화면의 `PIN_SHA`는 서버 미연결 시 잠금용 해시입니다.
 - 학생 실명은 기본으로 내려가지 않고 `01번 학생`처럼 번호로 표시됩니다. 선생님이 `PUT /names`로 넣을 때만 서버에 남습니다.
 - Durable Object 하나(`munsan-2-5`)에 기록 5,000건까지 받습니다.
 - 화면은 서버에 닿지 않아도 이 기기(localStorage)에 기록을 남기고, 연결되면 `☁️ 서버로 보내기`로 올립니다.

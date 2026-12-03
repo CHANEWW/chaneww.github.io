@@ -9,10 +9,10 @@
    ■ 구성
      · Cloudflare Workers + Durable Objects(SQLite 저장소, 무료 플랜 호환)
        - 학급 하나 = Durable Object 하나 (idFromName('munsan-2-5'))
-     · PIN 은 코드에 평문으로 두지 않고 Secret 으로만 받습니다.
-         STUDENT_PIN (기본 1028) · TEACHER_PIN (기본 1028)
-       Secret 이 없어도 바로 동작하도록 기본값을 두었고, 대시보드에서 Secret 을 넣으면
-       코드 수정 없이 PIN 을 바꿀 수 있습니다.
+     · PIN 은 코드에 두지 않고 Secret 으로만 받습니다.
+         STUDENT_PIN (필수) · TEACHER_PIN (필수)
+       기본값 폴백은 두지 않았습니다. Secret 이 없으면 로그인이 401 로 막히므로
+       배포할 때 두 Secret 을 반드시 넣어야 합니다.
 
    ■ 바인딩 (Settings → Bindings)
        ROOMS  Durable Object  class_name = GrowthLogRoom
@@ -62,8 +62,8 @@ const STU_COUNT = 27;
 const CLASS_LABEL = '문산중 2학년 5반';
 const ROOM_NAME = 'munsan-2-5';
 
-const DEFAULT_STUDENT_PIN = '1028';
-const DEFAULT_TEACHER_PIN = '1028';
+const DEFAULT_STUDENT_PIN = '';   // 폴백 없음 — Secret STUDENT_PIN 필수
+const DEFAULT_TEACHER_PIN = '';   // 폴백 없음 — Secret TEACHER_PIN 필수
 
 const MAX_TITLE = 80;
 const MAX_CONTENT = 2000;
@@ -149,7 +149,7 @@ export class GrowthLogRoom {
     const t = this.teacherPin();
     return !!t && normPin(pin) === t;
   }
-  isStudent(pin) { return normPin(pin) === this.studentPin(); }
+  isStudent(pin) { const s = this.studentPin(); return !!s && normPin(pin) === s; }
 
   async fetch(request) {
     const url = new URL(request.url);

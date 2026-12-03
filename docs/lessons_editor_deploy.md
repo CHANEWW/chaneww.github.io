@@ -4,7 +4,7 @@
 교사가 집에서 고친 슬라이드를 저장해 두면, 교실 PC에서 슬라이드를 열 때 최신본을 자동으로 받아 갑니다.
 
 > **현재 상태 (2026-11-30 배포 완료)**
-> - Worker `svl-lessons-editor` 가 배포되어 있습니다. `?ping=1` · `?auth=1`(PIN 1028) 응답 확인.
+> - Worker `svl-lessons-editor` 가 배포되어 있습니다. `?ping=1` · `?auth=1`(`X-Pin` 헤더) 응답 확인.
 > - KV 네임스페이스 `svl-lessons-editor` (`cd6394ae417c4d518b8b46946699c452`) 가 `LESSONS` 로 바인딩되어 있습니다.
 > - `PIN_CODE` 시크릿과 `ALLOW_ORIGIN`(chaneww.github.io + localhost) 이 설정되어 있습니다.
 > - 아래 1~5단계는 다시 만들 때 참고용입니다.
@@ -32,10 +32,11 @@ Worker → **Settings → Bindings**
 | 종류 | 이름 | 값 |
 |---|---|---|
 | KV namespace | `LESSONS` | 1단계에서 만든 네임스페이스 |
-| Secret (선택) | `PIN_CODE` | `1028` (업무 탭과 같은 PIN) |
+| Secret (선택) | `PIN_CODE` | 업무 탭과 같은 PIN — 값은 문서에 적지 않고 대시보드에서 직접 넣습니다 |
 | Text (선택) | `ALLOW_ORIGIN` | `https://chaneww.github.io` (기본값과 같음) |
 
 `PIN_CODE` 를 넣지 않으면 저장(PUT)이 503 으로 막힙니다(읽기는 공개).
+PIN 값은 이 저장소에 적지 않습니다. 배포할 때 Cloudflare 대시보드에서 직접 넣으세요.
 
 ## 4. 확인
 
@@ -43,7 +44,7 @@ Worker → **Settings → Bindings**
 curl https://svl-lessons-editor.lovesyat.workers.dev/?ping=1
 # {"ok":true,"service":"svl-lessons-editor","version":"1.0.0"}
 
-curl -H 'X-Pin: 1028' 'https://svl-lessons-editor.lovesyat.workers.dev/?auth=1'
+curl -H "X-Pin: $SVL_PIN" 'https://svl-lessons-editor.lovesyat.workers.dev/?auth=1'
 # {"ok":true,...}
 
 curl 'https://svl-lessons-editor.lovesyat.workers.dev/?deck=milky_way'
