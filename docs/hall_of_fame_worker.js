@@ -11,7 +11,7 @@
 
    ■ 요청 (JSON / JSONP 모두 지원 — 정적 GitHub Pages 에서 CORS 없이 읽기)
      GET  ?game=element_ninja            → 그 게임 TOP 10
-     GET  ?game=all                      → 11개 게임 TOP 10 한 번에
+     GET  ?game=all                      → 15개 게임 TOP 10 한 번에
      GET  ?action=ping                   → 연결 확인(게임 목록)
      POST {action:'register', game, nickname, score, note}
      GET  ?action=register&game=..&nickname=..&score=..&note=..   (JSONP 쓰기)
@@ -54,7 +54,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-hall-of-fame';
-const VERSION = 1;
+const VERSION = 2;
 const ROOM_NAME = 'global';           // DO 하나에 모든 게임 기록
 const TOP_N = 10;
 const NICK_MAX = 12;
@@ -74,11 +74,16 @@ const GAMES = {
   digital_escape_room:   { name: '디지털 과학 방탈출',        unit: '초', min: 0,     max: 7200 },
   festival_booth:        { name: '과학 축제 부스',            unit: '점', min: 0,     max: 99999 },
   electron_runner:       { name: '내가 전자다',               unit: '점', min: 0,     max: 999 },
-  fact_check:            { name: '생활 속 과학 팩트체크',     unit: '점', min: 0,     max: 99999 }
+  fact_check:            { name: '생활 속 과학 팩트체크',     unit: '점', min: 0,     max: 99999 },
+  voxel_science_obby:    { name: '복셀 과학 탈출 오비 3D',    unit: '점', min: 0,     max: 99999 },
+  element_crafting_table:{ name: '원소 조합 크래프팅 테이블 3D', unit: '종', min: 0,   max: 999 },
+  science_lab_tycoon_3d: { name: '3D 과학 실험실 타이쿤',     unit: '점', min: 0,     max: 999999999 },
+  science_tower_defense_3d:{ name: '과학 타워 디펜스 3D',     unit: '점', min: 0,     max: 99999 }
 };
 const ORDER = ['element_ninja', 'air_bounce', 'finger_shooting', 'red_light_green_light',
   'silhouette_pose', 'school_challenge', 'ox_speed_quiz', 'digital_escape_room', 'festival_booth',
-  'electron_runner', 'fact_check'];
+  'electron_runner', 'fact_check', 'voxel_science_obby', 'element_crafting_table',
+  'science_lab_tycoon_3d', 'science_tower_defense_3d'];
 
 const CORS_BASE = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
