@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:51 · 6015b32 · CHANEWW
+Add 1-second drop box (drop/) with svl-quick-drop worker
+- `CLAUDE.md`
+- `README.md`
+- `docs/quick_drop_deploy.md`
+- `docs/quick_drop_worker.js`
+- `drop/app.js`
+- `drop/index.html`
+- `drop/manifest.webmanifest`
+- `drop/styles.css`
+- … 외 2개 파일
+
 ### 2026-12-04 23:50 · 2fae670 · CHANEWW
 시작페이지: 벤토 그리드 위젯 대시보드(/start/) 신규 추가
 - `start/apple-touch-icon.png`
