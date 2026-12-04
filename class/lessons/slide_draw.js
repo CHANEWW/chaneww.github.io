@@ -95,7 +95,7 @@
     '.sd-btn:focus-visible{outline:3px solid #8CCBFA;outline-offset:2px}',
 
     /* 판서 도구 막대 (하단 바 위) */
-    '.sd-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--sd-bottom,14px);z-index:2147483100;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;max-width:calc(100vw - 16px);padding:6px 7px;border-radius:18px;background:rgba(255,255,255,.97);border:1px solid #D8EAF7;box-shadow:0 20px 44px -26px rgba(3,60,100,.7),0 2px 6px rgba(3,105,161,.05);font-family:inherit;color:#0F172A}',
+    '.sd-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--sd-bottom,14px);width:max-content;max-width:calc(100vw - 16px);z-index:2147483100;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;padding:6px 7px;border-radius:18px;background:rgba(255,255,255,.97);border:1px solid #D8EAF7;box-shadow:0 20px 44px -26px rgba(3,60,100,.7),0 2px 6px rgba(3,105,161,.05);font-family:inherit;color:#0F172A}',
     '.sd-bar[hidden]{display:none}',
     '.sd-grp{display:flex;align-items:center;gap:3px}',
     '.sd-sep{width:1px;height:26px;background:#E2EEF8;margin:0 3px;flex:none}',
