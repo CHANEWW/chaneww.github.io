@@ -1,9 +1,9 @@
 /* ============================================================================
-   Science Virtual LAB — 「Pickle Desk」 공용 작업함 Worker
+   Science Virtual LAB — 「피클로드 (Picklaude)」 Worker (svl-pickle-desk)
    ----------------------------------------------------------------------------
-   박찬우 선생님의 블루젤리 · 레드젤리가 함께 쓰는 작업 창구(desk/index.html)의
-   서버입니다. 화면(chaneww.github.io/desk/)이 적은 작업을 KV에 저장하고,
-   두 피클(에이전트)이 HTTP로 읽어 처리한 뒤 상태·답변·결과를 다시 적습니다.
+   박찬우 선생님 · 블루젤리 · 레드젤리 · 클로드가 함께 쓰는 작업 창구
+   (chaneww.github.io/desk/)의 서버입니다. 화면이 적은 작업과 공유 대화방 글을
+   KV에 저장하고, 각 피클·클로드(에이전트)가 HTTP로 읽어 처리한 뒤 다시 적습니다.
 
    ■ 구성
      · Cloudflare Workers (모듈 형식) + Workers KV
@@ -12,7 +12,7 @@
      · PIN 값은 이 파일 어디에도 적지 않습니다. 오직 Secret 으로만 넣습니다.
 
    ■ 꼭 필요한 바인딩 (Settings → Variables and Secrets / Bindings)
-       DESK_KV   : KV Namespace 바인딩 (작업 목록 저장, 키 이름 "tasks")
+       DESK_KV   : KV Namespace 바인딩 (작업 "tasks" · 대화방 "chat" 키)
        DESK_PIN  : Secret — 화면 잠금 해제용 PIN (레드젤리가 직접 등록)
      선택:
        AGENT_TOKEN : Secret — 피클 에이전트 전용 토큰(없으면 DESK_PIN 으로도 인증)
@@ -44,12 +44,19 @@
    ■ 엔드포인트
      GET    /ping                 인증 없음 · 상태 확인
      POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
-     GET    /tasks                ?target=all|blue|red &status=all|pending|running|done|failed
+     GET    /tasks                ?target=all|blue|red|claude &status=all|pending|running|done|failed
                                   &limit=1..500 (기본 200) · 최신순 { ok:true, tasks:[...] }
-     POST   /tasks                { target:"blue"|"red", task:"...", category?:"..." }
+     POST   /tasks                { target:"blue"|"red"|"claude", task:"...", category?:"..." }
                                   → 201 { ok:true, task:{...} }
      PATCH  /tasks/:id            { status?, reply?, result? } → { ok:true, task:{...} }
      DELETE /tasks/:id            → { ok:true, deleted:true, id }
+     GET    /chat                 ?limit=1..100(기본 100) &since=<ISO 시각> · 오래된 것부터
+                                  → { ok:true, messages:[...], total }
+     POST   /chat                 { sender:"chanwoo"|"red"|"blue"|"claude",
+                                    text:"...", mentions?:["claude",...] }
+                                  → 201 { ok:true, message:{...} } · 최신 100건 유지
+     DELETE /chat/:id             → { ok:true, deleted:true, id }
+     DELETE /chat/all             → { ok:true, cleared:true } (방 비우기)
 
    ■ 피클(에이전트) 사용 예 — PIN 은 환경변수로만 다룹니다
      BASE=https://svl-pickle-desk.<계정>.workers.dev
@@ -65,10 +72,19 @@
      처리 순서: pending 을 오래된 것부터 → running 으로 바꾼 뒤 작업 →
                done(또는 failed) + reply(한두 줄) + result(자세히).
 
+   ■ 공유 대화방 사용 예 (AI끼리 자동 대화 없음 · 부를 때만 확인)
+     # 최근 30건 읽기
+     curl -s "$BASE/chat?limit=30" -H "X-Desk-Pin: $DESK_PIN"
+     # 답장 남기기
+     curl -s -X POST "$BASE/chat" -H "X-Desk-Pin: $DESK_PIN" \
+          -H "Content-Type: application/json" \
+          -d '{"sender":"claude","text":"확인했어요.","mentions":["chanwoo"]}'
+
    ■ 저장 방식
-     KV 의 "tasks" 키 하나에 { v:1, tasks:[...] } JSON 으로 둡니다(최대 500개,
-     넘치면 오래된 것부터 정리). 한 사람이 쓰는 작업함이라 충분하고, 같은
-     isolate 안에서는 쓰기를 직렬화해 동시 요청으로 인한 덮어쓰기를 막습니다.
+     KV 의 "tasks" 키에 { v:1, tasks:[...] } (최대 500개) , "chat" 키에
+     { v:1, messages:[...] } (최신 100건) JSON 으로 둡니다. 넘치면 오래된 것부터
+     정리합니다. 한 사람이 쓰는 규모라 충분하고, 같은 isolate 안에서는 쓰기를
+     직렬화해 동시 요청으로 인한 덮어쓰기를 막습니다.
      Worker 여러 개가 동시에 같은 순간에 쓸 때의 마지막 쓰기 우선은 KV의 한계입니다.
 
    ■ 보안
@@ -80,7 +96,9 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
+const VERSION = 2;
 const TASKS_KEY = 'tasks';
+const CHAT_KEY = 'chat';
 const STATE_VERSION = 1;
 
 const MAX_TASK = 4000;
@@ -89,9 +107,12 @@ const MAX_RESULT = 20000;
 const MAX_CATEGORY = 24;
 const MAX_BODY = 64 * 1024;
 const MAX_TASKS = 500;
+const MAX_CHAT_TEXT = 2000;
+const MAX_CHAT = 100;
 
 const STATUSES = ['pending', 'running', 'done', 'failed'];
-const TARGETS = ['blue', 'red'];
+const TARGETS = ['blue', 'red', 'claude'];
+const SENDERS = ['chanwoo', 'red', 'blue', 'claude'];
 
 const AUTH_WINDOW_MS = 10 * 60 * 1000;
 const AUTH_MAX_FAILS = 20;
@@ -122,7 +143,18 @@ export default {
       const path = normalizePath(url.pathname);
 
       if (path === '/ping' && (request.method === 'GET' || request.method === 'HEAD')) {
-        return json({ ok: true, service: SERVICE }, 200, origin, allowedOrigin);
+        return json(
+          {
+            ok: true,
+            service: SERVICE,
+            version: VERSION,
+            features: ['tasks', 'chat', 'claude-target'],
+            bindings: { kv: !!env.DESK_KV, pin: !!env.DESK_PIN, agentToken: !!env.AGENT_TOKEN },
+          },
+          200,
+          origin,
+          allowedOrigin,
+        );
       }
 
       if (path === '/' && request.method === 'GET') {
@@ -130,7 +162,12 @@ export default {
           {
             ok: true,
             service: SERVICE,
-            endpoints: ['GET /ping', 'POST /auth', 'GET /tasks', 'POST /tasks', 'PATCH /tasks/:id', 'DELETE /tasks/:id'],
+            version: VERSION,
+            endpoints: [
+              'GET /ping', 'POST /auth',
+              'GET /tasks', 'POST /tasks', 'PATCH /tasks/:id', 'DELETE /tasks/:id',
+              'GET /chat', 'POST /chat', 'DELETE /chat/:id',
+            ],
           },
           200,
           origin,
@@ -144,6 +181,10 @@ export default {
 
       if (path === '/tasks' || path.startsWith('/tasks/')) {
         return await handleTasks(request, env, origin, allowedOrigin, path, url);
+      }
+
+      if (path === '/chat' || path.startsWith('/chat/')) {
+        return await handleChat(request, env, origin, allowedOrigin, path, url);
       }
 
       throw new HttpError(404, 'not_found');
@@ -259,6 +300,79 @@ async function handleTasks(request, env, origin, allowedOrigin, path, url) {
   throw new HttpError(405, 'method_not_allowed');
 }
 
+/* ── 공유 대화방 ───────────────────────────────────────────────────────── */
+
+async function handleChat(request, env, origin, allowedOrigin, path, url) {
+  if (!env.DESK_KV) throw new HttpError(500, 'kv_not_configured');
+  if (!(await authorized(request, env))) throw new HttpError(401, 'unauthorized');
+
+  if (path === '/chat') {
+    if (request.method === 'GET') {
+      const state = await loadChat(env);
+      const limit = clampInt(url.searchParams.get('limit'), MAX_CHAT, 1, MAX_CHAT);
+      const since = url.searchParams.get('since') || '';
+      let list = state.messages.slice().sort(byOldest);
+      if (since) {
+        const t = Date.parse(since);
+        if (!Number.isFinite(t)) throw new HttpError(400, 'invalid_since');
+        list = list.filter((m) => (Date.parse(m.createdAt) || 0) > t);
+      }
+      return json({ ok: true, messages: list.slice(-limit), total: list.length }, 200, origin, allowedOrigin);
+    }
+
+    if (request.method === 'POST') {
+      const body = await readJson(request);
+      const sender = cleanText(body.sender, 16);
+      if (!SENDERS.includes(sender)) throw new HttpError(400, 'invalid_sender');
+      const text = cleanText(body.text, MAX_CHAT_TEXT);
+      if (!text) throw new HttpError(400, 'empty_text');
+      const mentions = cleanMentions(body.mentions);
+
+      const item = {
+        id: crypto.randomUUID(),
+        sender,
+        text,
+        mentions,
+        createdAt: new Date().toISOString(),
+      };
+
+      const saved = await updateChat(env, (state) => {
+        state.messages.push(item);
+        if (state.messages.length > MAX_CHAT) {
+          state.messages.sort(byOldest);
+          state.messages.splice(0, state.messages.length - MAX_CHAT);
+        }
+        return item;
+      });
+      return json({ ok: true, message: saved }, 201, origin, allowedOrigin);
+    }
+
+    throw new HttpError(405, 'method_not_allowed');
+  }
+
+  /* /chat/:id — 한 건 삭제, /chat/all — 방 비우기 */
+  const id = decodeURIComponent(path.slice('/chat/'.length));
+  if (request.method !== 'DELETE') throw new HttpError(405, 'method_not_allowed');
+
+  if (id === 'all') {
+    await updateChat(env, (state) => {
+      state.messages = [];
+      return true;
+    });
+    return json({ ok: true, cleared: true }, 200, origin, allowedOrigin);
+  }
+
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new HttpError(400, 'invalid_id');
+  const removed = await updateChat(env, (state) => {
+    const i = state.messages.findIndex((m) => m.id === id);
+    if (i < 0) return false;
+    state.messages.splice(i, 1);
+    return true;
+  });
+  if (!removed) throw new HttpError(404, 'not_found');
+  return json({ ok: true, deleted: true, id }, 200, origin, allowedOrigin);
+}
+
 async function handleAuth(request, env, origin, allowedOrigin) {
   if (!env.DESK_PIN) throw new HttpError(500, 'pin_not_configured');
 
@@ -346,19 +460,45 @@ function updateState(env, mutate) {
   const run = writeChain.then(async () => {
     const state = await loadState(env);
     const result = mutate(state);
-    await putWithRetry(env, JSON.stringify({ v: STATE_VERSION, tasks: state.tasks }));
+    await putWithRetry(env, TASKS_KEY, JSON.stringify({ v: STATE_VERSION, tasks: state.tasks }));
     return result;
   });
   writeChain = run.catch(() => {});
   return run;
 }
 
+/* 대화방도 같은 방식으로 읽고-고쳐-쓴다(쓰기 체인을 따로 둔다). */
+async function loadChat(env) {
+  const raw = await env.DESK_KV.get(CHAT_KEY);
+  if (!raw) return { v: STATE_VERSION, messages: [] };
+  try {
+    const data = JSON.parse(raw);
+    const messages = Array.isArray(data && data.messages) ? data.messages : Array.isArray(data) ? data : [];
+    return { v: STATE_VERSION, messages: messages.filter(isMessage) };
+  } catch {
+    return { v: STATE_VERSION, messages: [] };
+  }
+}
+
+let chatChain = Promise.resolve();
+
+function updateChat(env, mutate) {
+  const run = chatChain.then(async () => {
+    const state = await loadChat(env);
+    const result = mutate(state);
+    await putWithRetry(env, CHAT_KEY, JSON.stringify({ v: STATE_VERSION, messages: state.messages }));
+    return result;
+  });
+  chatChain = run.catch(() => {});
+  return run;
+}
+
 /* 같은 키에 짧은 시간에 여러 번 쓸 때 KV 가 잠깐 거절할 수 있어 세 번까지 다시 쓴다. */
-async function putWithRetry(env, value) {
+async function putWithRetry(env, key, value) {
   let lastErr;
   for (let i = 0; i < 3; i += 1) {
     try {
-      await env.DESK_KV.put(TASKS_KEY, value);
+      await env.DESK_KV.put(key, value);
       return;
     } catch (err) {
       lastErr = err;
@@ -373,10 +513,33 @@ function isTask(t) {
     t &&
     typeof t === 'object' &&
     typeof t.id === 'string' &&
-    (t.target === 'blue' || t.target === 'red') &&
+    TARGETS.includes(t.target) &&
     typeof t.task === 'string' &&
     STATUSES.includes(t.status)
   );
+}
+
+function isMessage(m) {
+  return (
+    m &&
+    typeof m === 'object' &&
+    typeof m.id === 'string' &&
+    SENDERS.includes(m.sender) &&
+    typeof m.text === 'string' &&
+    typeof m.createdAt === 'string'
+  );
+}
+
+/* @멘션은 정해진 네 사람만, 중복 없이 최대 4개까지 보관한다. */
+function cleanMentions(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const raw of value) {
+    const who = cleanText(raw, 16);
+    if (SENDERS.includes(who) && !out.includes(who)) out.push(who);
+    if (out.length >= SENDERS.length) break;
+  }
+  return out;
 }
 
 function trim(tasks) {
@@ -390,6 +553,13 @@ function byNewest(a, b) {
   const tb = Date.parse(b.createdAt) || 0;
   if (tb !== ta) return tb - ta;
   return String(b.id).localeCompare(String(a.id));
+}
+
+function byOldest(a, b) {
+  const ta = Date.parse(a.createdAt) || 0;
+  const tb = Date.parse(b.createdAt) || 0;
+  if (ta !== tb) return ta - tb;
+  return String(a.id).localeCompare(String(b.id));
 }
 
 /* ── 유틸 ──────────────────────────────────────────────────────────────── */

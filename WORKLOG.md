@@ -1,0 +1,58 @@
+# WORKLOG · chaneww.github.io 커밋 로그
+
+`main` 에 푸시될 때마다 GitHub Actions(`.github/workflows/worklog.yml`)가 방금 커밋을 이 아래에 한 건씩 더합니다.
+클로드·피클은 작업을 시작하기 전에 이 파일의 최근 내역을 보고 무엇이 바뀌었는지 확인합니다.
+(최신 60건 유지 · 최신이 위 · 시각은 KST)
+
+<!-- WORKLOG_LATEST -->
+
+### 2026-12-04 16:39 · 236c789 · CHANEWW
+사진 QR 퀴즈: OCR 결과의 빈 줄 정리
+- `class/photo_quiz.html`
+
+### 2026-12-04 16:36 · f37b2e0 · CHANEWW
+문서: svl-picture-box 배포 안내 추가, CLAUDE.md 교실/과학 탭 목록 갱신
+- `CLAUDE.md`
+- `docs/picture_box_deploy.md`
+
+### 2026-12-04 16:35 · d47bb65 · CHANEWW
+사진 QR 퀴즈: 문항마다 정답 낱말이 겹치지 않게 선택
+- `class/photo_quiz.html`
+
+### 2026-12-04 16:34 · 575cfd3 · CHANEWW
+사진 QR 퀴즈: 핵심 낱말 추출 개선(조사 분리·술어 제외)으로 보기 품질 향상
+- `class/photo_quiz.html`
+
+### 2026-12-04 16:33 · edf3494 · CHANEWW
+3D 개념 보드: 모바일 상단 버튼 줄과 겹치지 않게 초기화·시점정렬 위치 조정
+- `class/concept_board_3d.html`
+
+### 2026-12-04 16:31 · 139049a · CHANEWW
+i18n_webapp3: 사전 문법 오류(쉼표 누락) 수정
+- `labs/common/i18n_webapp3.js`
+
+### 2026-12-04 16:29 · ec2e8d4 · CHANEWW
+3종 웹앱: 다국어 사전 보완(제목·상태·기본 질문)
+- `class/picture_note.html`
+- `labs/common/i18n_webapp3.js`
+
+### 2026-12-04 16:26 · 5522674 · CHANEWW
+3종 웹앱: 5개국어 사전(i18n_webapp3.js) 추가·data-svl-skip 보호
+- `class/concept_board_3d.html`
+- `class/photo_quiz.html`
+- `class/picture_note.html`
+- `labs/common/i18n.js`
+- `labs/common/i18n_webapp3.js`
+- `sw.js`
+
+### 2026-12-04 16:23 · a936f7b · CHANEWW
+3종 웹앱: 생성 문항·학생 답은 번역 대상에서 제외(data-svl-skip)
+- `class/photo_quiz.html`
+- `class/picture_note.html`
+
+### 2026-12-04 16:20 · be4f7b2 · CHANEWW
+3종 웹앱: 모바일 상단바·수식 간격 수정, 퀴즈 학생 이름 입력 화면 표시
+- `class/concept_board_3d.html`
+- `class/photo_quiz.html`
+- `class/picture_note.html`
+- `docs/picture_box_worker.js`

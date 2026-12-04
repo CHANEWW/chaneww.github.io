@@ -1,29 +1,41 @@
 /* ============================================================
-   Pickle Desk — 화면 스크립트 (빌드 없음, 순수 JS)
+   피클로드 (Picklaude) — 화면 스크립트 (빌드 없음, 순수 JS)
+   · 탭 3개: ① 작업 창구 ② 공유 대화방 ③ 커밋 로그
    · 모든 글자는 textContent 로 그려 저장된 HTML 이 실행되지 않습니다.
-   · 작업은 Cloudflare Worker(KV)에만 저장하고, PIN 은 이 기기에만 둡니다.
+   · 작업·대화는 Cloudflare Worker(KV)에만 저장하고, PIN 은 이 기기에만 둡니다.
    ============================================================ */
 (function () {
   'use strict';
 
   var DEFAULT_API = 'https://svl-pickle-desk.lovesyat.workers.dev';
+  var COMMITS_API = 'https://api.github.com/repos/CHANEWW/chaneww.github.io/commits?per_page=20';
+  var WORKLOG_URL = '../WORKLOG.md';
   var KEY = {
     pin: 'pickle-desk.pin.v1',
     api: 'pickle-desk.api.v1',
     auto: 'pickle-desk.auto.v1',
-    interval: 'pickle-desk.interval.v1'
+    interval: 'pickle-desk.interval.v1',
+    tab: 'picklaude.tab.v1'
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', done: '완료', failed: '실패' };
-  var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리' };
+  var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드' };
+  var TARGET_EMOJI = { blue: '🔵', red: '🔴', claude: '🟠' };
+  var TARGETS = ['blue', 'red', 'claude'];
+  var SENDER_LABEL = { chanwoo: '찬우님', red: '레드젤리', blue: '블루젤리', claude: '클로드' };
+  var SENDER_AVATAR = { chanwoo: '찬', red: '🔴', blue: '🔵', claude: '✳' };
+  var MENTION_LABEL = { chanwoo: '@찬우님', red: '@레드젤리', blue: '@블루젤리', claude: '@클로드' };
   var CATEGORY_LABEL = {
     general: '일반', class: '수업', site: '사이트', life: '생활',
     task: '작업', briefing: '브리핑', idea: '아이디어', quick_action: '퀵 액션'
   };
   var CATEGORIES = ['general', 'class', 'site', 'life'];
+  var TABS = ['work', 'chat', 'commits'];
   var URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
+  var MENTION_RE = /@(클로드|레드젤리|블루젤리|찬우님)/g;
 
   /* ── 작은 도구 ─────────────────────────────────────────── */
   function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function storageGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function storageSet(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* 사생활 모드 */ } }
   function storageDel(key) { try { localStorage.removeItem(key); } catch (e) { /* 무시 */ } }
@@ -32,7 +44,6 @@
     return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
   }
   function trimSlash(v) { return String(v || '').replace(/\/+$/, ''); }
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dateOf(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? null : d; }
   function timeLabel(iso) {
     var d = dateOf(iso);
@@ -85,22 +96,25 @@
     return svg;
   }
 
-  /* 안전한 링크 붙이기: http(s) 주소만 <a> 로 만들고 나머지는 글자 그대로. */
+  /* 안전한 글자 붙이기: http(s) 주소만 <a>, @멘션만 강조하고 나머지는 글자 그대로. */
   function appendRich(parent, text) {
     var s = text == null ? '' : String(text);
+    var re = /https?:\/\/[^\s<>"')\]]+|@(클로드|레드젤리|블루젤리|찬우님)/g;
     var last = 0;
     var m;
-    URL_RE.lastIndex = 0;
-    while ((m = URL_RE.exec(s)) !== null) {
+    while ((m = re.exec(s)) !== null) {
       if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
-      var url = m[0];
-      var a = document.createElement('a');
-      a.href = url;
-      a.textContent = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      parent.appendChild(a);
-      last = m.index + url.length;
+      if (m[0].charAt(0) === '@') {
+        parent.appendChild(make('span', 'mention-tag', m[0]));
+      } else {
+        var a = document.createElement('a');
+        a.href = m[0];
+        a.textContent = m[0];
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        parent.appendChild(a);
+      }
+      last = m.index + m[0].length;
     }
     if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
   }
@@ -109,6 +123,7 @@
   var S = {
     api: '',
     pin: '',
+    tab: 'work',
     tasks: [],
     prev: new Map(),
     fresh: new Map(),
@@ -127,7 +142,18 @@
     timer: 0,
     view: 'lock',
     toastTimer: 0,
-    error: ''
+    error: '',
+    chat: [],
+    chatLoading: false,
+    chatSending: false,
+    chatState: 'idle',
+    chatUnread: 0,
+    chatSeenId: '',
+    commits: [],
+    commitsLoading: false,
+    commitsState: 'idle',
+    commitsLabel: '',
+    commitsAt: null
   };
 
   var el = {};
@@ -145,11 +171,15 @@
     el.refresh = $('#refresh');
     el.openSettings = $('#open-settings');
     el.logout = $('#logout');
-    el.targetTabs = $('#target-tabs');
+    el.tabbar = $('#tabbar');
+    el.viewWork = $('#view-work');
+    el.viewChat = $('#view-chat');
+    el.viewCommits = $('#view-commits');
     el.targetSeg = $('#target-seg');
     el.catRow = $('#cat-row');
     el.input = $('#task-input');
     el.send = $('#send');
+    el.targetFilters = $('#target-filters');
     el.statusFilters = $('#status-filters');
     el.banner = $('#banner');
     el.bannerText = $('#banner-text');
@@ -169,6 +199,23 @@
     el.saveSettings = $('#save-settings');
     el.closeSettings = $('#close-settings');
     el.dialogLogout = $('#dialog-logout');
+    el.chatList = $('#chat-list');
+    el.chatEmpty = $('#chat-empty');
+    el.chatCount = $('#chat-count');
+    el.chatLive = $('#chat-live');
+    el.chatForm = $('#chat-form');
+    el.chatInput = $('#chat-input');
+    el.chatSend = $('#chat-send');
+    el.mentionRow = $('#mention-row');
+    el.toggleGuide = $('#toggle-guide');
+    el.chatGuide = $('#chat-guide');
+    el.commitsList = $('#commits-list');
+    el.commitsEmpty = $('#commits-empty');
+    el.commitsSkeleton = $('#commits-skeleton');
+    el.commitsSub = $('#commits-sub');
+    el.commitsSource = $('#commits-source');
+    el.commitsRefresh = $('#commits-refresh');
+    el.commitsGithub = $('#commits-github');
   }
 
   /* ── API ──────────────────────────────────────────────── */
@@ -233,11 +280,66 @@
 
   function showApp() {
     setView('app');
+    setTab(initialTab(), true);
     startTimer();
   }
 
+  function initialTab() {
+    var hash = (location.hash || '').replace('#', '');
+    if (TABS.indexOf(hash) >= 0) return hash;
+    var saved = storageGet(KEY.tab);
+    return TABS.indexOf(saved) >= 0 ? saved : 'work';
+  }
+
   function setTitle(active) {
-    document.title = active > 0 ? '(' + active + ') Pickle Desk' : 'Pickle Desk';
+    document.title = active > 0 ? '(' + active + ') 피클로드' : '피클로드 (Picklaude)';
+  }
+
+  /* ── 탭 ──────────────────────────────────────────────── */
+  function setTab(tab, silent) {
+    if (TABS.indexOf(tab) < 0) tab = 'work';
+    S.tab = tab;
+    storageSet(KEY.tab, tab);
+    if (history.replaceState) history.replaceState(null, '', '#' + tab);
+
+    $$('#tabbar [data-tab]').forEach(function (btn) {
+      var on = btn.getAttribute('data-tab') === tab;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+    });
+    el.viewWork.hidden = tab !== 'work';
+    el.viewChat.hidden = tab !== 'chat';
+    el.viewCommits.hidden = tab !== 'commits';
+
+    if (tab === 'chat') {
+      S.chatUnread = 0;
+      renderTabBadges();
+      if (!silent) refreshChat(false);
+      window.setTimeout(maybeScrollChat, 60);
+    } else if (tab === 'commits') {
+      if (!silent || !S.commits.length) loadCommits();
+    } else if (!silent) {
+      refresh(true);
+    }
+    if (tab !== 'chat') hideFabIfNeeded();
+  }
+
+  function loadActiveTab(force) {
+    if (S.tab === 'chat') refreshChat(!!force);
+    else if (S.tab === 'commits') loadCommits();
+    else refresh(!!force);
+  }
+
+  function renderTabBadges() {
+    var pending = S.tasks.filter(function (t) { return t.status === 'pending'; }).length;
+    var workBadge = $('[data-tab-count="work"]');
+    workBadge.textContent = pending ? String(pending) : '';
+    workBadge.classList.toggle('show', pending > 0);
+
+    var chatBadge = $('[data-tab-count="chat"]');
+    chatBadge.textContent = S.chatUnread ? String(S.chatUnread > 99 ? '99+' : S.chatUnread) : '';
+    chatBadge.classList.toggle('show', S.chatUnread > 0);
   }
 
   /* ── 인증 ────────────────────────────────────────────── */
@@ -263,6 +365,7 @@
       showApp();
       setLockMsg('');
       await refresh(true);
+      loadActiveTab(true);
     } catch (err) {
       S.pin = '';
       storageDel(KEY.pin);
@@ -287,27 +390,33 @@
     storageDel(KEY.pin);
   }
 
-  function requireReauth() {
-    clearPin();
+  function resetData() {
     S.tasks = [];
     S.prev = new Map();
     S.fresh = new Map();
+    S.chat = [];
+    S.chatUnread = 0;
+    S.chatSeenId = '';
+    S.conn = 'idle';
+    S.lastSync = null;
+  }
+
+  function requireReauth() {
+    clearPin();
+    resetData();
     showLock('PIN이 맞지 않아요. 다시 입력해 주세요.', 'error');
   }
 
   function doLogout() {
     clearPin();
-    S.tasks = [];
-    S.prev = new Map();
-    S.fresh = new Map();
+    resetData();
     S.openResults = new Set();
-    S.conn = 'idle';
-    S.lastSync = null;
+    S.commits = [];
     if (el.dialog.open) el.dialog.close();
     showLock('로그아웃했어요. PIN을 다시 입력해 주세요.', 'ok');
   }
 
-  /* ── 새로고침 ─────────────────────────────────────────── */
+  /* ── 새로고침 (작업) ──────────────────────────────────── */
   async function refresh(silent) {
     if (S.loading || S.view !== 'app') return;
     S.loading = true;
@@ -361,7 +470,9 @@
     stopTimer();
     if (!S.auto) return;
     S.timer = window.setInterval(function () {
-      if (document.visibilityState === 'visible') refresh(true);
+      if (document.visibilityState !== 'visible') return;
+      if (S.tab === 'work') refresh(true);
+      else if (S.tab === 'chat') refreshChat(true);
     }, S.interval);
   }
 
@@ -370,7 +481,7 @@
     S.timer = 0;
   }
 
-  /* ── 보내기 · 지우기 · 복사 ───────────────────────────── */
+  /* ── 보내기 · 지우기 · 복사 (작업) ────────────────────── */
   async function sendTask() {
     var text = el.input.value.trim();
     if (!text || S.sending || S.view !== 'app') return;
@@ -382,7 +493,7 @@
         body: { target: S.target, task: text, category: S.category }
       });
       el.input.value = '';
-      autoGrow();
+      autoGrow(el.input);
       if (data.task) {
         S.tasks = [data.task].concat(S.tasks);
         S.prev.set(data.task.id, data.task);
@@ -395,9 +506,7 @@
       renderAll();
       toast(TARGET_LABEL[S.target] + '에게 맡겼어요');
       var card = data.task ? el.list.querySelector('[data-id="' + data.task.id + '"]') : null;
-      if (card && card.scrollIntoView) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
       if (err.status === 401) {
         requireReauth();
@@ -462,11 +571,12 @@
     }
   }
 
-  /* ── 그리기 ──────────────────────────────────────────── */
+  /* ── 그리기 (작업) ───────────────────────────────────── */
   function renderAll() {
     renderConn();
     renderFilters();
     renderList();
+    renderTabBadges();
   }
 
   function renderConn() {
@@ -493,7 +603,7 @@
 
   function counts() {
     var byStatus = { all: S.tasks.length, pending: 0, running: 0, done: 0, failed: 0 };
-    var byTarget = { all: S.tasks.length, blue: 0, red: 0 };
+    var byTarget = { all: S.tasks.length, blue: 0, red: 0, claude: 0 };
     S.tasks.forEach(function (t) {
       if (byStatus[t.status] != null) byStatus[t.status] += 1;
       if (byTarget[t.target] != null) byTarget[t.target] += 1;
@@ -503,21 +613,21 @@
 
   function renderFilters() {
     var c = counts();
-    el.targetTabs.querySelectorAll('[data-ft]').forEach(function (btn) {
+    $$('[data-ft]', el.targetFilters).forEach(function (btn) {
       var on = btn.getAttribute('data-ft') === S.ft;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      var badge = btn.querySelector('.tcount');
+      var badge = btn.querySelector('.ccount');
       var n = c.target[btn.getAttribute('data-ft')] || 0;
-      badge.textContent = n ? String(n) : '';
+      if (badge) badge.textContent = n ? String(n) : '';
     });
-    el.statusFilters.querySelectorAll('[data-fs]').forEach(function (btn) {
+    $$('[data-fs]', el.statusFilters).forEach(function (btn) {
       var on = btn.getAttribute('data-fs') === S.fs;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       var badge = btn.querySelector('.ccount');
       var n = c.status[btn.getAttribute('data-fs')] || 0;
-      badge.textContent = n ? String(n) : '';
+      if (badge) badge.textContent = n ? String(n) : '';
     });
   }
 
@@ -554,7 +664,7 @@
         ? '연결되면 자동으로 다시 시도해요. 위의 다시 시도 버튼을 눌러도 돼요.'
         : isFiltered
           ? '필터를 전체로 바꿔 보세요.'
-          : '위 입력창에서 젤리를 골라 첫 작업을 맡겨 보세요.';
+          : '위 입력창에서 담당을 골라 첫 작업을 맡겨 보세요.';
     }
 
     el.list.textContent = '';
@@ -578,14 +688,14 @@
   }
 
   function buildCard(task) {
+    var target = TARGET_LABEL[task.target] ? task.target : 'blue';
     var card = make('article', 'task');
     card.dataset.id = task.id;
-    card.dataset.target = task.target === 'red' ? 'red' : 'blue';
+    card.dataset.target = target;
     if ((S.fresh.get(task.id) || 0) > Date.now()) card.classList.add('fresh');
 
     var head = make('div', 'task-head');
-    head.appendChild(make('span', 'who who-' + (task.target === 'red' ? 'red' : 'blue'),
-      (task.target === 'red' ? '🔴' : '🔵') + ' ' + TARGET_LABEL[task.target === 'red' ? 'red' : 'blue']));
+    head.appendChild(make('span', 'who who-' + target, TARGET_EMOJI[target] + ' ' + TARGET_LABEL[target]));
 
     var badge = make('span', 'badge badge-' + (STATUS_LABEL[task.status] ? task.status : 'pending'));
     if (task.status === 'running') badge.appendChild(make('span', 'pulse'));
@@ -628,7 +738,7 @@
       dots.appendChild(make('i'));
       dots.appendChild(make('i'));
       wait.appendChild(dots);
-      wait.appendChild(document.createTextNode(task.status === 'running' ? '젤리가 작업하고 있어요' : '아직 확인하지 않았어요'));
+      wait.appendChild(document.createTextNode(task.status === 'running' ? '작업하고 있어요' : '아직 확인하지 않았어요'));
       card.appendChild(wait);
     }
 
@@ -669,10 +779,11 @@
     return card;
   }
 
-  /* ── 입력 · 필터 동작 ─────────────────────────────────── */
-  function autoGrow() {
-    el.input.style.height = 'auto';
-    el.input.style.height = Math.min(el.input.scrollHeight, 160) + 'px';
+  /* ── 입력 · 필터 동작 (작업) ──────────────────────────── */
+  function autoGrow(node) {
+    if (!node) return;
+    node.style.height = 'auto';
+    node.style.height = Math.min(node.scrollHeight, 160) + 'px';
   }
 
   function updateSendButton() {
@@ -682,8 +793,8 @@
   }
 
   function setTarget(target) {
-    S.target = target === 'red' ? 'red' : 'blue';
-    el.targetSeg.querySelectorAll('[data-target]').forEach(function (btn) {
+    S.target = TARGETS.indexOf(target) >= 0 ? target : 'blue';
+    $$('[data-target]', el.targetSeg).forEach(function (btn) {
       var on = btn.getAttribute('data-target') === S.target;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -693,7 +804,7 @@
 
   function setCategory(category) {
     S.category = CATEGORIES.indexOf(category) >= 0 ? category : 'general';
-    el.catRow.querySelectorAll('[data-cat]').forEach(function (btn) {
+    $$('[data-cat]', el.catRow).forEach(function (btn) {
       var on = btn.getAttribute('data-cat') === S.category;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -701,7 +812,7 @@
   }
 
   function setFilterTarget(value) {
-    S.ft = ['all', 'blue', 'red'].indexOf(value) >= 0 ? value : 'all';
+    S.ft = ['all'].concat(TARGETS).indexOf(value) >= 0 ? value : 'all';
     renderFilters();
     renderList();
   }
@@ -725,6 +836,357 @@
     void node.offsetWidth;
     node.classList.add('shake');
     window.setTimeout(function () { node.classList.remove('shake'); }, 500);
+  }
+
+  /* ── 공유 대화방 ──────────────────────────────────────── */
+  function isNearBottom() {
+    return (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 160);
+  }
+
+  function maybeScrollChat(force) {
+    if (S.tab !== 'chat') return;
+    if (!force && !isNearBottom()) return;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: force ? 'smooth' : 'auto' });
+  }
+
+  async function refreshChat(silent) {
+    if (S.chatLoading || S.view !== 'app') return;
+    S.chatLoading = true;
+    if (!silent) {
+      S.chatState = 'loading';
+      renderChatState();
+      if (!S.chat.length) renderChat();
+    }
+    var stick = isNearBottom();
+    try {
+      var data = await request('/chat?limit=100');
+      setChat(Array.isArray(data.messages) ? data.messages : [], stick);
+      S.chatState = 'online';
+    } catch (err) {
+      if (err.status === 401) { requireReauth(); return; }
+      S.chatState = 'error';
+    } finally {
+      S.chatLoading = false;
+      renderChatState();
+      renderChat();
+      if (S.tab === 'chat' && (stick || !silent)) maybeScrollChat();
+    }
+  }
+
+  function setChat(messages, stick) {
+    var newest = messages.length ? messages[messages.length - 1] : null;
+    var newestId = newest ? newest.id : '';
+    if (!S.chatSeenId) S.chatSeenId = newestId;
+    if (S.tab !== 'chat' && newestId && newestId !== S.chatSeenId) {
+      var known = {};
+      S.chat.forEach(function (m) { known[m.id] = true; });
+      var added = messages.filter(function (m) { return !known[m.id]; }).length;
+      if (added) S.chatUnread += added;
+    }
+    if (S.tab === 'chat') S.chatSeenId = newestId;
+    S.chat = messages;
+    renderTabBadges();
+  }
+
+  function renderChatState() {
+    var map = {
+      idle: ['대기', 'idle'],
+      loading: ['확인 중', 'loading'],
+      online: ['연결됨', 'online'],
+      error: ['끊김', 'error']
+    };
+    var m = map[S.chatState] || map.idle;
+    el.chatLive.dataset.state = m[1];
+    el.chatLive.querySelector('span').textContent = m[0];
+  }
+
+  function renderChat() {
+    el.chatCount.textContent = S.chat.length + '개';
+    el.chatEmpty.hidden = S.chat.length > 0 || S.chatState === 'loading';
+    el.chatList.hidden = S.chat.length === 0;
+
+    if (!S.chat.length) {
+      el.chatList.textContent = '';
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    S.chat.forEach(function (msg) { frag.appendChild(buildMessage(msg)); });
+    el.chatList.textContent = '';
+    el.chatList.appendChild(frag);
+  }
+
+  function buildMessage(msg) {
+    var sender = SENDER_LABEL[msg.sender] ? msg.sender : 'chanwoo';
+    var row = make('article', 'msg');
+    row.dataset.sender = sender;
+    row.dataset.id = msg.id;
+
+    row.appendChild(make('div', 'msg-av', SENDER_AVATAR[sender] || '·'));
+
+    var body = make('div', 'msg-body');
+    var head = make('div', 'msg-head');
+    head.appendChild(make('span', 'msg-name', SENDER_LABEL[sender]));
+    var time = make('time', 'msg-time', timeLabel(msg.createdAt));
+    time.dateTime = msg.createdAt || '';
+    time.title = fullLabel(msg.createdAt);
+    head.appendChild(time);
+
+    var del = make('button', 'msg-del');
+    del.type = 'button';
+    del.dataset.action = 'delete-chat';
+    del.setAttribute('aria-label', '이 메시지 지우기');
+    del.title = '지우기';
+    del.appendChild(svgIcon(['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'], 13));
+    body.appendChild(head);
+    row.appendChild(body);
+    head.appendChild(del);
+
+    var text = make('div', 'msg-text');
+    appendRich(text, msg.text);
+    body.appendChild(text);
+    return row;
+  }
+
+  function insertMention(who) {
+    var label = MENTION_LABEL[who] || '';
+    if (!label) return;
+    var node = el.chatInput;
+    var start = node.selectionStart != null ? node.selectionStart : node.value.length;
+    var end = node.selectionEnd != null ? node.selectionEnd : node.value.length;
+    var before = node.value.slice(0, start);
+    var after = node.value.slice(end);
+    var needSpace = before.length > 0 && !/\s$/.test(before);
+    var insert = (needSpace ? ' ' : '') + label + ' ';
+    node.value = before + insert + after;
+    var pos = (before + insert).length;
+    try { node.focus(); node.setSelectionRange(pos, pos); } catch (e) { /* 무시 */ }
+    updateChatSend();
+    autoGrow(node);
+  }
+
+  function updateChatSend() {
+    el.chatSend.disabled = S.chatSending || !el.chatInput.value.trim();
+    el.chatSend.classList.toggle('sending', S.chatSending);
+  }
+
+  function extractMentions(text) {
+    var out = [];
+    MENTION_RE.lastIndex = 0;
+    var m;
+    while ((m = MENTION_RE.exec(text)) !== null) {
+      var who = m[1] === '클로드' ? 'claude' : m[1] === '레드젤리' ? 'red' : m[1] === '블루젤리' ? 'blue' : 'chanwoo';
+      if (out.indexOf(who) < 0) out.push(who);
+    }
+    return out;
+  }
+
+  async function sendChat(event) {
+    if (event) event.preventDefault();
+    var text = el.chatInput.value.trim();
+    if (!text || S.chatSending || S.view !== 'app') return;
+    S.chatSending = true;
+    updateChatSend();
+    try {
+      var data = await request('/chat', {
+        method: 'POST',
+        body: { sender: 'chanwoo', text: text, mentions: extractMentions(text) }
+      });
+      el.chatInput.value = '';
+      autoGrow(el.chatInput);
+      if (data.message) {
+        S.chat = S.chat.concat([data.message]);
+        S.chatSeenId = data.message.id;
+      }
+      S.chatState = 'online';
+      renderChatState();
+      renderChat();
+      renderTabBadges();
+      maybeScrollChat(true);
+    } catch (err) {
+      if (err.status === 401) { requireReauth(); return; }
+      toast(err.status === 0 ? '서버에 연결할 수 없어요.' : '메시지를 보내지 못했어요.', true);
+    } finally {
+      S.chatSending = false;
+      updateChatSend();
+      try { el.chatInput.focus(); } catch (e) { /* 무시 */ }
+    }
+  }
+
+  async function deleteChat(id) {
+    var msg = S.chat.filter(function (m) { return m.id === id; })[0];
+    if (!msg) return;
+    var ok = window.confirm('이 메시지를 대화방에서 지울까요?\n되돌릴 수 없어요.');
+    if (!ok) return;
+    try {
+      await request('/chat/' + encodeURIComponent(id), { method: 'DELETE' });
+    } catch (err) {
+      if (err.status !== 404) {
+        toast('지우지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
+        return;
+      }
+    }
+    S.chat = S.chat.filter(function (m) { return m.id !== id; });
+    renderChat();
+    toast('지웠어요');
+  }
+
+  function toggleGuide() {
+    var open = el.chatGuide.hidden;
+    el.chatGuide.hidden = !open;
+    el.toggleGuide.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  /* ── 커밋 로그 ────────────────────────────────────────── */
+  async function fetchJson(url) {
+    var res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+    if (!res.ok) throw new Error('http_' + res.status);
+    return res.json();
+  }
+
+  function parseWorklog(text) {
+    var entries = [];
+    var lines = String(text || '').split('\n');
+    var cur = null;
+    lines.forEach(function (line) {
+      var m = /^###\s+(\d{4}-\d{2}-\d{2} [0-9:]{4,5})\s+·\s+([0-9a-f]{7,40})\s+·\s+(.+?)\s*$/.exec(line);
+      if (m) {
+        cur = { when: m[1], short: m[2].slice(0, 7), sha: m[2], author: m[3], subject: '', files: [] };
+        entries.push(cur);
+        return;
+      }
+      if (!cur) return;
+      var f = /^-\s+`(.+)`\s*$/.exec(line);
+      if (f) { cur.files.push(f[1]); return; }
+      if (!cur.subject && line.trim() && !/^<!--/.test(line.trim())) cur.subject = line.trim();
+    });
+    return entries;
+  }
+
+  async function loadCommits() {
+    if (S.commitsLoading) return;
+    S.commitsLoading = true;
+    el.commitsSkeleton.hidden = false;
+    el.commitsEmpty.hidden = true;
+    el.commitsSource.textContent = '불러오는 중';
+
+    var api = null;
+    var log = null;
+    var results = await Promise.all([
+      fetchJson(COMMITS_API).catch(function () { return null; }),
+      fetch(WORKLOG_URL + '?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.text() : null; })
+        .then(function (t) { return t ? parseWorklog(t) : null; })
+        .catch(function () { return null; })
+    ]);
+    api = results[0];
+    log = results[1];
+
+    var byHash = {};
+    (log || []).forEach(function (e) { byHash[e.short] = e; });
+
+    var list = [];
+    if (Array.isArray(api) && api.length) {
+      list = api.map(function (c) {
+        var short = String(c.sha || '').slice(0, 7);
+        var extra = byHash[short] || {};
+        return {
+          short: short,
+          sha: c.sha,
+          when: (c.commit && c.commit.author && c.commit.author.date) || '',
+          author: (c.commit && c.commit.author && c.commit.author.name) || extra.author || '',
+          subject: String((c.commit && c.commit.message) || extra.subject || '').split('\n')[0],
+          url: c.html_url || ('https://github.com/CHANEWW/chaneww.github.io/commit/' + c.sha),
+          files: extra.files || []
+        };
+      });
+      S.commitsLabel = log ? 'GitHub + WORKLOG.md' : 'GitHub API';
+    } else if (log && log.length) {
+      list = log.slice(0, 20).map(function (e) {
+        return {
+          short: e.short,
+          sha: e.sha,
+          when: e.when,
+          author: e.author,
+          subject: e.subject,
+          url: 'https://github.com/CHANEWW/chaneww.github.io/commit/' + e.sha,
+          files: e.files,
+          stamp: e.when
+        };
+      });
+      S.commitsLabel = 'WORKLOG.md';
+    } else {
+      S.commitsLabel = '불러오지 못함';
+    }
+
+    S.commits = list;
+    S.commitsState = list.length ? 'ok' : 'error';
+    S.commitsAt = new Date();
+    S.commitsLoading = false;
+    el.commitsSkeleton.hidden = true;
+    renderCommits();
+  }
+
+  function commitWhen(item) {
+    if (item.stamp) return item.stamp + ' KST';
+    var d = dateOf(item.when);
+    if (!d) return '';
+    var now = new Date();
+    var sameDay = d.toDateString() === now.toDateString();
+    var opts = { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' };
+    if (!sameDay) {
+      opts.month = 'numeric';
+      opts.day = 'numeric';
+    }
+    return d.toLocaleString('ko-KR', opts);
+  }
+
+  function renderCommits() {
+    el.commitsList.textContent = '';
+    var empty = !S.commits.length;
+    el.commitsEmpty.hidden = !(empty && S.commitsState === 'error');
+    el.commitsList.hidden = empty;
+    if (empty) {
+      el.commitsSource.textContent = S.commitsLabel || '아직 없음';
+      return;
+    }
+
+    var frag = document.createDocumentFragment();
+    S.commits.forEach(function (c) {
+      var card = make('article', 'commit');
+      var top = make('div', 'commit-top');
+
+      var hash = document.createElement('a');
+      hash.className = 'commit-hash';
+      hash.href = c.url || '#';
+      hash.target = '_blank';
+      hash.rel = 'noopener noreferrer';
+      hash.textContent = c.short;
+      hash.title = 'GitHub에서 이 커밋 보기';
+      top.appendChild(hash);
+
+      if (c.author) top.appendChild(make('span', 'commit-who', c.author));
+      var when = make('span', 'commit-when', commitWhen(c));
+      top.appendChild(when);
+      card.appendChild(top);
+
+      card.appendChild(make('p', 'commit-subject', c.subject || '(메시지 없음)'));
+
+      if (c.files && c.files.length) {
+        var files = make('div', 'commit-files');
+        c.files.slice(0, 8).forEach(function (f) {
+          var chip = make('span', 'file-chip', f);
+          chip.title = f;
+          files.appendChild(chip);
+        });
+        if (c.files.length > 8) files.appendChild(make('span', 'file-chip more', '+' + (c.files.length - 8)));
+        card.appendChild(files);
+      }
+      frag.appendChild(card);
+    });
+    el.commitsList.appendChild(frag);
+
+    var stamp = S.commitsAt ? timeLabel(S.commitsAt.toISOString()) : '';
+    el.commitsSource.textContent = (S.commitsLabel || '') + (stamp ? ' · ' + stamp + ' 기준' : '');
   }
 
   /* ── 설정 ────────────────────────────────────────────── */
@@ -765,11 +1227,8 @@
     storageSet(KEY.interval, String(S.interval));
     closeSettings();
     startTimer();
-    if (changed) {
-      verifyConnection();
-    } else {
-      refresh(false);
-    }
+    if (changed) verifyConnection();
+    else refresh(false);
     toast('설정을 저장했어요');
   }
 
@@ -779,6 +1238,7 @@
     try {
       await request('/auth', { method: 'POST', body: { pin: S.pin } });
       await refresh(true);
+      loadActiveTab(true);
     } catch (err) {
       if (err.status === 401) requireReauth();
       else {
@@ -790,10 +1250,32 @@
   }
 
   /* ── 이벤트 ──────────────────────────────────────────── */
+  function hideFabIfNeeded() {
+    el.fab.hidden = true;
+  }
+
   function bindEvents() {
     el.lockForm.addEventListener('submit', submitPin);
 
-    el.refresh.addEventListener('click', function () { refresh(false); });
+    el.tabbar.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-tab]');
+      if (btn) setTab(btn.getAttribute('data-tab'));
+    });
+    el.tabbar.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var i = TABS.indexOf(S.tab) + (e.key === 'ArrowRight' ? 1 : -1);
+      if (i < 0) i = TABS.length - 1;
+      if (i >= TABS.length) i = 0;
+      setTab(TABS[i]);
+      var next = $('#tab-' + TABS[i]);
+      if (next) next.focus();
+    });
+
+    el.refresh.addEventListener('click', function () {
+      if (S.tab === 'chat') refreshChat(false);
+      else if (S.tab === 'commits') loadCommits();
+      else refresh(false);
+    });
     el.logout.addEventListener('click', function () {
       if (window.confirm('로그아웃할까요? 저장된 PIN을 이 기기에서 지워요.')) doLogout();
     });
@@ -807,7 +1289,7 @@
       if (e.target === el.dialog) closeSettings();
     });
 
-    el.targetTabs.addEventListener('click', function (e) {
+    el.targetFilters.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-ft]');
       if (btn) setFilterTarget(btn.getAttribute('data-ft'));
     });
@@ -825,7 +1307,7 @@
     });
 
     el.input.addEventListener('input', function () {
-      autoGrow();
+      autoGrow(el.input);
       updateSendButton();
     });
     el.input.addEventListener('keydown', function (e) {
@@ -835,7 +1317,10 @@
     });
     el.send.addEventListener('click', sendTask);
 
-    el.bannerRetry.addEventListener('click', function () { refresh(false); });
+    el.bannerRetry.addEventListener('click', function () {
+      if (S.tab === 'chat') refreshChat(false);
+      else refresh(false);
+    });
 
     el.list.addEventListener('click', function (e) {
       var del = e.target.closest('[data-action="delete"]');
@@ -851,21 +1336,56 @@
       }
     });
 
+    /* 대화방 */
+    el.mentionRow.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-mention]');
+      if (btn) insertMention(btn.getAttribute('data-mention'));
+    });
+    el.chatInput.addEventListener('input', function () {
+      autoGrow(el.chatInput);
+      updateChatSend();
+    });
+    el.chatInput.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      sendChat();
+    });
+    el.chatForm.addEventListener('submit', sendChat);
+    el.toggleGuide.addEventListener('click', toggleGuide);
+    el.chatList.addEventListener('click', function (e) {
+      var del = e.target.closest('[data-action="delete-chat"]');
+      if (del) {
+        var msg = del.closest('.msg');
+        if (msg) deleteChat(msg.dataset.id);
+      }
+    });
+
+    /* 커밋 로그 */
+    el.commitsRefresh.addEventListener('click', loadCommits);
+
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && S.view === 'app') refresh(true);
+      if (document.visibilityState !== 'visible' || S.view !== 'app') return;
+      if (S.tab === 'work') refresh(true);
+      else if (S.tab === 'chat') refreshChat(true);
     });
     window.addEventListener('online', function () {
-      if (S.view === 'app') refresh(true);
+      if (S.view === 'app') {
+        if (S.tab === 'chat') refreshChat(true);
+        else refresh(true);
+      }
       if (S.view === 'lock') setLockMsg('');
+    });
+    window.addEventListener('hashchange', function () {
+      var hash = (location.hash || '').replace('#', '');
+      if (S.view === 'app' && TABS.indexOf(hash) >= 0 && hash !== S.tab) setTab(hash);
     });
     window.addEventListener('scroll', function () {
       if (S.view !== 'app') return;
-      var show = window.scrollY > 420;
-      el.fab.hidden = !show;
+      el.fab.hidden = !(S.tab !== 'chat' && window.scrollY > 420);
     }, { passive: true });
     el.fab.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      window.setTimeout(function () { try { el.input.focus(); } catch (e) { /* 무시 */ } }, 240);
+      if (S.tab === 'work') window.setTimeout(function () { try { el.input.focus(); } catch (e) { /* 무시 */ } }, 240);
     });
   }
 
@@ -887,6 +1407,8 @@
     setTarget('blue');
     setCategory('general');
     updateSendButton();
+    updateChatSend();
+    renderChatState();
     registerServiceWorker();
 
     var pin = storageGet(KEY.pin);

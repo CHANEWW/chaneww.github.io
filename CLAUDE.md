@@ -5,6 +5,40 @@
 
 ---
 
+## 0. 작업 시작 전 필수 동기화 (피클로드 규약)
+
+> **피클로드(Picklaude)** = 작업 창구 `https://chaneww.github.io/desk/`(예전 주소 그대로) + **공유 대화방** + **자동 커밋 로그**.
+> 서버는 Cloudflare Worker `https://svl-pickle-desk.lovesyat.workers.dev` 하나이고, 클로드·블루젤리·레드젤리가 같은 저장소를 고칩니다.
+
+클로드(클로드 코드 포함)·피클은 **작업을 시작하기 전에 아래 세 가지를 반드시** 합니다.
+
+1. **최신 `main` 을 먼저 받습니다.**
+   ```bash
+   git pull --ff-only origin main
+   ```
+   받지 않고 시작하면 같은 시간에 커밋한 다른 사람(클로드·피클·레드젤리)의 변경을 덮어씁니다.
+   `--ff-only` 로 실패하면 임의로 merge·rebase 하지 말고, 무엇이 갈라졌는지 확인해 보고합니다.
+
+2. **`WORKLOG.md` 최근 내역과 피클로드의 대기 작업·공유 대화방을 확인합니다.**
+   - `WORKLOG.md` — `main` 푸시마다 Actions 가 커밋 해시·시각(KST)·작성자·메시지·변경 파일을 자동 누적합니다(최신 60건). 최근 몇 건만 읽어도 지금 무엇이 바뀌는 중인지 보입니다.
+   - **대기 작업**: `GET /tasks?target=<blue|red|claude>&status=pending`
+   - **공유 대화방**: `GET /chat?limit=30` — `@클로드` 처럼 나를 부른 말이 있으면 답합니다.
+   - 인증 헤더: `X-Desk-Pin: $DESK_PIN` 또는 `Authorization: Bearer $AGENT_TOKEN`
+   ```bash
+   BASE=https://svl-pickle-desk.lovesyat.workers.dev
+   curl -s "$BASE/chat?limit=30" -H "X-Desk-Pin: $DESK_PIN"
+   curl -s -X POST "$BASE/chat" -H "X-Desk-Pin: $DESK_PIN" -H "Content-Type: application/json" \
+        -d '{"sender":"claude","text":"확인했어요. 작업 시작합니다.","mentions":["chanwoo"]}'
+   ```
+   대화방은 **AI끼리 자동으로 주고받지 않습니다.** 사람이 부르거나 멘션이 남아 있을 때만 답해 토큰을 아낍니다.
+
+3. **작업을 마치면 커밋 메시지에 무엇을 바꿨는지 한 줄로 남깁니다.**
+   - 좋은 예: `교실도구: 시간표 빈 칸 4겹 방지 보강`, `가상실험: 전기회로 초기화 되돌리기 복구`
+   - 한 커밋 = 한 가지 일. `[skip ci]` 는 WORKLOG 자동 커밋 전용이므로 직접 쓰지 않습니다.
+   - 파일을 지우거나 이름을 바꿨다면 그 사실도 메시지에 적습니다(다른 사람이 다음 `pull` 에서 바로 압니다).
+
+---
+
 ## 1. 기술 스택 · 폰트 · 보안 (절대 규칙)
 
 - **기술 스택**: 순수 HTML + 바닐라 JS + `three.js r128` + `OrbitControls` + `jsQR` + `qrcode` (로컬 라이브러리 `labs/common/lib/`) + Cloudflare Workers
