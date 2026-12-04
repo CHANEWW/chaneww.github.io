@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:56 · 7d09a94 · CHANEWW
+시작페이지: 홈 화면 앱 설치용 서비스 워커 추가와 보조 글자 대비 조정
+- `start/index.html`
+- `start/sw.js`
+
 ### 2026-12-04 23:53 · 1efc104 · CHANEWW
 시작페이지: 메모 카드 클래스 충돌로 카드 여백이 줄던 문제 수정
 - `start/index.html`
