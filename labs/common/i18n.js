@@ -622,7 +622,9 @@ Object.assign(window.SVL_I18N_DICT, {
         /* SVG(QR 코드 그림 등)의 aria-label·title도 번역한다. 글자 노드는 건드리지 않는다 */
         var inSvg = false;
         try { inSvg = !!(el.ownerSVGElement || (self === 'svg')); } catch (e) {}
-        if (!inSvg && self !== 'textarea' && self !== 'input' && skipped(el)) return;
+        /* [data-svl-skip] 를 단 입력·텍스트영역은 번역하지 않는다(학생 답·생성 문항 보호).
+           나머지 input/textarea 는 placeholder·title 번역을 위해 그대로 둔다. */
+        if (!inSvg && skipped(el)) return;
         if (el.id === 'svlCodeSrc') return;
         var st = attrState.get(el) || {};
         for (var i = 0; i < ATTRS.length; i++) {

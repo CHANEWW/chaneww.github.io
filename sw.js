@@ -34,6 +34,7 @@ var PRECACHE = [
     '/labs/common/live-weather.js',
     '/labs/common/haptics.js',
     '/labs/common/work-tool.js',
+    '/labs/common/i18n_webapp3.js',
     '/labs/common/work-tool.css',
     '/labs/common/lib/qrcode.min.js',
     '/labs/common/lib/jsQR.js',
