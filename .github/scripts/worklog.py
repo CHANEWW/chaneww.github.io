@@ -2,8 +2,9 @@
 """WORKLOG.md 자동 누적 — .github/workflows/worklog.yml 과 같은 로직의 로컬판.
 
 쓰임:
-  python3 tools/worklog.py            # 지금 HEAD 커밋을 맨 위에 더한다(이미 있으면 건너뜀)
-  python3 tools/worklog.py --init 10  # 최근 10건으로 새로 만든다(로컬 1회용)
+  python3 .github/scripts/worklog.py                 # 지금 HEAD 커밋을 맨 위에 더한다(이미 있으면 건너뜀)
+  python3 .github/scripts/worklog.py --rev <해시>    # 특정 커밋을 더한다(예전 커밋 메꾸기)
+  python3 .github/scripts/worklog.py --init 10       # 최근 10건으로 새로 만든다(처음 한 번)
 """
 import os
 import re
@@ -61,11 +62,15 @@ def write(path, head, entries):
 
 def main():
     os.environ['TZ'] = 'Asia/Seoul'
-    path = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'WORKLOG.md'
+    args = [a for a in sys.argv[1:]]
+    path = 'WORKLOG.md'
 
-    if '--init' in sys.argv:
-        idx = sys.argv.index('--init')
-        count = int(sys.argv[idx + 1]) if len(sys.argv) > idx + 1 else 10
+    if '--path' in args:
+        path = args[args.index('--path') + 1]
+
+    if '--init' in args:
+        idx = args.index('--init')
+        count = int(args[idx + 1]) if len(args) > idx + 1 else 10
         revs = git('log', f'-n{count}', '--pretty=%H').split()
         entries = [entry_for(r)[1] for r in revs]
         head = HEADER.rstrip('\n')
@@ -73,9 +78,13 @@ def main():
         print(f'init {len(entries)} entries -> {path}')
         return
 
+    rev = 'HEAD'
+    if '--rev' in args:
+        rev = args[args.index('--rev') + 1]
+
     existing = open(path, encoding='utf-8').read() if os.path.exists(path) else HEADER
     head, entries = split_entries(existing)
-    short, entry = entry_for('HEAD')
+    short, entry = entry_for(rev)
     if any(f'· {short} ·' in e.splitlines()[0] for e in entries):
         print(f'already logged {short}')
         return

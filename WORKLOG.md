@@ -6,6 +6,40 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 22:52 · ca8ba0e · PARK
+Add GitHub Actions workflow for worklog updates
+- `.github/workflows/worklog.yml`
+
+### 2026-12-04 22:51 · 9e34704 · CHANEWW
+피클로드 아이콘 최종본 적용 (피클 마스코트 + 로봇, icon 256·192·512·apple-touch, SW 캐시 v3)
+- `desk/apple-touch-icon.png`
+- `desk/icon-192.png`
+- `desk/icon-512.png`
+- `desk/icon.png`
+- `desk/sw.js`
+
+### 2026-12-04 22:48 · 1e5d487 · CHANEWW
+피클로드 아이콘을 피클 무늬 최종본으로 교체 (icon.png 256 · 192 · 512 · apple-touch, SW 캐시 v2)
+- `desk/apple-touch-icon.png`
+- `desk/icon-192.png`
+- `desk/icon-512.png`
+- `desk/icon.png`
+- `desk/index.html`
+- `desk/manifest.webmanifest`
+- `desk/sw.js`
+
+### 2026-12-04 22:47 · f5b54ef · CHANEWW
+피클로드(Picklaude) 리뉴얼: 탭 3개(작업 창구·공유 대화방·커밋 로그)·새 아이콘·WORKLOG 자동 누적
+- `.github/scripts/worklog.py`
+- `CLAUDE.md`
+- `WORKLOG.md`
+- `desk/README.md`
+- `desk/app.js`
+- `desk/apple-touch-icon.png`
+- `desk/icon-192.png`
+- `desk/icon-512.png`
+- … 외 7개 파일
+
 ### 2026-12-04 22:53 · 8eb5de4 · CHANEWW
 커밋 로그: WORKLOG.md에 없는 커밋은 GitHub API로 변경 파일 보완(6시간 캐시)
 - `desk/app.js`
