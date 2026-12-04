@@ -78,7 +78,7 @@
     return [
     /* 캔버스 · 스포트라이트 */
     '.sd-canvas{position:fixed;left:0;top:0;z-index:2147482000;pointer-events:none;touch-action:none;display:block;-webkit-user-select:none;user-select:none}',
-    '.sd-ready .sd-canvas{cursor:crosshair}',
+    '.sd-ready .sd-canvas{pointer-events:auto;cursor:crosshair}',
     '.sd-ready[data-sd-tool="eraser"] .sd-canvas{cursor:cell}',
     '.sd-spot{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147481000;pointer-events:none;display:none;opacity:0;transition:opacity .18s ease}',
     '.sd-spot.on{display:block;opacity:1}',
