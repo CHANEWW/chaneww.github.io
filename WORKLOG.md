@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:13 · 832addb · CHANEWW
+Fix dictionary header wording after tool removal
+- `labs/common/i18n_webapp3.js`
+
 ### 2026-12-04 23:11 · 56d58b8 · CHANEWW
 Remove 3D concept board experiment and update catalog counts
 - `CLAUDE.md`
