@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 22:53 · 8eb5de4 · CHANEWW
+커밋 로그: WORKLOG.md에 없는 커밋은 GitHub API로 변경 파일 보완(6시간 캐시)
+- `desk/app.js`
+
 ### 2026-12-04 16:39 · 236c789 · CHANEWW
 사진 QR 퀴즈: OCR 결과의 빈 줄 정리
 - `class/photo_quiz.html`
