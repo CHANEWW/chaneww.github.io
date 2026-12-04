@@ -328,8 +328,10 @@
 
   function render() {
     if (!ctx) return;
+    /* 지우기는 변환 전(캔버스 픽셀) 좌표로 — 무대가 화면 위쪽에서 시작해도 남는 잔상이 없게 */
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, -cx0 * dpr, -cy0 * dpr);
-    ctx.clearRect(0, 0, cw, ch);
     var o = origin();
     if (!o) return;
     var s = store[st.key];
