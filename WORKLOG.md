@@ -6,6 +6,16 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:11 · 56d58b8 · CHANEWW
+Remove 3D concept board experiment and update catalog counts
+- `CLAUDE.md`
+- `README.md`
+- `class/concept_board_3d.html`
+- `class/concept_board_3d.webmanifest`
+- `index.html`
+- `index_3d.html`
+- `labs/common/i18n_webapp3.js`
+
 ### 2026-12-04 23:02 · fc10293 · CHANEWW
 공유 대화방: 입력창이 화면 아래에 자연스럽게 붙도록 높이 조정
 - `desk/styles.css`
