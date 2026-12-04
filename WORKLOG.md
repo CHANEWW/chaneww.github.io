@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:59 · ffa21e0 · CHANEWW
+시작페이지: 최근 작업에서 WORKLOG 자동 커밋을 빼고 실제 작업만 표시
+- `start/index.html`
+
 ### 2026-12-04 23:56 · 7d09a94 · CHANEWW
 시작페이지: 홈 화면 앱 설치용 서비스 워커 추가와 보조 글자 대비 조정
 - `start/index.html`
