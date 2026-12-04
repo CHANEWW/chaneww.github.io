@@ -1,0 +1,43 @@
+name: worklog
+
+# main 에 푸시될 때마다 WORKLOG.md 맨 위에 방금 커밋 한 건을 더합니다.
+# 자동 커밋에는 [skip ci] 를 붙여 같은 워크플로가 다시 돌지 않게 막습니다(무한 반복 방지).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: worklog-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && github.actor != 'github-actions[bot]'"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Append commit to WORKLOG.md
+        env:
+          TZ: Asia/Seoul
+        run: python3 .github/scripts/worklog.py WORKLOG.md
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- WORKLOG.md; then
+            echo "WORKLOG.md 변경 없음"
+            exit 0
+          fi
+          git add WORKLOG.md
+          git commit -m "chore: update WORKLOG.md [skip ci]"
+          git push origin HEAD:main
