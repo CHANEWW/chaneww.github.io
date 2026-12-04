@@ -903,7 +903,7 @@
   function renderChat() {
     el.chatCount.textContent = S.chat.length + '개';
     el.chatEmpty.hidden = S.chat.length > 0 || S.chatState === 'loading';
-    el.chatList.hidden = S.chat.length === 0;
+    el.chatList.hidden = false;
 
     if (!S.chat.length) {
       el.chatList.textContent = '';
