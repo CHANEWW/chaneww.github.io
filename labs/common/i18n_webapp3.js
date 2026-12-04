@@ -156,7 +156,7 @@ window.SVL_I18N_DICT = Object.assign(window.SVL_I18N_DICT || {}, {
   "모둠 토의": ["Group discussion", "グループ討議", "小组讨论", "Debate en grupo"],
   "정리 쓰기": ["Write a summary", "まとめを書く", "写总结", "Escribir un resumen"],
   "그림 비밀번호": ["Picture password", "絵パスワード", "图画密码", "Contraseña de dibujos"],
-  "그림": ["Picture", "絵", "图画", "Dibujo"]
+  "그림": ["Picture", "絵", "图画", "Dibujo"],
 
   /* ---------------- 3D 개념 보드 ---------------- */
   "개념 고르기": ["Choose a concept", "概念を選ぶ", "选择概念", "Elige un concepto"],
