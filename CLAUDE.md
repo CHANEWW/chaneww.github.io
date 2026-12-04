@@ -51,6 +51,7 @@
   - 교사 실명, 학생 명단·생일, API 키, PIN 평문을 HTML/JS 코드에 절대 직접 넣지 마세요.
   - 학생 데이터는 번호·초성 이니셜·생일(MM-DD)만 Worker(PIN 보호)에서 내려주고, 교사 실명은 Worker 내부 또는 FNV-1a 해시·교사 번호 매칭만 사용합니다.
   - 업무 탭 PIN(지정된 교사용 PIN)과 학급 PIN(반별 PIN)은 SHA-256/서버 검증을 거치며, 인증 페이지는 `?next=` 복귀를 유지합니다.
+  - **1초 전송함(`drop/`)**: 개인용 임시 보관함. PIN은 Worker Secret `DROP_PIN`에서만 확인하고, 화면은 인증 뒤 받은 토큰(SHA-256)만 저장합니다(기본 sessionStorage, 「이 기기에서 기억하기」만 localStorage). 링크·메모·파일은 KV(`DROP_KV`)에 보관 기간(1시간·24시간·7일)만큼만 두고 자동 삭제합니다. Worker 코드·배포 안내는 `docs/quick_drop_worker.js`·`docs/quick_drop_deploy.md`.
 
 ---
 
