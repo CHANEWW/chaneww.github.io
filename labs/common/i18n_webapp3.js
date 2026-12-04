@@ -142,6 +142,22 @@ window.SVL_I18N_DICT = Object.assign(window.SVL_I18N_DICT || {}, {
   "선생님이 알려 준 반 코드와": ["the class code from your teacher", "先生から聞いたクラスコードと", "老师告知的班级代码和", "el código de clase del docente y"],
   "배운 내용을 내 말로 한 줄씩 적어 보세요.": ["Write what you learned in your own words, one line at a time.", "学んだことを自分の言葉で一行ずつ書いてみましょう。", "用你自己的话一行一行写下学到的内容。", "Escribe con tus palabras lo que aprendiste, línea a línea."],
 
+  "📸 사진 → QR 복습 퀴즈": ["📸 Photo → QR Review Quiz", "📸 写真→QR復習クイズ", "📸 照片→QR复习测验", "📸 Foto → cuestionario QR"],
+  "🗝️ 그림 비밀번호 쪽지함": ["🗝️ Picture-Password Note Box", "🗝️ 絵パスワードのメモ箱", "🗝️ 图画密码便条箱", "🗝️ Buzón de notas con contraseña de dibujos"],
+  "← 번호 다시 고르기": ["← Pick another number", "← 番号を選び直す", "← 重新选择号码", "← Elegir otro número"],
+  "● 방 열기 전": ["● Room not opened", "●ルームを開く前", "● 房间未开启", "● Sala sin abrir"],
+  "● 응답 받는 중": ["● Taking answers", "●回答受付中", "● 正在收集回答", "● Recibiendo respuestas"],
+  "학습지를 만들고 방을 열면 학생 폰에 QR이 바로 뜹니다.": ["Build a worksheet and open the room to show a QR on student phones.", "学習カードを作ってルームを開くと、生徒のスマホにQRが出ます。", "制作学习任务并开启房间，学生手机上就会出现 QR。", "Crea una ficha y abre la sala: el QR aparece en los móviles."],
+  "본문": ["Text", "本文", "原文", "Texto"],
+  "오늘 배운 내용을 내 말로 한 문장으로 적어 보세요.": ["Write what you learned today in one sentence of your own.", "今日学んだことを自分の言葉で一文にまとめましょう。", "用一句话写下今天学到的内容。", "Escribe en una frase lo que aprendiste hoy."],
+  "오늘 스스로 해 본 것을 모두 골라요.": ["Choose everything you did yourself today.", "今日自分でやってみたことをすべて選びましょう。", "选出今天你自己做的所有事情。", "Elige todo lo que hiciste tú hoy."],
+  "실험하기": ["Do the experiment", "実験する", "做实验", "Hacer el experimento"],
+  "설명 듣기": ["Listen to the explanation", "説明を聞く", "听讲解", "Escuchar la explicación"],
+  "모둠 토의": ["Group discussion", "グループ討議", "小组讨论", "Debate en grupo"],
+  "정리 쓰기": ["Write a summary", "まとめを書く", "写总结", "Escribir un resumen"],
+  "그림 비밀번호": ["Picture password", "絵パスワード", "图画密码", "Contraseña de dibujos"],
+  "그림": ["Picture", "絵", "图画", "Dibujo"]
+
   /* ---------------- 3D 개념 보드 ---------------- */
   "개념 고르기": ["Choose a concept", "概念を選ぶ", "选择概念", "Elige un concepto"],
   "실시간 그래프": ["Live graph", "リアルタイムグラフ", "实时图像", "Gráfica en vivo"],
