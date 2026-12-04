@@ -208,7 +208,7 @@ body{font-family:'SeoulNamsanM','Apple SD Gothic Neo','Malgun Gothic','Noto Sans
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<script>
+<script data-gate>
 /* 업무 탭에서 PIN 인증을 마친 같은 탭에서만 연다. 직접 열면 work.html 로 보낸다. */
 (function(){try{if(sessionStorage.getItem('svl_work_unlocked')==='1'&&sessionStorage.getItem('svl_tt_pin'))return;}catch(e){}
 var here=location.pathname+location.search+location.hash;
@@ -222,7 +222,13 @@ location.replace('../work.html?next='+encodeURIComponent(here));})();
 <title>단원명 · 인터랙티브 수업 슬라이드</title>
 <link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
 <link rel="preload" href="https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<script src="slide_draw.js" defer></script>
+<script src="slide_enhance.js" defer></script>
+</head>
 ```
+
+- PIN 게이트 스크립트에는 **`data-gate` 표시를 꼭 달아 둡니다.** 온라인 배포본에서는 그대로 동작하고, 교사가 내려받는 HTML에서는 이 스크립트만 빼고 저장합니다(4.10).
+- 공용 스크립트는 `slide_draw.js`(판서·스포트라이트, 4.9)와 `slide_enhance.js`(순차 등장·스와이프 안전장치·HTML 다운로드, 4.10) **두 줄 모두** 넣습니다. 하나라도 빠지면 단계 등장이나 다운로드 버튼이 사라집니다.
 
 **(2) 상단 바** — 좌측 `← 수업` 캡슐 + 브랜드(단원명·차시), 우측 3버튼(효과음·전체 보기·전체 화면). 화살표는 **아래 패스 그대로**.
 
@@ -443,33 +449,46 @@ im.save('out.webp', 'WEBP', quality=82, method=6)
 ### 4.6 애니메이션 · 인터랙션 · 접근성
 
 ```css
-/* 순차 등장 — 0.09s 간격 */
+/* 단계 등장 — 한 번에 '짠' 나오지 않고, 넘길 때마다 하나씩 */
 [data-step]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .45s ease,transform .55s var(--ease)}
 [data-step].on{opacity:1;transform:none}
+[data-step]:not(.on){pointer-events:none}
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition-duration:.01ms!important}
-  [data-step]{opacity:1;transform:none}
+  [data-step]{opacity:1!important;transform:none!important}
 }
 ```
 
 ```js
+/* 덱의 goto() 안 — 순차 등장은 공용 모듈이 맡는다 */
 function reveal(slide) {
-  var steps = $$('[data-step]', slide);
-  if (reduced) { steps.forEach(function (el) { el.classList.add('on'); }); return; }
-  steps.forEach(function (el) { el.classList.remove('on'); });
-  steps.forEach(function (el, i) {
-    stepTimers.push(setTimeout(function () { el.classList.add('on'); }, 60 + i * 90));
-  });
+  if (window.SVLSteps) { window.SVLSteps.enter(slide); return; }
+  $$('[data-step]', slide).forEach(function (el) { el.classList.add('on'); });
+}
+
+/* next()/prev() 맨 앞 — 단계가 남아 있으면 장을 넘기지 않는다 */
+function next() { if (window.SVLSteps && window.SVLSteps.next()) return; if (idx < slides.length - 1) goto(idx + 1); }
+function prev() {
+  if (window.SVLSteps && window.SVLSteps.prev()) return;
+  if (idx > 0) { if (window.SVLSteps) window.SVLSteps.backward(); goto(idx - 1); }
 }
 ```
 
+- **단계 모델(2026-12-04 찬우님 지시)**: 장에 들어오면 **제목·배지·누를 것이 있는 상자(도입 퀴즈·가상실험 `iframe`)만 먼저** 보이고, 나머지 미니 박스(`.card`·`.step`·`.keybox`·`.rcard` 등)는 **다음(클릭·터치·`→`·`Space`·`PageDown`·다음 버튼) 한 번에 하나씩** 나타납니다. 다 나온 뒤 한 번 더 누르면 다음 장으로 넘어갑니다.
+  - 표지(`.cover`)·간지(`.section-slide`)는 그 장의 모든 요소를 처음부터 보여 줍니다.
+  - 바깥 상자 안에 `[data-step]`이 또 있으면 **바깥 상자와 함께** 나옵니다(그룹). 로드맵 칩처럼 `.road`·`.tags` 줄에 늘어선 단계는 **한 묶음**으로 펼칩니다.
+  - `이전`은 이번 장의 펼친 단계를 하나씩 되돌리고, 더 되돌릴 단계가 없으면 **이전 장으로 이동하며 그 장은 전부 펼친 채로** 들어갑니다. 전체 보기 썸네일·점 이동, `Home`/`End`도 '펼친 채로' 들어갑니다.
+  - `prefers-reduced-motion: reduce`에서는 모든 요소를 즉시 보여 줍니다(클릭을 요구하지 않음).
+  - `#overview`(전체 보기)는 썸네일 카드이므로 단계와 무관하며, 썸네일로 이동한 장은 전부 펼쳐집니다.
 - **장 전환**: `.slide{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translate3d(0,20px,0)}` → `.slide.active{opacity:1;visibility:visible;transform:none}` (0.42s / 0.52s). `goto()`에서 `clearTimeout` 후 30ms 뒤 `reveal()` 호출.
-- **이동 수단**(모두 유지):
-  - 빈 곳 클릭 → 다음 장. 단 `a,button,input,select,textarea,label,.opt,.seg,.askcard,.labwrap`는 제외, 글자 선택 중이면 넘기지 않음.
+- **이동 수단**(모두 유지, 모두 '단계 → 장' 순서):
+  - 빈 곳 클릭 → 다음. 단 `a,button,input,select,textarea,label,.opt,.seg,.askcard,.labwrap`는 제외, 글자 선택 중이면 넘기지 않음.
   - 키보드 `←` `→` `Space` `Home` `End` / `PageUp` `PageDown`. 입력·버튼 포커스 중에는 Space 무시.
-  - 스와이프: 가로 이동 55px 이상 + 세로의 1.4배 이상일 때만.
+  - 스와이프: **오른쪽에서 왼쪽 = 다음, 왼쪽에서 오른쪽 = 이전**. 가로 이동 55px 이상 + 세로의 1.4배 이상일 때만. 스와이프 처리기는 덱에 **하나만** 둡니다(공용 모듈은 스와이프를 새로 붙이지 않음 — 두 개면 한 번에 2장 넘어갑니다).
   - 휠: 한 번에 한 장, 620ms 스로틀, 슬라이드 내부가 스크롤 중이면 양보.
-- **접근성**: 아이콘 버튼 `aria-label`, 토글 `aria-expanded`, 퀴즈 결과 `aria-live="polite"`, 진행률 `role="progressbar"` + `aria-valuenow`, 포커스 링 `outline:3px solid #8CCBFA`.
+  - **넘김 방해 금지**: `iframe`·입력창·가로 스크롤 영역, 그리고 **판서 모드(`SlideDraw.isOpen()`)가 켜진 동안**에는 터치 스와이프·빈 곳 클릭이 장을 넘기지 않습니다(공용 모듈이 막습니다). 스포트라이트는 화면을 넘길 수 있도록 그대로 둡니다.
+- **버튼 상태**: 첫 장에서는 `이전` 비활성. 마지막 장이라도 **펼칠 단계가 남아 있으면 `다음`은 살아 있고**, 모두 펼친 뒤에만 비활성.
+- **접근성**: 아이콘 버튼 `aria-label`, 토글 `aria-expanded`, 퀴즈 결과 `aria-live="polite"`, 진행률 `role="progressbar"` + `aria-valuenow`, 포커스 링 `outline:3px solid #8CCBFA`. 다운로드 버튼도 `aria-label="HTML 다운로드"`·`title="HTML 다운로드"`.
 
 ### 4.7 완성 전 QA (필수)
 
@@ -482,6 +501,9 @@ function reveal(slide) {
 7. **넘김 4종**: 클릭/키보드/스와이프/버튼 모두 동작, 첫 장 `←` 비활성·마지막 장 `→` 비활성(글자 없이 화살표로 확인).
 8. **내용**: 원본 PPT의 핵심 개념·탐구가 빠짐없이 들어갔고, 한 장에 메시지가 2개 남지 않았는가. 장 수가 바뀌면 `class/lessons.html` 카드의 장 수 표기도 함께 고칩니다.
 9. **판서·스포트라이트(4.9)**: `D`로 판서가 켜지고 펜·형광펜·화살표·동그라미가 그려지며 지우개·`↩`·`🗑️`가 동작하는가. 장을 넘겼다 돌아오면 그 장 판서가 그대로이고 새 장은 깨끗한가. `S`로 스포트라이트가 켜지고 `Esc`로 꺼지는가. **꺼진 상태**에서 화면 클릭 넘김·`[data-step]`·`iframe` 가상실험 조작이 그대로 되는가.
+10. **순차 등장**: 장에 들어갔을 때 모든 미니 박스가 한 번에 나오지 않고(표지·간지 제외), 클릭·`→`·`Space`·`PageDown`·다음 버튼을 누를 때마다 **하나씩** 나타나는가. 다 나온 뒤 한 번 더 누르면 다음 장으로 넘어가는가. `←`로 이전 장에 오면 그 장이 **펼쳐진 채로** 보이는가.
+11. **스와이프**: (터치 에뮬레이션) 오른쪽→왼쪽 한 번에 **정확히 1장** 다음, 왼쪽→오른쪽 한 번에 정확히 1장 이전인가(2장 점프 0). `D` 판서 모드·`iframe` 안·가로 스크롤 표 안에서 스와이프해도 장이 넘어가지 않는가.
+12. **다운로드(4.10)**: 우측 상단 다운로드 버튼이 **그 덱의 상단 버튼과 같은 형태**인가(v2 18종은 `.iconbtn` 44px·모바일 40px 원형, 기존 6종은 원래 쓰던 `.ctl` 알약). 눌렀을 때 `.html`이 내려받히고, 그 파일을 **`file://`로 열어** ① `work.html` PIN 게이트로 튕기지 않고 ② 순차 등장·판서·효과음이 그대로 동작하며 ③ 콘솔 오류 0인가. 파일 안에 `location.replace('../work.html…')`·`svl-lessons-editor` 호출이 남아 있지 않은가.
 
 ```js
 /* 넘침 자동 점검 예시 (Playwright evaluate) */
@@ -635,6 +657,44 @@ min     = 기존 min 그대로           (390 모바일은 min이 잡혀 기존�
 - 판서·스포트라이트를 **자동으로 켜지게** 만들지 마세요(수업 시작 화면은 항상 깨끗해야 합니다).
 - `iframe` 가상실험 **안쪽** 문서에는 넣지 않습니다(모듈이 iframe 안에서는 스스로 꺼집니다). `slide_draw.js`는 슬라이드 HTML에만.
 - 다른 스크립트에서 제어할 때는 `window.SlideDraw.open()` · `.close()` · `.toggle()` · `.spotlight(true/false)` · `.undo()` · `.clear()` 를 씁니다.
+
+### 4.10 순차 등장 · 스와이프 · HTML 다운로드 (`slide_enhance.js`)
+
+**왜 넣었나(2026-12-04 찬우님 지시)**: "슬라이드 넘기면 모든 내용이 한 번에 짠! 나오는게 아니라 … 옆으로 버튼을 누르거나 터치를 할 때 넘어가도록", "오른쪽에서 왼쪽으로 터치하면 다음 장, 반대면 이전 장", "오른쪽 상단 메뉴표시와 같은 형태로 다운로드 표시를 넣고 html을 내려받게" — 이 세 가지를 24개 덱 전부에 같은 방식으로 넣었습니다.
+
+**(1) 넣는 방법 — `</head>` 앞에서 `slide_draw.js` 바로 다음 줄**
+
+```html
+<script src="slide_draw.js" defer></script>
+<script src="slide_enhance.js" defer></script>
+```
+
+- 슬라이드 HTML과 같은 폴더 기준 상대경로. 외부 라이브러리 없음(모듈이 CSS를 직접 주입). **새 덱을 만들 때 두 줄 모두 필수**입니다.
+- 덱 쪽 연결은 4.6의 `reveal()`·`next()`·`prev()` 세 곳뿐입니다. 그 세 곳이 없으면 모듈은 조용히 아무 일도 하지 않습니다(기존 동작 유지).
+
+**(2) 모듈이 하는 일**
+
+| 기능 | 규칙 |
+|---|---|
+| 단계 묶음 | 최상위 `[data-step]` 하나 = 한 번. 그 안에 든 `[data-step]`은 함께. `.road`·`.tags` 칩 줄은 한 묶음 |
+| 즉시 표시 | 표지(`.cover`)·간지(`.section-slide`) 전체, `h1~h6`, `.eyebrow`·`.badge`·`.section-*`·`.small`·`.hint`, **버튼·입력·`iframe`·`canvas`가 든 상자** |
+| 장 진입 | 앞으로 → 즉시 묶음만 / 뒤로·전체보기·`Home`·`End` → 전부 펼침 |
+| 버튼 상태 | 첫 장 `이전` 비활성, 마지막 장이라도 숨은 단계가 있으면 `다음` 활성 |
+| 스와이프 보호 | 판서 모드·가로 스크롤 영역에서는 터치 시작을 막아 장이 넘어가지 않음(스와이프 자체는 덱의 기존 처리기 하나만 사용) |
+| 다운로드 | 상단 바 `.ctls`에 `#btnDownload`(그 덱의 `.iconbtn`, `aria-label="HTML 다운로드"`)를 `전체 화면` 앞에 주입. 기존 6개 덱은 이미 있는 `#btnDownload`(수업 파일 받기) 모달의 최종 버튼을 가로채 같은 파일을 만듦 |
+
+- 덱 쪽에서 직접 제어할 때: `window.SVLSteps.enter(slide)` · `.next()` · `.prev()` · `.backward()` · `.showAll()` · `.sync()`. 다운로드는 `window.SVLEnhance.download()`.
+
+**(3) 다운로드 파일 만드는 법 — PIN 게이트는 온라인에만**
+
+1. `document.documentElement`를 복제합니다.
+2. **뺴는 것**: `script[data-gate]`(PIN 게이트), 본문에 `svl-lessons-editor`가 든 교사용 편집 스크립트, `[data-se-ui]`·`style[data-se-style]`·`.se-note`, 열린 모달·토스트.
+3. **정리하는 것**: 첫 장만 `.active`, 열린 모달 닫기, 썸네일·점 비우기, 학생이 쓴 `input.fill`·`textarea.write` 값은 그대로 넣기, `[data-step]`은 일단 전부 `on`(모듈이 없어도 내용이 보이게).
+4. **인라인**: `slide_draw.js`·`slide_enhance.js`를 `fetch`해 `<script>` 본문으로 넣습니다(`data-inlined` 표시). 실패하면 상대경로를 그대로 둡니다.
+5. `data-file`(없으면 파일명)으로 `Blob` 다운로드. 받은 파일은 **인터넷 없이 `file://`로 열려도** 단계·판서·효과음이 동작합니다(웹폰트만 CDN이라 오프라인이면 시스템 글꼴로 대체).
+
+- **다운로드본에는 PIN 게이트를 넣지 않습니다.** 교사 PC로 가져가 더블클릭해 바로 여는 것이 목적이기 때문입니다. 대신 원본 페이지는 지금처럼 업무 탭 PIN을 거쳐야 열립니다. 게이트를 되살리는 코드를 다운로드본에 넣지 마세요.
+- 다운로드 파일에는 학생이 화면에 적던 답이 들어갑니다(개인 기기에서 받는 경우). 학생 이름·번호 같은 개인정보를 새로 넣지는 않습니다.
 
 ---
 
