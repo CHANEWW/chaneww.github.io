@@ -21,12 +21,15 @@
     var REMEMBER_KEY = 'svl_drop_remember';
     var TTL_KEY = 'svl_drop_ttl';
     var THEME_KEY = 'svl_drop_theme';
+    var PENDING_KEY = 'svl_drop_pending';
+    var PENDING_KEEP = 180000;   /* 방금 보낸 항목을 목록에 임시로 유지하는 시간(KV list 전파 지연 대비) */
 
     var MAX_TEXT = 4000;
     var MAX_FILE = 15 * 1024 * 1024;
     var PIN_LEN = 4;
 
-    var state = { ttl: 86400, items: [], pinBuf: '', busy: false, uploading: false, refreshTimer: null, toastTimer: null };
+    var state = { ttl: 86400, items: [], pinBuf: '', busy: false, uploading: false, refreshTimer: null, toastTimer: null,
+        pending: {}, pendingAt: {}, deleted: {} };
 
     /* ---------------- 작은 도구들 ---------------- */
     function $(s) { return document.querySelector(s); }
@@ -95,6 +98,65 @@
         if (/\.(pptx?)$/.test(n)) return '📽️';
         if (/\.(zip|7z|tar|gz)$/.test(n)) return '🗜️';
         return '📎';
+    }
+
+    /* ---------------- 방금 보낸 항목 임시 유지 -------------
+       Cloudflare KV list() 는 쓰기 직후 최대 60초 늦게 보일 수 있다.
+       방금 보낸 항목을 sessionStorage 에 적어 두고, 목록 응답에 아직 없으면 위에 유지한다.
+       지운 항목은 deleted 에 적어 두어 목록이 늦게 따라와도 다시 나타나지 않게 한다. */
+    function loadPending() {
+        var raw = ssGet(PENDING_KEY);
+        if (!raw) return;
+        try {
+            var o = JSON.parse(raw) || {};
+            var now = Date.now();
+            var p = o.p || {}, a = o.a || {};
+            Object.keys(p).forEach(function (id) {
+                var it = p[id].item || p[id];
+                var at = a[id] || p[id].at || 0;
+                if (it && it.id && it.expires > now && now - at < PENDING_KEEP) {
+                    state.pending[id] = it;
+                    state.pendingAt[id] = at;
+                }
+            });
+            state.deleted = o.d || {};
+        } catch (e) { }
+    }
+
+    function savePending() {
+        try {
+            ssSet(PENDING_KEY, JSON.stringify({ p: state.pending, a: state.pendingAt, d: state.deleted }));
+        } catch (e) { }
+    }
+
+    function addPending(item) {
+        if (!item || !item.id) return;
+        state.pending[item.id] = item;
+        state.pendingAt[item.id] = Date.now();
+        delete state.deleted[item.id];
+        savePending();
+        state.items = [item].concat(state.items.filter(function (x) { return x.id !== item.id; }));
+        renderList();
+    }
+
+    function mergeItems(fetched) {
+        var out = [], seen = {}, now = Date.now();
+        (fetched || []).forEach(function (it) {
+            if (!it || !it.id) return;
+            if (state.pending[it.id]) { delete state.pending[it.id]; delete state.pendingAt[it.id]; }
+            if (state.deleted[it.id] || seen[it.id]) return;
+            seen[it.id] = 1;
+            out.push(it);
+        });
+        Object.keys(state.pending).forEach(function (id) {
+            var it = state.pending[id];
+            if (!it || state.deleted[id] || seen[id]) return;
+            if (it.expires <= now) { delete state.pending[id]; delete state.pendingAt[id]; return; }
+            out.push(it);
+        });
+        out.sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); });
+        savePending();
+        return out;
     }
 
     /* ---------------- Worker 호출 ---------------- */
@@ -234,7 +296,7 @@
         try {
             var r = await api('/items');
             if (!r.res.ok) { showBanner(errorText(r.data, r.res)); return; }
-            state.items = (r.data && r.data.items) || [];
+            state.items = mergeItems((r.data && r.data.items) || []);
             hideBanner();
             renderList();
         } catch (e) {
@@ -446,6 +508,10 @@
         try {
             var r = await api('/items/' + item.id, { method: 'DELETE' });
             if (!r.res.ok) { toast(errorText(r.data, r.res), true); btn.disabled = false; btn.textContent = '🗑 삭제'; return; }
+            delete state.pending[item.id];
+            delete state.pendingAt[item.id];
+            state.deleted[item.id] = 1;
+            savePending();
             state.items = state.items.filter(function (x) { return x.id !== item.id; });
             renderList();
             toast('지웠어요');
@@ -481,8 +547,7 @@
             if (!r.res.ok) { toast(errorText(r.data, r.res), true); return; }
             input.value = '';
             updateHint();
-            state.items.unshift(r.data.item);
-            renderList();
+            addPending(r.data.item);
             hideBanner();
             toast('전송했어요 ⚡');
         } catch (e) {
@@ -555,9 +620,11 @@
         state.uploading = true;
         showProgress(0, '0%');
         var sent = 0;
+        var uploaded = [];
         for (var i = 0; i < files.length; i++) {
             try {
-                await uploadOne(files[i], i, files.length);
+                var item = await uploadOne(files[i], i, files.length);
+                uploaded.push(item);
                 sent++;
             } catch (e) {
                 if (e && e.message === 'unauthorized') break;
@@ -567,6 +634,7 @@
         state.uploading = false;
         hideProgress();
         $('#fileInput').value = '';
+        for (var k = 0; k < uploaded.length; k++) addPending(uploaded[k]);
         if (sent) {
             toast(sent === 1 ? '파일을 보냈어요 📎' : '파일 ' + sent + '개를 보냈어요 📎');
             loadItems();
@@ -736,6 +804,7 @@
         setInterval(tickRemain, 30000);
 
         /* 이미 인증한 기기면 바로 연다 */
+        loadPending();
         if (getToken()) {
             showApp();
             loadItems();
