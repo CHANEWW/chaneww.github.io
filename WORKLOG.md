@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 00:05 · 7831bf8 · CHANEWW
+Drop box: keep freshly sent items visible during KV list lag
+- `drop/app.js`
+
 ### 2026-12-04 23:59 · ffa21e0 · CHANEWW
 시작페이지: 최근 작업에서 WORKLOG 자동 커밋을 빼고 실제 작업만 표시
 - `start/index.html`
