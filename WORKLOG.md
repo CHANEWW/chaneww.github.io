@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 22:58 · aaf3f2d · CHANEWW
+공유 대화방: 빈 방에서도 입력창이 화면 아래에 고정되게
+- `desk/app.js`
+
 ### 2026-12-04 22:54 · ed3bade · CHANEWW
 WORKLOG: 워크플로 도입 전 커밋 4건 메꾸기(--rev 옵션)
 - `.github/scripts/worklog.py`
