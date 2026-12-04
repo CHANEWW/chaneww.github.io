@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><script src="../labs/common/i18n.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>그림 비밀번호 쪽지함 · Science Virtual LAB</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/class/picture_note.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="그림 비밀번호 쪽지함">
+<meta name="theme-color" content="#EFF9FF">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="그림 비밀번호 쪽지함 — 계정 없이 반 QR로 들어와 번호와 그림 3개만으로 오늘의 학습지를 내고, 선생님 화면에서 제출 현황이 실시간으로 채워지는 교실 도구 (Science Virtual LAB)">
+<link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
+<link rel="preload" href="https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="../labs/common/work-tool.css">
+<link rel="stylesheet" href="../labs/common/feedback.css">
+<style>
+/* ============================================================
+   그림 비밀번호 쪽지함 — class/picture_note.html
+   ------------------------------------------------------------
+   · 학생: 계정 없이 반 코드(QR) → 번호 → 그림 3개 비밀번호 → 학습지 제출
+   · 교사: PIN(Worker 검증) → 학습지 편집 → QR 크게 → 제출 현황판·쪽지·CSV
+   · 실시간: Cloudflare Worker(svl-picture-box) + Durable Object
+   ============================================================ */
+:root{
+  --sky-50:#F0F9FF; --sky-100:#E0F2FE; --sky-200:#BAE6FD; --sky-300:#7DD3FC;
+  --sky-500:#0EA5E9; --sky-600:#0284C7; --sky-700:#0369A1;
+  --ink:#0F172A; --ink2:#334155; --muted:#64748B;
+  --card:#FFFFFF; --line:#D8EAF7; --line2:#E2E8F0;
+  --ok:#0E9F6E; --okbg:#E9FBF3; --no:#E11D48; --nobg:#FFF1F4; --warn:#B45309;
+  --shadow:0 24px 50px -34px rgba(3,105,161,.42), 0 2px 6px rgba(3,105,161,.05);
+  --shadow-sm:0 10px 24px -18px rgba(3,105,161,.5);
+  --page:#F6FCFF;
+}
+body.dark{
+  --sky-50:#0b1c2b; --sky-100:#12293c; --sky-200:#1b3a52; --sky-300:#2b5a78;
+  --sky-500:#38BDF8; --sky-600:#7DD3FC; --sky-700:#BAE6FD;
+  --ink:#E8F4FF; --ink2:#B9CFE0; --muted:#8FA7BA;
+  --card:#0F2030; --line:#1E3A50; --line2:#24465f;
+  --ok:#4ADE80; --okbg:#0f2f24; --no:#FB7185; --nobg:#3a1620; --warn:#FBBF24;
+  --shadow:0 24px 50px -34px rgba(0,0,0,.6);
+  --shadow-sm:0 10px 24px -18px rgba(0,0,0,.55);
+  --page:#08131d;
+}
+body.pn{
+  margin:0; min-height:100dvh; color:var(--ink);
+  background:
+    radial-gradient(72vw 58vw at 92% -10%, rgba(96,196,250,.34) 0%, rgba(96,196,250,0) 60%),
+    radial-gradient(60vw 48vw at 0% 102%, rgba(154,220,250,.38) 0%, rgba(154,220,250,0) 66%),
+    var(--page);
+  background-attachment:fixed;
+  font-family:'SeoulNamsan',-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  word-break:keep-all; -webkit-font-smoothing:antialiased;
+}
+body.pn.dark{ background:radial-gradient(80vw 60vw at 90% -10%, rgba(20,90,130,.55) 0%, rgba(20,90,130,0) 62%), var(--page); background-attachment:fixed }
+body.pn.dark .wt-bar{background:rgba(10,24,36,.9); border-bottom-color:#1d3346}
+body.pn.dark .wt-brand,body.pn.dark .wt-brand b{color:#E8F4FF}
+body.pn.dark .wt-brand .wt-logo{background:#12496b}
+body.pn.dark .wt-pill{background:#12293c;border-color:#21455e;color:#DCEBFA}
+.pn-main{max-width:1180px;margin:0 auto;padding:22px 20px 80px}
+.pn-card{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:22px}
+.pn-h1{font-size:clamp(21px,2.4vw,30px);font-weight:900;letter-spacing:-.6px;margin:0 0 8px;line-height:1.28}
+.pn-sub{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.pn-muted{color:var(--muted)}
+.pn-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:none;border-radius:14px;
+  padding:13px 18px;font-family:inherit;font-size:15px;font-weight:900;cursor:pointer;background:var(--sky-600);color:#fff;
+  box-shadow:0 10px 20px -14px rgba(3,105,161,.9);transition:transform .14s ease,filter .14s ease}
+.pn-btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.pn-btn:active{transform:scale(.98)}
+.pn-btn.ghost{background:transparent;color:var(--ink2);border:1.5px solid var(--line);box-shadow:none}
+.pn-btn.soft{background:var(--sky-100);color:var(--sky-700);box-shadow:none}
+.pn-btn.danger{background:var(--nobg);color:var(--no);box-shadow:none}
+.pn-btn.sm{padding:9px 12px;font-size:13px;border-radius:11px}
+.pn-btn:disabled{opacity:.45;cursor:default;transform:none}
+.pn-row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.pn-spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pn-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--sky-100);color:var(--sky-700);font-size:12.5px;font-weight:900}
+.pn-badge.live{background:var(--okbg);color:var(--ok)}
+.pn-badge.off{background:var(--nobg);color:var(--no)}
+.pn-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:19px;font-weight:900;letter-spacing:.18em}
+.pn-note{font-size:12.5px;line-height:1.65;color:var(--muted);margin:10px 0 0}
+
+/* 학생 화면 */
+.pn-student{max-width:640px;margin:0 auto}
+.pn-hero{text-align:center;padding:8px 4px 4px}
+.pn-hero .pn-eyebrow{display:inline-block;font-size:12.5px;font-weight:900;color:var(--sky-700);background:var(--sky-100);border-radius:999px;padding:5px 12px;margin-bottom:12px}
+.pn-numgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:9px;margin:18px 0 4px}
+.pn-numgrid button{height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+  font-family:inherit;font-size:18px;font-weight:900;cursor:pointer;transition:transform .12s ease,border-color .14s ease,background .14s ease}
+.pn-numgrid button:hover{border-color:var(--sky-300);background:var(--sky-50)}
+.pn-numgrid button:active{transform:scale(.96)}
+.pn-numgrid button.done{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.pn-slots{display:flex;justify-content:center;gap:12px;margin:18px 0 6px}
+.pn-slot{width:70px;height:70px;border-radius:18px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;
+  font-size:32px;background:var(--sky-50);transition:transform .18s ease}
+.pn-slot.on{border-style:solid;transform:scale(1.04)}
+.pn-slot .ic{filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+.pn-palette{display:grid;gap:8px;margin:14px 0 6px}
+.pn-prow{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.pn-tile{aspect-ratio:1/1;border-radius:15px;border:2px solid transparent;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(22px,7vw,30px);cursor:pointer;transition:transform .12s ease,box-shadow .16s ease;user-select:none}
+.pn-tile:hover{transform:translateY(-2px)}
+.pn-tile:active{transform:scale(.95)}
+.pn-tile.sel{box-shadow:0 0 0 4px rgba(14,165,233,.45);border-color:#fff}
+.pn-q{border-top:1px solid var(--line2);padding:16px 0 4px}
+.pn-q:first-of-type{border-top:none}
+.pn-qh{display:flex;gap:10px;align-items:flex-start;margin-bottom:9px}
+.pn-qn{flex:0 0 auto;width:26px;height:26px;border-radius:9px;background:var(--sky-100);color:var(--sky-700);font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+.pn-qq{margin:2px 0 0;font-size:16px;font-weight:800;line-height:1.45}
+.pn-input,.pn-ta{width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:13px;padding:12px 13px;
+  font-family:inherit;font-size:15px;line-height:1.5}
+.pn-ta{min-height:92px;resize:vertical}
+.pn-input:focus,.pn-ta:focus{outline:none;border-color:var(--sky-500);box-shadow:0 0 0 3px rgba(14,165,233,.16)}
+.pn-opt{display:flex;align-items:center;gap:9px;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;margin:7px 0;cursor:pointer;font-size:14.5px}
+.pn-opt input{width:18px;height:18px;accent-color:#0284C7}
+.pn-opt.on{border-color:var(--sky-500);background:var(--sky-50)}
+.pn-status{display:flex;gap:9px;align-items:center;border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:800;line-height:1.5}
+.pn-status.ok{background:var(--okbg);color:var(--ok)}
+.pn-status.info{background:var(--sky-100);color:var(--sky-700)}
+.pn-status.warn{background:var(--nobg);color:var(--no)}
+
+/* 교사 화면 */
+.pn-teach{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.pn-sec{margin-bottom:16px}
+.pn-sec h2{font-size:15px;font-weight:900;margin:0 0 10px;display:flex;align-items:center;gap:7px}
+.pn-sec h2 .n{width:22px;height:22px;border-radius:7px;background:var(--sky-100);color:var(--sky-700);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.pn-field{display:block;margin-bottom:10px}
+.pn-field span{display:block;font-size:12px;font-weight:900;color:var(--muted);margin-bottom:5px}
+.pn-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:7px}
+.pn-board button{height:44px;border-radius:11px;border:1.5px solid var(--line);background:var(--card);color:var(--muted);font-family:inherit;font-size:14px;font-weight:900;cursor:pointer}
+.pn-board button.done{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.pn-board button.on{outline:3px solid var(--sky-300);outline-offset:1px}
+.pn-qedit{border:1.5px solid var(--line);border-radius:15px;padding:12px;margin-bottom:10px;background:var(--sky-50)}
+.pn-qedit .top{display:flex;gap:7px;align-items:center;margin-bottom:8px}
+.pn-qedit select{border:1.5px solid var(--line);border-radius:10px;padding:8px 9px;font-family:inherit;font-size:13px;font-weight:800;background:var(--card);color:var(--ink)}
+.pn-qedit .grow{flex:1 1 auto;min-width:0}
+.pn-qedit .mini{width:30px;height:30px;border-radius:9px;border:1.5px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;font-size:13px}
+.pn-qedit .del{color:var(--no);border-color:#f3c6d0}
+.pn-notes{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.pn-noteitem{border:1.5px solid var(--line);border-radius:13px;padding:10px 12px;font-size:13px;line-height:1.55}
+.pn-noteitem b{color:var(--sky-700)}
+.pn-noteitem .a{margin-top:5px;color:var(--ink2)}
+.pn-empty{font-size:13px;color:var(--muted);text-align:center;padding:18px 8px;line-height:1.6}
+.pn-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.pn-table th,.pn-table td{border:1px solid var(--line2);padding:8px 9px;text-align:left;vertical-align:top}
+.pn-table th{background:var(--sky-50);font-weight:900;color:var(--sky-700)}
+.pn-pin{max-width:340px;margin:44px auto}
+.pn-dots{display:flex;justify-content:center;gap:10px;margin:14px 0}
+.pn-dots i{width:13px;height:13px;border-radius:50%;border:1.6px solid var(--line);transition:all .15s}
+.pn-dots i.on{background:var(--sky-600);border-color:var(--sky-600)}
+.pn-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.pn-pad button{height:50px;border-radius:13px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:19px;font-weight:900;cursor:pointer}
+.pn-pad button:active{transform:scale(.96)}
+.pn-err{color:var(--no);font-size:12.5px;font-weight:800;min-height:18px;text-align:center;margin-top:8px}
+
+/* QR 모달 */
+.pn-modal{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;padding:18px;
+  background:rgba(8,20,32,.66);backdrop-filter:blur(4px)}
+.pn-modal.show{display:flex}
+.pn-modal .in{background:var(--card);border-radius:26px;padding:24px;max-width:min(92vw,540px);width:100%;text-align:center;box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.pn-modal h3{margin:0 0 4px;font-size:18px;font-weight:900}
+.pn-modal .qrb{display:flex;justify-content:center;margin:16px 0 10px}
+.pn-modal .qrb canvas,.pn-modal .qrb img{width:min(62vw,320px) !important;height:auto !important;border-radius:14px;background:#fff;padding:10px}
+.pn-modal .lnk{font-size:12px;color:var(--muted);word-break:break-all;line-height:1.5}
+.pn-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0F172A;color:#fff;padding:11px 18px;border-radius:999px;
+  font-size:13.5px;font-weight:800;opacity:0;pointer-events:none;transition:all .25s ease;z-index:500;max-width:88vw;text-align:center}
+.pn-toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:900px){
+  .pn-teach{grid-template-columns:1fr}
+  .pn-main{padding:16px 12px 96px}
+  .pn-card{padding:16px;border-radius:18px}
+  .pn-numgrid{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}
+  .pn-numgrid button{height:52px;font-size:17px}
+  .wt-bar{padding:10px 12px;gap:8px}
+  .wt-brand .wt-name{font-size:15px}
+  .pn-slot{width:60px;height:60px;border-radius:15px;font-size:27px}
+}
+@media (max-width:420px){
+  .pn-prow{gap:6px}
+  .pn-tile{border-radius:12px}
+  .pn-slots{gap:8px}
+  .pn-slot{width:52px;height:52px;font-size:24px}
+}
+</style>
+</head>
+<body class="wt pn">
+
+<header class="wt-bar" data-svl-nofit>
+  <a class="wt-brand" href="../index.html">
+    <span class="wt-logo" aria-hidden="true">🗝️</span>
+    <span class="wt-name"><span class="wt-site">Science Virtual LAB <span class="wt-sep">·</span> </span><b>그림 비밀번호 쪽지함</b></span>
+  </a>
+  <div class="wt-acts">
+    <a class="wt-pill" id="navWork" href="../work.html"><span aria-hidden="true">←</span> <span class="lbl">업무</span></a>
+    <a class="wt-pill" id="navHome" href="../index.html"><span aria-hidden="true">🏠</span> <span class="lbl">메인</span></a>
+    <div class="top-right-bar"><div class="tr-util">
+      <button class="wt-pill" id="lockBtn" type="button" hidden><span aria-hidden="true">🔒</span> <span class="lbl">잠금</span></button>
+      <button class="wt-pill" id="theme-toggle" type="button" aria-label="주간/야간 모드 전환" title="주간/야간 모드 전환">🌙</button>
+    </div></div>
+  </div>
+</header>
+
+<main class="pn-main" id="app" data-svl-nofit>
+
+  <!-- ================= 시작 화면 ================= -->
+  <section id="viewStart" hidden>
+    <div class="pn-student">
+      <div class="pn-card pn-hero">
+        <span class="pn-eyebrow">🗝️ 그림 비밀번호 쪽지함</span>
+        <h1 class="pn-h1">오늘의 학습지를 쪽지로 내요</h1>
+        <p class="pn-sub">계정도, 비밀번호도 없어요. 선생님이 알려 준 <b>반 코드</b>와 <b>번호</b>, 그리고 <b>그림 3개</b>만 있으면 됩니다.</p>
+        <div class="pn-row" style="justify-content:center;margin-top:18px">
+          <button class="pn-btn" id="btnStudent" type="button">학생으로 들어가기</button>
+          <button class="pn-btn ghost" id="btnTeacher" type="button">선생님으로 열기</button>
+        </div>
+        <p class="pn-note">QR로 들어왔다면 반 코드가 자동으로 채워집니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 학생: 반 코드 ================= -->
+  <section id="viewJoin" hidden>
+    <div class="pn-student">
+      <div class="pn-card pn-hero">
+        <span class="pn-eyebrow">1 / 3 · 반 코드</span>
+        <h1 class="pn-h1">반 코드를 넣어 주세요</h1>
+        <p class="pn-sub">선생님이 칠판에 띄운 6자리 코드입니다.</p>
+        <div style="max-width:320px;margin:18px auto 0">
+          <input class="pn-input pn-code" id="inCode" maxlength="10" placeholder="예: K7M2QP" autocomplete="off"
+                 style="text-align:center;text-transform:uppercase;font-size:22px;letter-spacing:.2em">
+          <div class="pn-err" id="joinErr"></div>
+          <button class="pn-btn" id="btnGoRoom" type="button" style="width:100%">들어가기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 학생: 번호 ================= -->
+  <section id="viewNo" hidden>
+    <div class="pn-student">
+      <div class="pn-card">
+        <div class="pn-spread">
+          <span class="pn-badge" id="badgeRoom">2-5</span>
+          <button class="pn-btn ghost sm" id="btnBackCode" type="button">코드 바꾸기</button>
+        </div>
+        <h1 class="pn-h1" style="margin-top:12px">내 번호를 골라 주세요</h1>
+        <p class="pn-sub">제출하면 초록색으로 바뀝니다.</p>
+        <div class="pn-numgrid" id="numGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 학생: 그림 비밀번호 ================= -->
+  <section id="viewPw" hidden>
+    <div class="pn-student">
+      <div class="pn-card">
+        <button class="pn-btn ghost sm" id="btnBackNo" type="button">← 번호 다시 고르기</button>
+        <h1 class="pn-h1" style="margin-top:12px"><span id="pwNo">1</span>번 · 그림 비밀번호</h1>
+        <p class="pn-sub" id="pwHint">그림 3개를 <b>순서대로</b> 눌러 주세요. 처음 넣는 그림이 내 비밀번호가 됩니다.</p>
+        <div class="pn-slots" id="slots">
+          <div class="pn-slot" data-i="0"></div>
+          <div class="pn-slot" data-i="1"></div>
+          <div class="pn-slot" data-i="2"></div>
+        </div>
+        <div class="pn-palette" id="palette"></div>
+        <div class="pn-err" id="pwErr"></div>
+        <div class="pn-row" style="margin-top:12px">
+          <button class="pn-btn" id="btnEnter" type="button" style="flex:1 1 auto">입장하기</button>
+          <button class="pn-btn ghost" id="btnPwClear" type="button">지우기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 학생: 학습지 ================= -->
+  <section id="viewSheet" hidden>
+    <div class="pn-student">
+      <div class="pn-card">
+        <div class="pn-spread">
+          <span class="pn-badge" id="badgeNo">1번</span>
+          <span class="pn-badge" id="badgeSubmit" hidden></span>
+        </div>
+        <h1 class="pn-h1" id="sheetTitle" style="margin-top:12px">오늘의 학습지</h1>
+        <p class="pn-sub" id="sheetIntro"></p>
+        <div id="sheetQs" style="margin-top:14px"></div>
+        <div id="sheetStatus" style="margin-top:14px"></div>
+        <div class="pn-row" style="margin-top:14px">
+          <button class="pn-btn" id="btnSubmit" type="button" style="flex:1 1 auto">쪽지 내기</button>
+          <button class="pn-btn ghost" id="btnLeave" type="button">나가기</button>
+        </div>
+        <p class="pn-note" id="offlineNote" hidden>서버에 연결하지 못했습니다. 이 기기에만 저장되고, 선생님 화면에는 전달되지 않습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 교사: PIN ================= -->
+  <section id="viewPin" hidden>
+    <div class="pn-pin pn-card">
+      <div style="text-align:center;font-size:30px">🔐</div>
+      <h1 class="pn-h1" style="text-align:center;margin-top:6px">선생님 확인</h1>
+      <p class="pn-sub" style="text-align:center">교사용 PIN 4자리를 입력하세요.<br>PIN은 Cloudflare Worker에서 확인합니다.</p>
+      <div class="pn-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+      <div class="pn-err" id="pinErr"></div>
+      <div class="pn-pad" id="pinPad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="clear" style="font-size:14px">지우기</button>
+        <button type="button" data-k="0">0</button><button type="button" data-k="back" style="font-size:15px">⌫</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 교사: 운영 화면 ================= -->
+  <section id="viewTeach" hidden>
+    <div class="pn-spread" style="margin-bottom:14px">
+      <div>
+        <h1 class="pn-h1" style="margin-bottom:4px">🗝️ 그림 비밀번호 쪽지함</h1>
+        <p class="pn-sub">학습지를 만들고 방을 열면 학생 폰에 QR이 바로 뜹니다.</p>
+      </div>
+      <div class="pn-row">
+        <span class="pn-badge" id="tCodeChip">방 코드 —</span>
+        <span class="pn-badge" id="tLiveChip">● 실시간</span>
+        <button class="pn-btn sm" id="tQr" type="button">📱 QR 크게</button>
+        <button class="pn-btn sm soft" id="tOpen" type="button">방 열기</button>
+        <button class="pn-btn sm ghost" id="tCsv" type="button">📥 CSV</button>
+      </div>
+    </div>
+
+    <div class="pn-teach">
+      <div>
+        <div class="pn-card pn-sec">
+          <h2><span class="n">1</span> 학습지 만들기</h2>
+          <div class="pn-row" style="gap:10px">
+            <label class="pn-field" style="flex:1 1 150px"><span>반 이름</span><input class="pn-input" id="tName" maxlength="40" placeholder="2학년 5반"></label>
+            <label class="pn-field" style="flex:0 0 110px"><span>학생 수</span><input class="pn-input" id="tCount" type="number" min="1" max="60" value="30"></label>
+          </div>
+          <label class="pn-field"><span>오늘의 학습지 제목</span><input class="pn-input" id="tTitle" maxlength="80" placeholder="광합성 정리 쪽지"></label>
+          <label class="pn-field"><span>안내 문장 (선택)</span><input class="pn-input" id="tIntro" maxlength="300" placeholder="배운 내용을 내 말로 한 줄씩 적어 보세요."></label>
+
+          <h2 style="margin-top:16px"><span class="n">2</span> 질문 <span class="pn-muted" style="font-weight:800;font-size:12px" id="qCount"></span></h2>
+          <div id="qList"></div>
+          <div class="pn-row" style="margin-top:8px">
+            <button class="pn-btn sm soft" data-add="text" type="button">＋ 주관식</button>
+            <button class="pn-btn sm soft" data-add="check" type="button">＋ 체크리스트</button>
+            <button class="pn-btn sm soft" data-add="choice" type="button">＋ 선택형</button>
+          </div>
+          <div class="pn-row" style="margin-top:14px">
+            <button class="pn-btn" id="tSave" type="button" style="flex:1 1 auto">학습지 저장</button>
+            <button class="pn-btn ghost" id="tPreview" type="button">학생 화면 미리보기</button>
+          </div>
+          <p class="pn-note" id="tSaveNote">저장하면 방 코드가 만들어지고 학생에게 안내할 수 있습니다.</p>
+        </div>
+
+        <div class="pn-card pn-sec">
+          <div class="pn-spread">
+            <h2 style="margin:0"><span class="n">4</span> 낸 쪽지 모아 보기</h2>
+            <button class="pn-btn sm ghost" id="tRefresh" type="button">↻ 새로고침</button>
+          </div>
+          <div class="pn-notes" id="tNotes" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="pn-card pn-sec">
+          <div class="pn-spread">
+            <h2 style="margin:0"><span class="n">3</span> 제출 현황판</h2>
+            <span class="pn-badge" id="tProgress">0 / 0</span>
+          </div>
+          <div class="pn-board" id="tBoard" style="margin-top:12px"></div>
+          <p class="pn-note">초록 = 제출 완료 · 회색 = 아직 · 번호를 누르면 그 학생의 쪽지를 봅니다.</p>
+          <div id="tDetail" style="margin-top:12px"></div>
+        </div>
+
+        <div class="pn-card">
+          <h2 style="margin:0 0 8px"><span class="n">5</span> 비밀번호 관리</h2>
+          <p class="pn-note" style="margin-top:0">그림 비밀번호를 잊은 학생은 번호를 고른 뒤 초기화해 주세요. 다음 입장 때 새 그림으로 다시 정합니다.</p>
+          <div class="pn-row" style="margin-top:10px">
+            <input class="pn-input" id="tResetNo" type="number" min="1" placeholder="번호" style="flex:0 0 110px">
+            <button class="pn-btn sm danger" id="tReset" type="button">비밀번호 초기화</button>
+          </div>
+          <div class="pn-row" style="margin-top:14px">
+            <button class="pn-btn sm danger" id="tWipe" type="button">이 방의 기록 모두 지우기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- QR 모달 -->
+<div class="pn-modal" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+  <div class="in">
+    <h3 id="qrTitle">학생 접속 QR</h3>
+    <p class="pn-sub" id="qrSub">카메라로 찍으면 바로 열립니다.</p>
+    <div class="qrb" id="qrBox"></div>
+    <p class="lnk" id="qrLink"></p>
+    <div class="pn-row" style="justify-content:center;margin-top:14px">
+      <button class="pn-btn ghost sm" id="qrClose" type="button">닫기</button>
+    </div>
+  </div>
+</div>
+<div class="pn-toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="../labs/common/lib/qrcode.min.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var WORKER = 'https://svl-picture-box.lovesyat.workers.dev';
+    var ICONS = ['🐱', '🐶', '🐰', '🐢', '🦊', '🐼'];
+    var COLORS = ['#FFD3DC', '#CFE6FF', '#FFF0BF', '#D6F5E3'];
+    var COLOR_BORDER = ['#FF9DB1', '#7FB8F0', '#F2CE5E', '#7AD8AE'];
+    var LS = {
+        room: function (c) { return 'svl_pn_room_' + c; },
+        student: function (c, n) { return 'svl_pn_s_' + c + '_' + n; },
+        code: 'svl_pn_code',
+        draft: 'svl_pn_draft',
+        token: 'svl_pb_token'
+    };
+
+    var S = {
+        code: '', room: null, no: 0, symbols: [], answers: {}, submittedAt: 0,
+        teacher: false, token: '', open: true, state: null, poll: null, online: true,
+        qSel: -1, dark: false, pendingFirst: false
+    };
+
+    function $(s, r) { return (r || document).querySelector(s); }
+    function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+    function T(k) {
+        try { if (window.SVL_I18N && window.SVL_I18N.tr) return window.SVL_I18N.tr.apply(null, arguments); } catch (e) {}
+        return k;
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    function jget(k) { try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+    function jset(k, v) { lsSet(k, JSON.stringify(v)); }
+    function toast(msg) {
+        var t = $('#toast'); if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    }
+    function show(id) {
+        ['viewStart', 'viewJoin', 'viewNo', 'viewPw', 'viewSheet', 'viewPin', 'viewTeach'].forEach(function (v) {
+            var el = document.getElementById(v); if (el) el.hidden = (v !== id);
+        });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    function fmtTime(ts) {
+        if (!ts) return '';
+        var d = new Date(ts), h = d.getHours(), m = d.getMinutes();
+        return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    }
+    function newCode() {
+        var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+        var buf = new Uint8Array(6);
+        (window.crypto || {}).getRandomValues ? crypto.getRandomValues(buf) : buf.forEach(function (_, i) { buf[i] = Math.floor(Math.random() * 255); });
+        for (var i = 0; i < 6; i++) s += A[buf[i] % A.length];
+        return s;
+    }
+    function api(path, opts) {
+        opts = opts || {};
+        return fetch(WORKER + path, {
+            method: opts.method || 'GET',
+            headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+            body: opts.body ? JSON.stringify(opts.body) : undefined,
+            cache: 'no-store'
+        }).then(function (r) {
+            return r.json().catch(function () { return { ok: false, error: 'bad_response' }; })
+                .then(function (j) { j._status = r.status; return j; });
+        });
+    }
+
+    /* ================= 그림 비밀번호 판 ================= */
+    function tileIndex(color, icon) { return color * ICONS.length + icon; }
+    function tileHTML(i, selected) {
+        var color = Math.floor(i / ICONS.length), icon = i % ICONS.length;
+        return '<button type="button" class="pn-tile' + (selected ? ' sel' : '') + '" data-tile="' + i + '" aria-label="' + T('그림') + ' ' + (i + 1) + '" ' +
+            'style="background:' + COLORS[color] + ';border-color:' + (selected ? '#fff' : COLOR_BORDER[color]) + '">' +
+            '<span class="ic">' + ICONS[icon] + '</span></button>';
+    }
+    function paintPalette() {
+        var box = $('#palette'); if (!box) return;
+        var html = '';
+        for (var c = 0; c < 4; c++) {
+            html += '<div class="pn-prow">';
+            for (var k = 0; k < ICONS.length; k++) html += tileHTML(tileIndex(c, k), false);
+            html += '</div>';
+        }
+        box.innerHTML = html;
+    }
+    function paintSlots() {
+        $$('#slots .pn-slot').forEach(function (el, i) {
+            var n = S.symbols[i];
+            if (n == null) { el.className = 'pn-slot'; el.innerHTML = ''; el.style.background = ''; el.style.borderColor = ''; return; }
+            var color = Math.floor(n / ICONS.length), icon = n % ICONS.length;
+            el.className = 'pn-slot on';
+            el.style.background = COLORS[color];
+            el.style.borderColor = COLOR_BORDER[color];
+            el.innerHTML = '<span class="ic">' + ICONS[icon] + '</span>';
+        });
+        var btn = $('#btnEnter'); if (btn) btn.disabled = S.symbols.length !== 3;
+    }
+
+    /* ================= 학생 흐름 ================= */
+    function startStudent(code) {
+        if (!code) { show('viewJoin'); $('#inCode').focus(); return; }
+        S.code = String(code).toUpperCase();
+        api('/room?code=' + encodeURIComponent(S.code)).then(function (j) {
+            if (!j.ok) {
+                S.online = j.error !== 'no_kv';
+                $('#joinErr').textContent = j.error === 'not_found'
+                    ? T('그 방을 찾지 못했어요. 코드를 다시 확인해 주세요.')
+                    : T('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+                show('viewJoin');
+                return;
+            }
+            S.room = j.room;
+            lsSet(LS.code, S.code);
+            renderNoGrid();
+            show('viewNo');
+        }).catch(function () {
+            S.online = false;
+            $('#joinErr').textContent = T('서버에 연결하지 못했습니다.');
+            show('viewJoin');
+        });
+    }
+
+    function renderNoGrid() {
+        var n = Math.max(1, Math.min(60, Number(S.room && S.room.count) || 30));
+        var html = '';
+        for (var i = 1; i <= n; i++) html += '<button type="button" data-no="' + i + '">' + i + '</button>';
+        var g = $('#numGrid'); g.innerHTML = html;
+        $('#badgeRoom').textContent = (S.room && S.room.name ? S.room.name : '') + (S.room && S.room.title ? ' · ' + S.room.title : '');
+        paintNumStatus();
+    }
+    function paintNumStatus() {
+        if (!S.state) return;
+        var done = {};
+        (S.state.students || []).forEach(function (s) { if (s.submittedAt) done[s.no] = 1; });
+        $$('#numGrid button').forEach(function (b) {
+            b.classList.toggle('done', !!done[b.dataset.no]);
+        });
+    }
+
+    function openPw(no) {
+        S.no = no; S.symbols = [];
+        var saved = jget(LS.student(S.code, no));
+        $('#pwNo').textContent = no;
+        $('#pwHint').innerHTML = saved
+            ? T('이 기기에 저장된 비밀번호를 확인합니다. 그림 3개를 다시 눌러 주세요.')
+            : T('그림 3개를 <b>순서대로</b> 눌러 주세요. 처음 넣는 그림이 내 비밀번호가 됩니다.');
+        $('#pwErr').textContent = '';
+        paintPalette(); paintSlots();
+        show('viewPw');
+    }
+
+    function enterSheet() {
+        var room = S.room || {};
+        $('#sheetTitle').textContent = room.title || T('오늘의 학습지');
+        $('#sheetIntro').textContent = room.intro || '';
+        $('#badgeNo').textContent = S.no + T('번');
+        $('#sheetStatus').innerHTML = '';
+        renderSheet();
+        show('viewSheet');
+        loadMine();
+    }
+
+    function renderSheet() {
+        var room = S.room || {}, qs = room.questions || [];
+        var box = $('#sheetQs');
+        if (!qs.length) { box.innerHTML = '<div class="pn-empty">' + T('선생님이 아직 질문을 넣지 않았어요.') + '</div>'; return; }
+        box.innerHTML = qs.map(function (q, i) {
+            var v = S.answers[q.id], html = '<div class="pn-q"><div class="pn-qh"><span class="pn-qn">' + (i + 1) + '</span>' +
+                '<p class="pn-qq">' + esc(q.q) + '</p></div>';
+            if (q.type === 'long') {
+                html += '<textarea class="pn-ta" data-q="' + esc(q.id) + '">' + esc(v || '') + '</textarea>';
+            } else if (q.type === 'check') {
+                html += (q.options || []).map(function (o, k) {
+                    var on = Array.isArray(v) && v.indexOf(o) >= 0;
+                    return '<label class="pn-opt' + (on ? ' on' : '') + '"><input type="checkbox" data-q="' + esc(q.id) + '" value="' + esc(o) + '"' + (on ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+                }).join('');
+            } else if (q.type === 'choice') {
+                html += (q.options || []).map(function (o, k) {
+                    var on = String(v) === String(k);
+                    return '<label class="pn-opt' + (on ? ' on' : '') + '"><input type="radio" name="qc_' + esc(q.id) + '" data-q="' + esc(q.id) + '" value="' + k + '"' + (on ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+                }).join('');
+            } else {
+                html += '<textarea class="pn-ta" data-q="' + esc(q.id) + '" style="min-height:64px">' + esc(v || '') + '</textarea>';
+            }
+            if (q.hint) html += '<p class="pn-note">' + esc(q.hint) + '</p>';
+            return html + '</div>';
+        }).join('');
+    }
+    function onAnswerChange(e) {
+        var el = e.target, id = el && el.dataset && el.dataset.q;
+        if (!id) return;
+        var q = (S.room.questions || []).filter(function (x) { return x.id === id; })[0];
+        if (!q) return;
+        if (q.type === 'check') {
+            var box = $$('input[type=checkbox][data-q="' + id + '"]', $('#sheetQs'));
+            S.answers[id] = box.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+            $$('label.pn-opt', el.closest('.pn-q')).forEach(function (l) {
+                var i = l.querySelector('input'); l.classList.toggle('on', !!(i && i.checked));
+            });
+        } else if (q.type === 'choice') {
+            S.answers[id] = Number(el.value);
+            $$('label.pn-opt', el.closest('.pn-q')).forEach(function (l) {
+                var i = l.querySelector('input'); l.classList.toggle('on', !!(i && i.checked));
+            });
+        } else {
+            S.answers[id] = el.value;
+        }
+        saveDraft();
+    }
+    function saveDraft() {
+        if (!S.code || !S.no) return;
+        var prev = jget(LS.student(S.code, S.no)) || {};
+        jset(LS.student(S.code, S.no), {
+            symbols: S.symbols.length === 3 ? S.symbols : (prev.symbols || []),
+            answers: S.answers, at: S.submittedAt || prev.at || 0
+        });
+    }
+
+    function tryEnter() {
+        if (S.symbols.length !== 3) { $('#pwErr').textContent = T('그림 3개를 골라 주세요.'); return; }
+        var btn = $('#btnEnter'); btn.disabled = true; btn.textContent = T('확인 중…');
+        api('/note/join', { method: 'POST', body: { code: S.code, no: S.no, symbols: S.symbols } })
+            .then(function (j) {
+                btn.disabled = false; btn.textContent = T('입장하기');
+                if (!j.ok) {
+                    if (j.error === 'wrong_password') {
+                        $('#pwErr').textContent = T('그림이 맞지 않아요. 다시 눌러 보세요.');
+                        S.symbols = []; paintSlots();
+                    } else if (j.error === 'bad_symbols' || j.error === 'bad_no') {
+                        $('#pwErr').textContent = T('다시 시도해 주세요.');
+                    } else {
+                        S.online = false;
+                        localEnter();
+                    }
+                    return;
+                }
+                if (j.first) toast(T('이 그림으로 비밀번호를 정했어요'));
+                saveDraft();
+                enterSheet();
+            }).catch(function () {
+                btn.disabled = false; btn.textContent = T('입장하기');
+                S.online = false; localEnter();
+            });
+    }
+    function localEnter() {
+        toast(T('서버에 연결하지 못해 이 기기에서만 연습합니다'));
+        saveDraft();
+        enterSheet();
+        $('#offlineNote').hidden = false;
+    }
+
+    function loadMine() {
+        var saved = jget(LS.student(S.code, S.no)) || {};
+        S.answers = saved.answers || {};
+        if (!S.online) { renderSheet(); return; }
+        api('/note/mine?code=' + encodeURIComponent(S.code) + '&no=' + S.no +
+            '&symbols=' + encodeURIComponent(S.symbols.join('.'))).then(function (j) {
+            if (j.ok && j.answers) {
+                j.answers.forEach(function (a) {
+                    if (a && a.id) S.answers[a.id] = a.value;
+                });
+                S.submittedAt = j.at || 0;
+            }
+            renderSheet(); paintSubmitted();
+        }).catch(function () { renderSheet(); });
+    }
+    function paintSubmitted() {
+        var b = $('#badgeSubmit');
+        if (!S.submittedAt) { b.hidden = true; return; }
+        b.hidden = false; b.className = 'pn-badge live';
+        b.textContent = '✓ ' + T('제출 완료') + ' · ' + fmtTime(S.submittedAt);
+        $('#btnSubmit').textContent = T('수정해서 다시 내기');
+        $('#sheetStatus').innerHTML = '<div class="pn-status ok">' + T('선생님 화면에 전달됐어요. 고칠 내용이 있으면 다시 내면 됩니다.') + '</div>';
+    }
+
+    function submitNote() {
+        var btn = $('#btnSubmit'); btn.disabled = true; btn.textContent = T('내는 중…');
+        var answers = Object.keys(S.answers).map(function (id) { return { id: id, value: S.answers[id] }; });
+        var body = { code: S.code, no: S.no, symbols: S.symbols, answers: answers };
+        function done(ok, msg) {
+            btn.disabled = false;
+            btn.textContent = ok ? T('수정해서 다시 내기') : T('쪽지 내기');
+            if (ok) {
+                S.submittedAt = Date.now();
+                saveDraft(); paintSubmitted(); toast(T('쪽지를 냈어요'));
+            } else {
+                $('#sheetStatus').innerHTML = '<div class="pn-status warn">' + esc(msg) + '</div>';
+            }
+        }
+        if (!S.online) {
+            S.submittedAt = Date.now(); saveDraft(); done(true);
+            $('#offlineNote').hidden = false;
+            return;
+        }
+        api('/note/submit', { method: 'POST', body: body }).then(function (j) {
+            if (j.ok) { S.submittedAt = j.at || Date.now(); done(true); return; }
+            var msg = j.error === 'closed' ? T('선생님이 방을 닫았어요. 이번 쪽지는 저장되지 않았습니다.')
+                : j.error === 'wrong_password' ? T('그림 비밀번호가 맞지 않아 저장하지 못했어요.')
+                : T('저장하지 못했어요. 잠시 뒤 다시 내 주세요.');
+            if (j.error && /wrong_password|join_first/.test(j.error)) { msg = T('다시 입장해 주세요.'); }
+            done(false, msg);
+        }).catch(function () {
+            S.online = false; S.submittedAt = Date.now(); saveDraft(); done(true);
+            $('#offlineNote').hidden = false;
+        });
+    }
+
+    /* ================= 교사 흐름 ================= */
+    var pinBuf = '';
+    function paintDots() {
+        $$('#pinDots i').forEach(function (d, i) { d.className = i < pinBuf.length ? 'on' : ''; });
+    }
+    function pinPush(k) {
+        if (k === 'back') pinBuf = pinBuf.slice(0, -1);
+        else if (k === 'clear') pinBuf = '';
+        else if (/^[0-9]$/.test(k) && pinBuf.length < 4) pinBuf += k;
+        paintDots();
+        if (pinBuf.length === 4) checkPin(pinBuf);
+    }
+    function checkPin(pin) {
+        $('#pinErr').textContent = T('확인 중…');
+        api('/auth', { method: 'POST', body: { pin: pin } }).then(function (j) {
+            if (j.ok && j.token) {
+                S.token = j.token; S.teacher = true;
+                try { sessionStorage.setItem(LS.token, j.token); } catch (e) {}
+                $('#pinErr').textContent = '';
+                openTeacher();
+                return;
+            }
+            $('#pinErr').textContent = T('PIN이 맞지 않습니다');
+            pinBuf = ''; paintDots();
+        }).catch(function () {
+            $('#pinErr').textContent = T('서버에 연결하지 못했습니다');
+            pinBuf = ''; paintDots();
+        });
+    }
+
+    function blankRoom() {
+        return {
+            code: '', name: '2학년 5반', title: '오늘의 학습지', intro: '',
+            count: 30,
+            questions: [
+                { id: 'q1', type: 'text', q: '오늘 배운 내용을 내 말로 한 문장으로 적어 보세요.', hint: '' },
+                { id: 'q2', type: 'check', q: '오늘 스스로 해 본 것을 모두 골라요.', options: ['실험하기', '설명 듣기', '모둠 토의', '정리 쓰기'] }
+            ]
+        };
+    }
+
+    function openTeacher() {
+        $('#lockBtn').hidden = false;
+        $('#navWork').hidden = false;
+        var draft = jget(LS.draft);
+        S.room = draft || blankRoom();
+        if (!S.room.code) S.room.code = '';
+        fillTeacherForm();
+        show('viewTeach');
+        if (S.room.code) {
+            S.code = S.room.code;
+            paintCodeChips();
+            pollStart();
+        } else {
+            paintCodeChips();
+        }
+    }
+
+    function fillTeacherForm() {
+        var r = S.room || blankRoom();
+        $('#tName').value = r.name || '';
+        $('#tCount').value = r.count || 30;
+        $('#tTitle').value = r.title || '';
+        $('#tIntro').value = r.intro || '';
+        renderQEdit();
+        renderBoard();
+        paintCodeChips();
+    }
+
+    function renderQEdit() {
+        var qs = (S.room && S.room.questions) || [];
+        $('#qCount').textContent = qs.length ? '· ' + qs.length + T('개') : '';
+        $('#qList').innerHTML = qs.map(function (q, i) {
+            var typeOpts = [['text', T('주관식(한 줄)')], ['long', T('주관식(여러 줄)')], ['check', T('체크리스트')], ['choice', T('선택형')]]
+                .map(function (t) { return '<option value="' + t[0] + '"' + (q.type === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('');
+            var optBox = '';
+            if (q.type === 'check' || q.type === 'choice') {
+                optBox = '<textarea class="pn-ta" data-opt="' + i + '" style="min-height:64px;margin-top:8px" placeholder="' + T('보기를 한 줄에 하나씩') + '">' +
+                    esc((q.options || []).join('\n')) + '</textarea>';
+            }
+            return '<div class="pn-qedit" data-i="' + i + '">' +
+                '<div class="top"><span class="pn-qn">' + (i + 1) + '</span>' +
+                '<select data-type="' + i + '" class="grow">' + typeOpts + '</select>' +
+                '<button class="mini" data-up="' + i + '" type="button" aria-label="' + T('위로') + '">↑</button>' +
+                '<button class="mini" data-down="' + i + '" type="button" aria-label="' + T('아래로') + '">↓</button>' +
+                '<button class="mini del" data-del="' + i + '" type="button" aria-label="' + T('삭제') + '">✕</button></div>' +
+                '<input class="pn-input" data-q="' + i + '" value="' + esc(q.q || '') + '" placeholder="' + T('질문을 적으세요') + '">' +
+                optBox + '</div>';
+        }).join('');
+    }
+
+    function renderBoard() {
+        var n = Math.max(1, Math.min(60, Number(S.room && S.room.count) || 30));
+        var done = {};
+        ((S.state && S.state.students) || []).forEach(function (s) { if (s.submittedAt) done[s.no] = s.submittedAt; });
+        var html = '';
+        for (var i = 1; i <= n; i++) {
+            html += '<button type="button" data-bno="' + i + '" class="' + (done[i] ? 'done' : '') + (S.qSel === i ? ' on' : '') + '">' + i + '</button>';
+        }
+        $('#tBoard').innerHTML = html;
+        var sub = Object.keys(done).length;
+        $('#tProgress').textContent = sub + ' / ' + n;
+    }
+
+    function paintCodeChips() {
+        var code = (S.room && S.room.code) || '';
+        $('#tCodeChip').textContent = code ? T('방 코드') + ' ' + code : T('방 코드 —');
+        $('#tOpen').textContent = S.open ? T('방 닫기') : T('방 열기');
+        $('#tOpen').className = 'pn-btn sm ' + (S.open ? 'soft' : '');
+        var live = $('#tLiveChip');
+        if (!S.online) { live.className = 'pn-badge off'; live.textContent = T('● 서버 끊김'); }
+        else if (!code) { live.className = 'pn-badge'; live.textContent = T('● 저장 전'); }
+        else { live.className = 'pn-badge live'; live.textContent = T('● 실시간'); }
+        $('#qrSub').textContent = code ? T('카메라로 찍으면 바로 열립니다.') : T('먼저 학습지를 저장해 주세요.');
+    }
+
+    function collectRoom() {
+        var r = S.room || blankRoom();
+        r.name = $('#tName').value.trim().slice(0, 40);
+        r.count = Math.max(1, Math.min(60, Number($('#tCount').value) || 30));
+        r.title = $('#tTitle').value.trim().slice(0, 80);
+        r.intro = $('#tIntro').value.trim().slice(0, 300);
+        return r;
+    }
+
+    function saveRoom() {
+        var r = collectRoom();
+        if (!r.questions.length) { toast(T('질문을 하나 이상 넣어 주세요')); return; }
+        if (!r.code) r.code = newCode();
+        S.room = r; S.code = r.code;
+        jset(LS.draft, r);
+        var btn = $('#tSave'); btn.disabled = true; btn.textContent = T('저장 중…');
+        api('/room', { method: 'POST', body: { pin: '', token: S.token, code: r.code, room: r } })
+            .then(function (j) {
+                btn.disabled = false; btn.textContent = T('학습지 저장');
+                if (!j.ok) {
+                    if (j.error === 'wrong_pin') { toast(T('다시 인증해 주세요')); lockNow(); return; }
+                    S.online = false;
+                    toast(T('서버에 저장하지 못했습니다. 이 기기에만 보관합니다.'));
+                } else {
+                    S.online = true;
+                    toast(T('저장했습니다') + ' · ' + T('방 코드') + ' ' + r.code);
+                }
+                paintCodeChips(); renderBoard(); pollStart();
+            }).catch(function () {
+                btn.disabled = false; btn.textContent = T('학습지 저장');
+                S.online = false; toast(T('서버에 저장하지 못했습니다. 이 기기에만 보관합니다.'));
+                paintCodeChips(); pollStart();
+            });
+    }
+
+    function pollStart() {
+        if (S.poll) clearInterval(S.poll);
+        if (!S.code || !S.token) return;
+        S.poll = setInterval(fetchState, 2200);
+        fetchState();
+    }
+    function fetchState() {
+        if (!S.code || !S.token) return;
+        api('/note/state?code=' + encodeURIComponent(S.code) + '&token=' + encodeURIComponent(S.token))
+            .then(function (j) {
+                if (!j.ok) { if (j.error === 'wrong_pin') { lockNow(); } return; }
+                S.state = j; S.online = true; S.open = j.open !== false;
+                renderBoard(); paintNotes(); paintCodeChips(); paintDetail();
+            }).catch(function () { /* 조용히 */ });
+    }
+
+    function paintNotes() {
+        var notes = (S.state && S.state.notes) || [];
+        if (!notes.length) {
+            $('#tNotes').innerHTML = '<div class="pn-empty">' + T('아직 낸 쪽지가 없어요. 방을 열고 학생에게 QR을 보여 주세요.') + '</div>';
+            return;
+        }
+        var qs = (S.room && S.room.questions) || [];
+        $('#tNotes').innerHTML = notes.slice().reverse().map(function (n) {
+            var body = (n.answers || []).map(function (a) {
+                var q = qs.filter(function (x) { return x.id === a.id; })[0];
+                if (!q) return '';
+                var v = Array.isArray(a.value) ? a.value.join(' / ') : String(a.value == null ? '' : a.value);
+                if (q.type === 'choice') v = (q.options || [])[Number(a.value)] || v;
+                return '<div class="a">' + esc(q.q).slice(0, 40) + ' → <b>' + esc(v || '—') + '</b></div>';
+            }).join('');
+            return '<div class="pn-noteitem"><b>' + n.no + T('번') + '</b> · ' + fmtTime(n.at) + body + '</div>';
+        }).join('');
+    }
+
+    function paintDetail() {
+        var box = $('#tDetail');
+        if (!S.qSel) { box.innerHTML = ''; return; }
+        var note = ((S.state && S.state.notes) || []).filter(function (n) { return n.no === S.qSel; })[0];
+        if (!note) {
+            box.innerHTML = '<div class="pn-status info">' + S.qSel + T('번') + ' · ' + T('아직 내지 않았어요') + '</div>';
+            return;
+        }
+        var qs = (S.room && S.room.questions) || [];
+        var rows = (note.answers || []).map(function (a) {
+            var q = qs.filter(function (x) { return x.id === a.id; })[0] || { q: a.id, type: 'text' };
+            var v = Array.isArray(a.value) ? a.value.join(' / ') : String(a.value == null ? '' : a.value);
+            if (q.type === 'choice') v = (q.options || [])[Number(a.value)] || v;
+            return '<tr><td style="width:46%">' + esc(q.q) + '</td><td>' + esc(v || '—') + '</td></tr>';
+        }).join('');
+        box.innerHTML = '<table class="pn-table"><thead><tr><th>' + T('질문') + '</th><th>' + T('답') + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    }
+
+    function csvDownload() {
+        var qs = (S.room && S.room.questions) || [];
+        var notes = (S.state && S.state.notes) || [];
+        var head = [T('번호'), T('제출시각')].concat(qs.map(function (q, i) { return T('문항') + (i + 1); }));
+        var lines = [head.map(csvCell).join(',')];
+        notes.forEach(function (n) {
+            var row = [n.no, fmtTime(n.at)];
+            qs.forEach(function (q) {
+                var a = (n.answers || []).filter(function (x) { return x.id === q.id; })[0];
+                var v = a ? a.value : '';
+                if (Array.isArray(v)) v = v.join(' / ');
+                else if (q.type === 'choice' && a) v = (q.options || [])[Number(a.value)] || v;
+                row.push(v);
+            });
+            lines.push(row.map(csvCell).join(','));
+        });
+        var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'picture_note_' + (S.code || 'room') + '.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        toast(T('CSV 파일을 내려받았습니다'));
+    }
+    function csvCell(v) {
+        var s = String(v == null ? '' : v).replace(/"/g, '""');
+        return /[",\r\n]/.test(s) ? '"' + s + '"' : s;
+    }
+
+    function showQr() {
+        var code = (S.room && S.room.code) || '';
+        if (!code) { toast(T('먼저 학습지를 저장해 주세요')); return; }
+        var url = location.origin + location.pathname + '?room=' + encodeURIComponent(code);
+        var box = $('#qrBox');
+        box.innerHTML = '';
+        try {
+            new QRCode(box, { text: url, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M, colorDark: '#0F172A', colorLight: '#FFFFFF' });
+        } catch (e) {
+            box.innerHTML = '<div class="pn-empty">' + T('QR을 만들지 못했습니다. 아래 주소를 눌러 복사하세요.') + '</div>';
+        }
+        $('#qrLink').textContent = url;
+        $('#qrModal').classList.add('show');
+    }
+
+    function lockNow() {
+        S.teacher = false; S.token = ''; S.state = null;
+        try { sessionStorage.removeItem(LS.token); } catch (e) {}
+        if (S.poll) { clearInterval(S.poll); S.poll = null; }
+        $('#lockBtn').hidden = true; $('#navWork').hidden = true;
+        pinBuf = ''; paintDots(); $('#pinErr').textContent = '';
+        show('viewPin');
+    }
+
+    /* ================= 이벤트 ================= */
+    function bind() {
+        /* 테마 */
+        S.dark = lsGet('svl_pn_dark') === '1';
+        applyDark();
+        $('#theme-toggle').addEventListener('click', function () { S.dark = !S.dark; applyDark(); });
+        function applyDark() {
+            document.body.classList.toggle('dark', S.dark);
+            document.body.classList.toggle('dark-mode', S.dark);
+            $('#theme-toggle').textContent = S.dark ? '☀️' : '🌙';
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', S.dark ? '#08131d' : '#EFF9FF');
+            lsSet('svl_pn_dark', S.dark ? '1' : '0');
+        }
+
+        $('#btnStudent').addEventListener('click', function () {
+            var last = lsGet(LS.code) || '';
+            if (last) startStudent(last); else { show('viewJoin'); $('#inCode').focus(); }
+        });
+        $('#btnTeacher').addEventListener('click', function () {
+            var tok = '';
+            try { tok = sessionStorage.getItem(LS.token) || ''; } catch (e) {}
+            if (tok) { S.token = tok; S.teacher = true; openTeacher(); return; }
+            show('viewPin');
+        });
+        $('#btnGoRoom').addEventListener('click', function () {
+            var v = ($('#inCode').value || '').trim().toUpperCase();
+            if (v.length < 4) { $('#joinErr').textContent = T('코드를 확인해 주세요.'); return; }
+            $('#joinErr').textContent = '';
+            startStudent(v);
+        });
+        $('#inCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#btnGoRoom').click(); });
+        $('#btnBackCode').addEventListener('click', function () { show('viewJoin'); });
+        $('#btnBackNo').addEventListener('click', function () { S.symbols = []; heroRefresh(); show('viewNo'); });
+        $('#numGrid').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-no]'); if (!b) return;
+            openPw(Number(b.dataset.no));
+        });
+        $('#palette').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-tile]'); if (!b) return;
+            if (S.symbols.length >= 3) { toast(T('그림은 3개까지만 고를 수 있어요')); return; }
+            S.symbols.push(Number(b.dataset.tile));
+            paintSlots();
+        });
+        $('#sheetQs').addEventListener('change', onAnswerChange);
+        $('#sheetQs').addEventListener('input', onAnswerChange);
+        $('#btnPwClear').addEventListener('click', function () { S.symbols = []; paintSlots(); });
+        $('#btnEnter').addEventListener('click', tryEnter);
+        $('#btnSubmit').addEventListener('click', submitNote);
+        $('#btnLeave').addEventListener('click', function () { S.answers = {}; S.submittedAt = 0; show('viewNo'); });
+
+        /* 교사 PIN */
+        $('#pinPad').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-k]'); if (!b) return;
+            pinPush(b.dataset.k);
+        });
+        document.addEventListener('keydown', function (e) {
+            if ($('#viewPin').hidden) return;
+            if (/^[0-9]$/.test(e.key)) { pinPush(e.key); e.preventDefault(); }
+            else if (e.key === 'Backspace') { pinPush('back'); e.preventDefault(); }
+            else if (e.key === 'Escape') { pinPush('clear'); }
+        });
+        $('#lockBtn').addEventListener('click', lockNow);
+
+        /* 학습지 편집 */
+        $('#tSave').addEventListener('click', saveRoom);
+        $('#tOpen').addEventListener('click', function () {
+            if (!S.code) { toast(T('먼저 학습지를 저장해 주세요')); return; }
+            var next = !S.open;
+            api('/note/open', { method: 'POST', body: { token: S.token, code: S.code, open: next } })
+                .then(function (j) {
+                    if (j.ok) { S.open = next; paintCodeChips(); toast(next ? T('방을 열었습니다') : T('방을 닫았습니다')); }
+                    else toast(T('바꾸지 못했습니다'));
+                }).catch(function () { toast(T('서버에 연결하지 못했습니다')); });
+        });
+        $('#tCsv').addEventListener('click', csvDownload);
+        $('#tQr').addEventListener('click', showQr);
+        $('#tRefresh').addEventListener('click', fetchState);
+        $('#tPreview').addEventListener('click', function () {
+            if (!S.code) { toast(T('먼저 학습지를 저장해 주세요')); return; }
+            window.open(location.pathname + '?room=' + encodeURIComponent(S.code), '_blank');
+        });
+        $('#qrClose').addEventListener('click', function () { $('#qrModal').classList.remove('show'); });
+        $('#qrModal').addEventListener('click', function (e) { if (e.target.id === 'qrModal') $('#qrModal').classList.remove('show'); });
+
+        $('#tBoard').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-bno]'); if (!b) return;
+            S.qSel = Number(b.dataset.bno);
+            renderBoard(); paintDetail();
+        });
+
+        $('#qList').addEventListener('input', function (e) {
+            var t = e.target;
+            if (t.dataset.q != null) S.room.questions[Number(t.dataset.q)].q = t.value;
+            if (t.dataset.opt != null) {
+                S.room.questions[Number(t.dataset.opt)].options = t.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+            }
+        });
+        $('#qList').addEventListener('change', function (e) {
+            var t = e.target;
+            if (t.dataset.type != null) {
+                var q = S.room.questions[Number(t.dataset.type)];
+                q.type = t.value;
+                if ((q.type === 'check' || q.type === 'choice') && !(q.options && q.options.length)) q.options = ['보기 1', '보기 2'];
+                renderQEdit();
+            }
+        });
+        $('#qList').addEventListener('click', function (e) {
+            var b = e.target.closest('button'); if (!b) return;
+            var i;
+            if (b.dataset.del != null) {
+                i = Number(b.dataset.del); S.room.questions.splice(i, 1);
+            } else if (b.dataset.up != null) {
+                i = Number(b.dataset.up); if (i > 0) { var a = S.room.questions.splice(i, 1)[0]; S.room.questions.splice(i - 1, 0, a); }
+            } else if (b.dataset.down != null) {
+                i = Number(b.dataset.down);
+                if (i < S.room.questions.length - 1) { var c = S.room.questions.splice(i, 1)[0]; S.room.questions.splice(i + 1, 0, c); }
+            } else return;
+            renderQEdit();
+        });
+        $$('[data-add]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var type = b.dataset.add;
+                var q = { id: 'q' + Date.now().toString(36), type: type, q: '', hint: '' };
+                if (type === 'check' || type === 'choice') q.options = ['보기 1', '보기 2'];
+                S.room.questions.push(q);
+                renderQEdit();
+                var rows = $$('#qList .pn-qedit');
+                if (rows.length) { var last = rows[rows.length - 1].querySelector('input[data-q]'); if (last) last.focus(); }
+            });
+        });
+
+        $('#tReset').addEventListener('click', function () {
+            var no = Number($('#tResetNo').value);
+            if (!no) { toast(T('번호를 넣어 주세요')); return; }
+            api('/note/reset', { method: 'POST', body: { token: S.token, code: S.code, no: no } }).then(function (j) {
+                toast(j.ok ? no + T('번 비밀번호를 초기화했습니다') : T('초기화하지 못했습니다'));
+                fetchState();
+            }).catch(function () { toast(T('서버에 연결하지 못했습니다')); });
+        });
+        $('#tWipe').addEventListener('click', function () {
+            if (!confirm(T('이 방의 제출 기록을 모두 지울까요? 되돌릴 수 없습니다.'))) return;
+            api('/note/wipe', { method: 'POST', body: { token: S.token, code: S.code, keepPw: false } }).then(function (j) {
+                toast(j.ok ? T('기록을 지웠습니다') : T('지우지 못했습니다'));
+                fetchState();
+            }).catch(function () { toast(T('서버에 연결하지 못했습니다')); });
+        });
+    }
+
+    function heroRefresh() { paintSlots(); }
+
+    /* ================= 부팅 ================= */
+    function boot() {
+        bind();
+        var p = new URLSearchParams(location.search);
+        var room = p.get('room') || '';
+        var teacher = p.get('teacher');
+        var token = '';
+        try { token = sessionStorage.getItem(LS.token) || ''; } catch (e) {}
+
+        if (teacher === '1') {
+            if (token) { S.token = token; S.teacher = true; openTeacher(); }
+            else { show('viewPin'); }
+            return;
+        }
+        if (room) { startStudent(room); return; }
+        show('viewStart');
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})();
+</script>
+<script src="../labs/common/feedback.js" defer></script>
+</body>
+</html>
