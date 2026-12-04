@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:53 · 1efc104 · CHANEWW
+시작페이지: 메모 카드 클래스 충돌로 카드 여백이 줄던 문제 수정
+- `start/index.html`
+
 ### 2026-12-04 23:51 · 6015b32 · CHANEWW
 Add 1-second drop box (drop/) with svl-quick-drop worker
 - `CLAUDE.md`
