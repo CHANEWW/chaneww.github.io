@@ -549,7 +549,7 @@ export class BoxRoom {
         return {
             ok: true, code, count: rows.length, avg,
             perQuestion: Object.keys(per).sort((a, b) => a - b).map(k => per[k]),
-            rows: rows.map(r => ({ no: r.no, name: r.name, score: r.score, total: r.total, at: r.at }))
+            rows: rows.map(r => ({ no: r.no, name: r.name, score: r.score, total: r.total, at: r.at, correct: r.correct || [] }))
         };
     }
 }
