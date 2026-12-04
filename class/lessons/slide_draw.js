@@ -570,6 +570,9 @@
     st.on = true;
     root.classList.add('sd-ready');
     root.setAttribute('data-sd-tool', st.tool);
+    /* 판서 중에는 캔버스가 실제 입력면이므로 보조기기에도 이름을 준다(평소엔 장식으로 숨김) */
+    canvas.removeAttribute('aria-hidden');
+    canvas.setAttribute('aria-label', '판서 캔버스');
     btnDraw.setAttribute('aria-pressed', 'true');
     btnDraw.setAttribute('aria-label', '판서 끄기 (단축키 D)');
     bar.hidden = false;
@@ -584,6 +587,8 @@
     st.cur = null;
     st.erasing = false;
     root.classList.remove('sd-ready');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.removeAttribute('aria-label');
     btnDraw.setAttribute('aria-pressed', 'false');
     btnDraw.setAttribute('aria-label', '판서 켜기 (단축키 D)');
     bar.hidden = true;
@@ -650,6 +655,15 @@
     canvas.addEventListener('pointercancel', onUp);
     canvas.addEventListener('lostpointercapture', onUp);
     canvas.addEventListener('contextmenu', function (e) { if (st.on) e.preventDefault(); });
+
+    /* 판서 중에도 긴 장을 마우스 휠·트랙패드로 넘길 수 있게 캔버스 위 휠을 장에 전달 */
+    canvas.addEventListener('wheel', function (e) {
+      if (!st.on || !st.el) return;
+      e.preventDefault();
+      var d = e.deltaMode === 1 ? e.deltaY * 18 : (e.deltaMode === 2 ? e.deltaY * st.el.clientHeight : e.deltaY);
+      st.el.scrollTop += d;
+      schedule();
+    }, { passive: false });
 
     dock.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
