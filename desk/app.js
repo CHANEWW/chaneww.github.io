@@ -1043,6 +1043,56 @@
     return res.json();
   }
 
+  /* WORKLOG.md 에 아직 없는 커밋은 GitHub 커밋 API 로 변경 파일을 받아 6시간 캐시한다. */
+  var FILES_CACHE_KEY = 'picklaude.commitfiles.v1';
+  var FILES_TTL = 6 * 3600 * 1000;
+
+  function readFilesCache() {
+    try { return JSON.parse(storageGet(FILES_CACHE_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function fileCacheGet(sha) {
+    var c = readFilesCache()[sha];
+    return c && typeof c.at === 'number' && (Date.now() - c.at < FILES_TTL) ? c.files : null;
+  }
+
+  function fileCacheSet(sha, files) {
+    var cache = readFilesCache();
+    cache[sha] = { files: files, at: Date.now() };
+    var keys = Object.keys(cache);
+    if (keys.length > 60) {
+      keys.sort(function (a, b) { return cache[a].at - cache[b].at; });
+      keys.slice(0, keys.length - 60).forEach(function (k) { delete cache[k]; });
+    }
+    try { storageSet(FILES_CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* 무시 */ }
+  }
+
+  function commitUrl(sha) {
+    return 'https://api.github.com/repos/CHANEWW/chaneww.github.io/commits/' + sha;
+  }
+
+  function fillMissingFiles(items) {
+    var missing = items.filter(function (c) { return c.sha && !(c.files && c.files.length); }).slice(0, 8);
+    if (!missing.length) return;
+    Promise.all(missing.map(function (c) {
+      var cached = fileCacheGet(c.sha);
+      if (cached) return Promise.resolve(cached);
+      return fetchJson(commitUrl(c.sha))
+        .then(function (d) { return (d.files || []).map(function (f) { return f.filename; }); })
+        .catch(function () { return null; });
+    })).then(function (results) {
+      var changed = false;
+      missing.forEach(function (c, i) {
+        if (results[i]) {
+          c.files = results[i];
+          fileCacheSet(c.sha, results[i]);
+          changed = true;
+        }
+      });
+      if (changed) renderCommits();
+    });
+  }
+
   function parseWorklog(text) {
     var entries = [];
     var lines = String(text || '').split('\n');
@@ -1124,6 +1174,7 @@
     S.commitsLoading = false;
     el.commitsSkeleton.hidden = true;
     renderCommits();
+    fillMissingFiles(list);
   }
 
   function commitWhen(item) {
@@ -1187,6 +1238,11 @@
 
     var stamp = S.commitsAt ? timeLabel(S.commitsAt.toISOString()) : '';
     el.commitsSource.textContent = (S.commitsLabel || '') + (stamp ? ' · ' + stamp + ' 기준' : '');
+    el.commitsList.appendChild(make(
+      'p',
+      'commit-note',
+      'WORKLOG.md 에 기록된 커밋은 변경 파일까지 바로 보이고, 아직 없는 커밋은 GitHub 에서 받아 옵니다.'
+    ));
   }
 
   /* ── 설정 ────────────────────────────────────────────── */
