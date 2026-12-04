@@ -6,6 +6,15 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-04 23:50 · 2fae670 · CHANEWW
+시작페이지: 벤토 그리드 위젯 대시보드(/start/) 신규 추가
+- `start/apple-touch-icon.png`
+- `start/favicon.svg`
+- `start/icon-192.png`
+- `start/icon-512.png`
+- `start/index.html`
+- `start/manifest.webmanifest`
+
 ### 2026-12-04 23:13 · 832addb · CHANEWW
 Fix dictionary header wording after tool removal
 - `labs/common/i18n_webapp3.js`
