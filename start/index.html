@@ -280,6 +280,12 @@ input,textarea{font:inherit}
 .wx-stats .k{font-size:11px;color:var(--muted)}
 .wx-stats .v{font-size:13.5px}
 .hero.is-error .wx-icon{color:var(--muted)}
+.wx-actions{display:flex;gap:6px;align-items:center;align-self:flex-start}
+.wx-loc{
+  font-size:11.5px;padding:5px 11px;border-radius:999px;cursor:pointer;
+  background:var(--chip);border:1px solid var(--chip-edge);color:var(--ink2);transition:background .2s var(--ease),color .2s var(--ease);
+}
+.wx-loc[aria-pressed="true"]{background:var(--accent);border-color:transparent;color:#fff}
 .wx-retry{
   align-self:flex-start;font-size:11.5px;padding:5px 11px;border-radius:999px;cursor:pointer;
   background:var(--chip);border:1px solid var(--chip-edge);color:var(--ink2);
@@ -606,7 +612,10 @@ input,textarea{font:inherit}
           <div><span class="k">강수</span><span class="v" id="wxPop">—</span></div>
           <div><span class="k">습도</span><span class="v" id="wxHum">—</span></div>
         </div>
-        <button class="wx-retry" id="wxRetry" type="button" hidden>다시 시도</button>
+        <div class="wx-actions">
+          <button class="wx-loc" id="wxLoc" type="button" aria-pressed="false">내 위치</button>
+          <button class="wx-retry" id="wxRetry" type="button" hidden>다시 시도</button>
+        </div>
       </div>
     </section>
 
@@ -803,7 +812,8 @@ input,textarea{font:inherit}
     token: 'svl.start.token',
     legacyTodos: 'svl.start.todos',
     legacyDdays: 'svl.start.ddays',
-    timer: 'svl.start.timer'
+    timer: 'svl.start.timer',
+    geo: 'svl.start.geo'
   };
   function readJSON(key, fallback){
     try{
@@ -1120,11 +1130,49 @@ input,textarea{font:inherit}
   tickClock();
 
   /* ── 날씨 (Open-Meteo · 진주 문산읍) ─────────────────── */
-  var WX_URL = 'https://api.open-meteo.com/v1/forecast'
-    + '?latitude=35.166&longitude=128.165'
-    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day'
-    + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
-    + '&timezone=Asia%2FSeoul&forecast_days=1';
+  var WX_DEFAULT = { lat: 35.166, lon: 128.165, name: '진주 문산' };
+  var wxCur = WX_DEFAULT;
+  // 위치는 이 기기 브라우저 안에서만 쓰고, 날씨 서버에는 소수점 3자리(약 100m)로 줄여 보냅니다. 저장·동기화하지 않아요.
+  function wxUrl(lat, lon){
+    return 'https://api.open-meteo.com/v1/forecast'
+      + '?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3)
+      + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day'
+      + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + '&timezone=Asia%2FSeoul&forecast_days=1';
+  }
+  var wxLoc = $('#wxLoc');
+  function updateLocBtn(){
+    var on = wxCur !== WX_DEFAULT;
+    wxLoc.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  function setGeoPref(on){
+    try{ localStorage.setItem(KEY.geo, on ? '1' : '0'); }catch(e){}
+  }
+  function useGeo(){
+    if(!navigator.geolocation){ wxCur = WX_DEFAULT; updateLocBtn(); loadWeather(); return; }
+    navigator.geolocation.getCurrentPosition(function(p){
+      wxCur = { lat: p.coords.latitude, lon: p.coords.longitude, name: '내 위치' };
+      setGeoPref(true);
+      updateLocBtn();
+      loadWeather();
+    }, function(){
+      // 권한을 거부했거나 위치를 못 찾으면 기본 지역으로 돌아갑니다.
+      wxCur = WX_DEFAULT;
+      setGeoPref(false);
+      updateLocBtn();
+      loadWeather();
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+  }
+  wxLoc.addEventListener('click', function(){
+    if(wxCur === WX_DEFAULT){
+      useGeo();
+    }else{
+      wxCur = WX_DEFAULT;
+      setGeoPref(false);
+      updateLocBtn();
+      loadWeather();
+    }
+  });
   var heroCard = $('[data-wid="hero"]');
   var wxIcon = $('#wxIcon');
   var wxTemp = $('#wxTemp');
@@ -1188,7 +1236,7 @@ input,textarea{font:inherit}
 
   function loadWeather(){
     wxRetry.hidden = true;
-    fetch(WX_URL, { cache: 'no-store' })
+    fetch(wxUrl(wxCur.lat, wxCur.lon), { cache: 'no-store' })
       .then(function(res){
         if(!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
@@ -1200,7 +1248,7 @@ input,textarea{font:inherit}
         heroCard.classList.remove('is-error');
         wxIcon.innerHTML = weatherSVG(info[1], cur.is_day);
         wxTemp.textContent = (typeof cur.temperature_2m === 'number') ? cur.temperature_2m.toFixed(1) : '—';
-        wxLabel.textContent = '진주 문산 · ' + info[0];
+        wxLabel.textContent = wxCur.name + ' · ' + info[0];
         wxFeels.textContent = '체감 ' + (typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature.toFixed(1) : '—') + '°';
         wxMax.textContent = (day.temperature_2m_max && typeof day.temperature_2m_max[0] === 'number') ? Math.round(day.temperature_2m_max[0]) + '°' : '—';
         wxMin.textContent = (day.temperature_2m_min && typeof day.temperature_2m_min[0] === 'number') ? Math.round(day.temperature_2m_min[0]) + '°' : '—';
@@ -1212,7 +1260,11 @@ input,textarea{font:inherit}
       .catch(wxSetError);
   }
   wxRetry.addEventListener('click', loadWeather);
-  loadWeather();
+  updateLocBtn();
+  var geoPref = '0';
+  try{ geoPref = localStorage.getItem(KEY.geo) || '0'; }catch(e){}
+  if(geoPref === '1'){ useGeo(); }
+  else{ loadWeather(); }
 
   /* ── 지금 켜진 곳 ────────────────────────────────────── */
   var SERVICES = [
