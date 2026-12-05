@@ -17,6 +17,7 @@
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
     <script src="../../common/realism.js"></script>
+    <script src="../../common/reagent-fx.js"></script>
 <link rel="stylesheet" href="../../common/qr-modal.css">
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <style>
@@ -1358,6 +1359,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     /* ---------- 반응 ---------- */
     function selectReaction(key) {
         var rx = RX[key];
+        cancelPour();
         state.rx = key;
         state.p = 0; state.running = false;
         solA.material.color.setHex(rx.a);
@@ -1409,6 +1411,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     }
 
     function setVessel(v) {
+        cancelPour();
         state.vessel = v;
         beaker.visible = v === 'open';
         bottle.visible = v === 'closed';
@@ -1424,11 +1427,36 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         updateButtons();
     }
 
+    /* 열린 비커: 스포이트가 용액 B를 세 방울 넣고, 첫 방울이 닿은 뒤부터 반응이 진행된다 */
+    var rxDropper = null;
+    function cancelPour() {
+        if (rxDropper) { rxDropper.cancel(); rxDropper = null; }
+        state.pouring = false;
+    }
     function startReaction() {
-        if (state.running) return;
-        state.running = true;
-        state.p = 0;
+        if (state.running || state.pouring) return;
         S.toast(state.vessel === 'closed' ? '뚜껑을 닫고 반응시켜요 · 기체가 밖으로 나가지 못해요' : '열린 용기에서 반응시켜요 · 기체가 빠져나갈 수 있어요');
+        if (state.vessel === 'closed') {
+            state.running = true;
+            state.p = 0;
+            return;
+        }
+        state.pouring = true;
+        state.p = 0;
+        rxDropper = SVLReagent.dropper({
+            parent: scene,
+            color: RX[state.rx].b,
+            target: { x: 0.18, z: -0.18 },
+            surfaceY: 1.14,
+            hoverY: 2.25,
+            from: { x: 1.7, y: 3.0, z: 0.4 },
+            count: 3,
+            scale: 0.34,
+            dropRadius: 0.04,
+            rippleRadius: 0.28,
+            onDrop: function (i) { if (i === 0) { state.running = true; state.p = 0; } },
+            onDone: function () { state.pouring = false; rxDropper = null; }
+        });
     }
 
     function updateButtons() {
@@ -1497,6 +1525,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             $('#btn-closed').addEventListener('click', function () { setVessel('closed'); });
             $('#btn-react').addEventListener('click', startReaction);
             $('#btn-again').addEventListener('click', function () {
+                cancelPour();
                 state.p = 0; state.running = false; state.shown = RX[state.rx].before;
                 solB.material.opacity = 0; solB.position.y = 0.62;
                 prodParticles.forEach(function (pp) { pp.material.opacity = 0; });

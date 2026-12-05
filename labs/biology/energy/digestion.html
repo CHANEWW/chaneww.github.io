@@ -2426,7 +2426,69 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
         while (logEl.children.length > 6) logEl.removeChild(logEl.firstChild);
     }
 
+    /* ---------- 시약 투입 연출: 스포이트가 내려와 눌러서 한 방울 → 수면 물결 → 반응 시작 ---------- */
+    const REAGENT_COLOR = { iodine: '#a16207', benedict: '#2563eb', biuret: '#3b82f6', sudan: '#b91c1c' };
+    function dropInto(sample, reagent, done) {
+        const slot = document.querySelector('.tube-slot[data-sample="' + sample + '"]');
+        const tube = slot && slot.querySelector('.tube');
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!tube || !tube.animate || reduce) { done(); return; }
+        const r = tube.getBoundingClientRect();
+        const col = REAGENT_COLOR[reagent] || '#2563eb';
+        const cx = r.left + r.width / 2;
+        const tipY = r.top - 12;                          // 스포이트 끝(시험관 입구 위)
+        const surfY = r.bottom - r.height * 0.66;         // 수면
+        const dp = document.createElement('div');
+        dp.setAttribute('aria-hidden', 'true');
+        dp.style.cssText = 'position:fixed;z-index:10000;pointer-events:none;width:26px;height:64px;left:' + (cx - 13) + 'px;top:' + (tipY - 62) + 'px;';
+        dp.innerHTML = '<svg viewBox="0 0 26 64" width="26" height="64" aria-hidden="true">' +
+            '<path d="M9 26h8v26l-4 8-4-8z" fill="rgba(255,255,255,.6)" stroke="rgba(60,60,70,.4)"/>' +
+            '<path d="M10 34h6v17l-3 6-3-6z" fill="' + col + '"/>' +
+            '<ellipse class="rg-bulb" cx="13" cy="13" rx="9" ry="13" fill="#b91c1c"/>' +
+            '<rect x="7" y="24" width="12" height="4" rx="1.5" fill="#7f1d1d"/></svg>';
+        document.body.appendChild(dp);
+        const bulb = dp.querySelector('.rg-bulb');
+        bulb.style.transformBox = 'fill-box';
+        bulb.style.transformOrigin = '50% 100%';
+
+        const cleanup = function () { if (dp.parentNode) dp.parentNode.removeChild(dp); };
+        const enter = dp.animate([{ transform: 'translateY(-50px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+            { duration: 380, easing: 'ease-out', fill: 'forwards' });
+        enter.onfinish = function () {
+            const sq = bulb.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.15,.68)' }],
+                { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+            const ball = document.createElement('div');
+            ball.style.cssText = 'position:fixed;z-index:10000;pointer-events:none;width:9px;height:9px;border-radius:50%;background:' + col +
+                ';left:' + (cx - 4.5) + 'px;top:' + (tipY - 3) + 'px;';
+            document.body.appendChild(ball);
+            const grow = ball.animate([{ transform: 'scale(.2)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out', fill: 'forwards' });
+            grow.onfinish = function () {
+                const fall = ball.animate([{ transform: 'translateY(0) scale(1,1)' }, { transform: 'translateY(' + (surfY - tipY) + 'px) scale(.85,1.3)' }],
+                    { duration: 360, easing: 'cubic-bezier(.5,0,1,.6)', fill: 'forwards' });
+                bulb.animate([{ transform: 'scale(1.15,.68)' }, { transform: 'scale(1,1)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
+                fall.onfinish = function () {
+                    if (ball.parentNode) ball.parentNode.removeChild(ball);
+                    const ring = document.createElement('div');
+                    ring.style.cssText = 'position:fixed;z-index:10000;pointer-events:none;width:10px;height:5px;border-radius:50%;border:2px solid ' + col +
+                        ';left:' + (cx - 5) + 'px;top:' + (surfY - 2) + 'px;';
+                    document.body.appendChild(ring);
+                    const rp = ring.animate([{ transform: 'scale(.4)', opacity: .9 }, { transform: 'scale(4.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' });
+                    rp.onfinish = function () { if (ring.parentNode) ring.parentNode.removeChild(ring); };
+                    done();                                        // 방울이 닿은 뒤에 반응(색 변화) 시작
+                    setTimeout(function () {
+                        const out = dp.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-50px)', opacity: 0 }], { duration: 320, easing: 'ease-in', fill: 'forwards' });
+                        out.onfinish = cleanup;
+                    }, 260);
+                };
+            };
+        };
+        setTimeout(cleanup, 4000);                                  // 안전장치
+    }
     function applyReagent(sample, reagent) {
+        dropInto(sample, reagent, function () { applyReagentNow(sample, reagent); });
+    }
+
+    function applyReagentNow(sample, reagent) {
         const liquid = document.getElementById('liq-' + sample);
         const resultEl = document.getElementById('res-' + sample);
         const flame = document.getElementById('flame-' + sample);
@@ -2440,6 +2502,7 @@ void main(){ vec3 n = normalize(vN); float f = pow(1. - clamp(dot(n, vV), 0., 1.
         }
 
         const runReaction = function () {
+            liquid.style.transition = 'background-color 1.8s ease, height .4s ease';   // 스며들듯 천천히
             liquid.style.backgroundColor = RESULT[sample].color;
             resultEl.textContent = RESULT[sample].label;
             resultEl.style.color = RESULT[sample].color;

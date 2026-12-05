@@ -16,6 +16,7 @@
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
     <script src="../../common/realism.js"></script>
+    <script src="../../common/reagent-fx.js"></script>
 <script src="../../common/particle-fx.js"></script>
 <style>
     @font-face {
@@ -1686,23 +1687,44 @@ let pouring = false;
 function pour(reagentId) {
     const r = REAGENTS.filter(x => x.id === reagentId)[0];
     if (!r) return;
-    state.waterH = state.waterH <= 0.02 ? 0.68 : Math.min(1.24, state.waterH + 0.05);
-    updateWater();
-    pourStream(0x8fd0ff);
-    setTimeout(() => splashAt(state.waterH), 240);
-
-    const n = 2;                            // 한 번에 2쌍(화학식 단위)을 넣는다
-    for (let i = 0; i < n * 2; i++) {
-        setTimeout(() => {
-            if (state.ions.length > 56) removeIon(state.ions[0]);
-            const which = r.ions[i % 2];
-            const ang = Math.random() * Math.PI * 2;
-            const rad = Math.sqrt(Math.random()) * 0.88;
-            spawnIon(which, Math.cos(ang) * rad, Math.sin(ang) * rad, state.waterH - 0.1 - Math.random() * 0.12);
-        }, 130 + i * 85);
-    }
+    /* 스포이트가 비커 위로 와서 시약 용액을 떨어뜨린다 → 방울이 수면에 닿은 뒤 이온이 풀린다 */
+    const nextH = state.waterH <= 0.02 ? 0.68 : Math.min(1.24, state.waterH + 0.05);
+    const slot = (pourSlot++ % 2) ? -0.4 : 0.4;          // 연속으로 부을 때 서로 겹치지 않게 좌우로 번갈아
+    const hd = SVLReagent.dropper({
+        parent: scene,
+        color: 0x7ec8f2,
+        target: { x: slot, z: 0.02 },
+        surfaceY: Math.max(0.15, state.waterH),
+        hoverY: 1.5,
+        from: { x: slot + 1.5, y: 2.3, z: 0.6 },
+        count: 1,
+        speed: 1.5,
+        scale: 0.32,
+        dropRadius: 0.05,
+        rippleRadius: 0.32,
+        onDrop: () => {
+            state.waterH = nextH;
+            updateWater();
+            splashAt(state.waterH);
+            const n = 2;                            // 한 번에 2쌍(화학식 단위)을 넣는다
+            for (let i = 0; i < n * 2; i++) {
+                setTimeout(() => {
+                    if (state.ions.length > 56) removeIon(state.ions[0]);
+                    const which = r.ions[i % 2];
+                    const ang = Math.random() * Math.PI * 2;
+                    const rad = Math.sqrt(Math.random()) * 0.88;
+                    spawnIon(which, Math.cos(ang) * rad, Math.sin(ang) * rad, state.waterH - 0.1 - Math.random() * 0.12);
+                }, 60 + i * 85);
+            }
+            updateHud();
+        },
+        onDone: () => { const k = pourDroppers.indexOf(hd); if (k >= 0) pourDroppers.splice(k, 1); }
+    });
+    pourDroppers.push(hd);
     updateHud();
 }
+let pourSlot = 0;
+const pourDroppers = [];
 
 /* ---------- 반응 판정 ---------- */
 function pairKey(a, b) {
@@ -1902,6 +1924,7 @@ function renderEquations() {
 
 /* ---------- 초기화 ---------- */
 function clearBeaker() {
+    pourDroppers.splice(0).forEach(h => h.cancel());        // 진행 중인 스포이트 연출 중단
     while (state.ions.length) removeIon(state.ions[0]);
     for (let i = 0; i < state.precips.length; i++) {
         scene.remove(state.precips[i].g);

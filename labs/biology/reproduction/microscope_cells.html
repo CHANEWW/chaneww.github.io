@@ -16,6 +16,7 @@
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
 <script src="../../common/realism.js"></script>
+<script src="../../common/reagent-fx.js"></script>
 <style>
 
 @font-face {
@@ -1120,6 +1121,7 @@ window.SVL = (function () {
     }
 
     function setSample(s) {
+        cancelStainDropper();
         state.sample = s;
         setSeg(['btnOnion', 'btnBuccal'], s === 'onion' ? 'btnOnion' : 'btnBuccal');
         state.stained = false;
@@ -1129,7 +1131,7 @@ window.SVL = (function () {
         coverMesh.rotation.z = 0.5;
         $('btnCover').classList.remove('on');
         $('btnCover').textContent = '🪟 덮개유리 덮기';
-        spotMat.color.setHex(0xf0efe6);
+        SVLReagent.tweenColor(spotMat, 0xf0efe6, 0);
         state.dirty = true; state.fieldDirty = true;
         S.setHint(s === 'onion' ? '① 양파 표피 세포를 올렸어요. ② ' + (state.stain === 'methylene' ? '아세트산카민' : state.stain === 'carmine' ? '아세트산카민' : '염색약') + '을 떨어뜨려 보세요.' : '① 입안 상피 세포를 올렸어요. ② 메틸렌블루를 떨어뜨려 보세요.', false);
         updateHud();
@@ -1138,7 +1140,7 @@ window.SVL = (function () {
     function setStain(s) {
         state.stain = s;
         setSeg(['btnCarmine', 'btnMethylene'], s === 'carmine' ? 'btnCarmine' : 'btnMethylene');
-        liquidMat.color.setHex(s === 'carmine' ? 0xd6335c : 0x2f6fd0);
+        SVLReagent.tweenColor(liquidMat, s === 'carmine' ? 0xd6335c : 0x2f6fd0, 450);
         dropMat.color.setHex(s === 'carmine' ? 0xd6335c : 0x2f6fd0);
         state.dirty = true; state.fieldDirty = true;
     }
@@ -1148,10 +1150,44 @@ window.SVL = (function () {
         if (state.coverslip) { S.setHint('이미 덮개유리를 덮었어요. 시료를 바꾸려면 ①에서 다시 시작하세요.', false); return; }
         state.dropping = true;
         state.dropT = 0;
-        state.dropStart = performance.now();
-        dropBall.visible = true;
-        dropBall.position.set(0, 0, 0);
         S.setHint(state.stain === 'carmine' ? '🍒 아세트산카민을 떨어뜨립니다…' : '💙 메틸렌블루를 떨어뜨립니다…', true);
+        var stainHex = state.stain === 'carmine' ? 0xd6335c : 0x2f6fd0;
+        var spotHex = state.stain === 'carmine' ? 0xe091a6 : 0x8fb2e8;
+        setBottleDropperVisible(false);                 // 병 위 스포이트가 들려 나온 것처럼 보이게
+        stainDropper = SVLReagent.dropper({
+            parent: micro,
+            color: stainHex,
+            target: { x: 0.35, z: 0.05 },
+            surfaceY: 1.78,
+            hoverY: 2.42,
+            from: { x: 1.25, y: 1.5, z: 1.15 },
+            count: 2,
+            scale: 0.3,
+            dropRadius: 0.035,
+            rippleRadius: 0.16,
+            onDrop: function (i) {
+                if (i !== 0 || state.stained) return;
+                state.stained = true;
+                SVLReagent.tweenColor(spotMat, spotHex, 1400);      // 시료가 서서히 물든다
+                state.dirty = true; state.fieldDirty = true;
+                var okStain = (state.sample === 'onion' && state.stain === 'carmine') || (state.sample === 'buccal' && state.stain === 'methylene');
+                S.setHint(okStain ? '② 염색 완료! 이제 ③ 덮개유리를 덮어 시료를 눌러 주세요.'
+                                  : '⚠️ 염색약이 이 시료에 잘 맞지 않아 구조가 흐릿합니다. 다른 염색약을 써 보세요.', false);
+                updateHud();
+            },
+            onDone: function () {
+                state.dropping = false;
+                stainDropper = null;
+                setBottleDropperVisible(true);
+            }
+        });
+    }
+    var stainDropper = null;
+    function setBottleDropperVisible(v) { bulb.visible = v; tip.visible = v; }
+    function cancelStainDropper() {
+        if (stainDropper) { stainDropper.cancel(); stainDropper = null; }
+        setBottleDropperVisible(true);
+        state.dropping = false;
     }
 
     function coverSlip() {
@@ -1333,33 +1369,6 @@ window.SVL = (function () {
             if (state.coverT >= 1) { state.dirty = true; state.fieldDirty = true; recomputeSharp(); }
         }
 
-        /* 염색약 방울 */
-        if (state.dropping) {
-            var t = (performance.now() - state.dropStart) / 1000;
-            state.dropT = t;
-            if (t < 0.75) {
-                var k = t / 0.75;
-                dropBall.visible = true;
-                dropBall.position.set(
-                    1.25 + (0.35 - 1.25) * k,
-                    1.05 + (1.86 - 1.05) * (k * k),
-                    1.15 + (0.05 - 1.15) * k
-                );
-            } else {
-                dropBall.visible = false;
-                if (!state.stained) {
-                    state.stained = true;
-                    spotMat.color.setHex(state.stain === 'carmine' ? 0xe091a6 : 0x8fb2e8);
-                    state.dirty = true; state.fieldDirty = true;
-                    var okStain = (state.sample === 'onion' && state.stain === 'carmine') || (state.sample === 'buccal' && state.stain === 'methylene');
-                    S.setHint(okStain ? '② 염색 완료! 이제 ③ 덮개유리를 덮어 시료를 눌러 주세요.'
-                                      : '⚠️ 염색약이 이 시료에 잘 맞지 않아 구조가 흐릿합니다. 다른 염색약을 써 보세요.', false);
-                    updateHud();
-                }
-                if (t > 1.2) state.dropping = false;
-            }
-        }
-
         /* 캔버스 다시 그리기 */
         if ((state.dirty || state.fieldDirty) && now - state.lastDraw > 0.06) {
             state.lastDraw = now;
@@ -1412,6 +1421,7 @@ window.SVL = (function () {
     S.setFit(fitCamera);
 
     S.setReset(function () {
+        cancelStainDropper();
         state.sample = 'onion'; state.stain = 'carmine'; state.stained = false;
         state.mag = 100; state.coarse = 30; state.fine = 50;
         state.dropping = false; state.dropT = 0; state.dir = 0; state.targetDir = 0;
@@ -1422,7 +1432,7 @@ window.SVL = (function () {
         setSeg(['btnCarmine', 'btnMethylene'], 'btnCarmine');
         setSeg(['btnMag40', 'btnMag100', 'btnMag400'], 'btnMag100');
         setStain('carmine');
-        spotMat.color.setHex(0xf0efe6);
+        SVLReagent.tweenColor(spotMat, 0xf0efe6, 0);
         state.coverslip = false; state.coverT = 0;
         coverMesh.position.set(1.15, 2.28, 0.55);
         coverMesh.rotation.z = 0.5;
