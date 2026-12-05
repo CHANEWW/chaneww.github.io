@@ -6,6 +6,16 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 22:43 · d71c9db · 박찬우
+가상실험: 시약 투입 스포이트 연출 공용 모듈(reagent-fx.js) 추가, 중화·적정·혈액형·CSI에 적용
+- `labs/biology/energy/blood_typing.html`
+- `labs/chemistry/reaction/csi_mystery_substances.html`
+- `labs/chemistry/reaction/neutralization.html`
+- `labs/chemistry/reaction/neutralization_titration.html`
+- `labs/common/i18n.js`
+- `labs/common/reagent-fx.js`
+- `sw.js`
+
 ### 2026-12-05 22:07 · 8bfb2e0 · CHANEWW
 Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 - `README.md`
