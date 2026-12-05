@@ -119,6 +119,28 @@
   R.useEnv = useEnv;
   R.envMap = function () { return envTex; };
 
+  /* [점검 P2-1] 단색 배경(0xf2f2f7)을 위(#f7fbff)→아래(#dbe7f4) 부드러운 그라데이션으로.
+     실험 코드는 scene.background.setHex(...) 대신 SVLReal.applyBg(scene, hex) 를 부른다.
+     밝은 모드 색(0xf2f2f7)일 때만 그라데이션, 그 밖의 색(야간·달 등)은 기존처럼 단색이다. */
+  var bgTex = null;
+  R.applyBg = function (scene, hex) {
+    if (hex === 0xf2f2f7) {
+      if (!bgTex) {
+        var c = document.createElement('canvas'); c.width = 2; c.height = 256;
+        var g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+        gr.addColorStop(0, '#f7fbff'); gr.addColorStop(1, '#dbe7f4');
+        g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+        bgTex = new THREE.CanvasTexture(c);
+        bgTex.encoding = THREE.sRGBEncoding;
+      }
+      scene.background = bgTex;
+    } else if (scene.background && scene.background.isColor) {
+      scene.background.setHex(hex);
+    } else {
+      scene.background = new THREE.Color(hex);
+    }
+  };
+
   /* 시선과 표면이 비스듬할수록 불투명해지는 프레넬 (유리 가장자리가 진해 보이게). edge = 가장자리 불투명도 배율 */
   function fresnelAlpha(m, edge, key) {
     var prev = m.onBeforeCompile;
