@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:16 · 49ab5a6 · 박찬우
+가상실험: 주기율표 3D — 넓은 화면(≥1200px)에서 원자 모형을 표 아래 상시 패널로 고정(하단 공백 해소), 모바일은 기존 모달 유지
+- `labs/chemistry/composition/periodic_table_3d.html`
+
 ### 2026-12-06 08:11 · d40e230 · 박찬우
 가상실험: 분별 깔때기 — 3D 콕 직접 클릭·손잡이 90도 회전 애니메이션(버튼과 상태 일치)
 - `labs/chemistry/state/mixture_separation.html`
@@ -332,9 +336,4 @@ Add GitHub Actions workflow for worklog updates
 
 ### 2026-12-04 16:31 · 139049a · CHANEWW
 i18n_webapp3: 사전 문법 오류(쉼표 누락) 수정
-- `labs/common/i18n_webapp3.js`
-
-### 2026-12-04 16:29 · ec2e8d4 · CHANEWW
-3종 웹앱: 다국어 사전 보완(제목·상태·기본 질문)
-- `class/picture_note.html`
 - `labs/common/i18n_webapp3.js`
