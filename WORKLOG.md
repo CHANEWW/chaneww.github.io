@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:18 · e132070 · 박찬우
+가상실험: 생물다양성 — 저사양(LOW)에서 풀 3000·해상도 비율 1.25·하늘 분할 축소
+- `labs/biology/diversity/biodiversity.html`
+
 ### 2026-12-06 08:16 · 49ab5a6 · 박찬우
 가상실험: 주기율표 3D — 넓은 화면(≥1200px)에서 원자 모형을 표 아래 상시 패널로 고정(하단 공백 해소), 모바일은 기존 모달 유지
 - `labs/chemistry/composition/periodic_table_3d.html`
@@ -333,7 +337,3 @@ Add GitHub Actions workflow for worklog updates
 ### 2026-12-04 16:33 · edf3494 · CHANEWW
 3D 개념 보드: 모바일 상단 버튼 줄과 겹치지 않게 초기화·시점정렬 위치 조정
 - `class/concept_board_3d.html`
-
-### 2026-12-04 16:31 · 139049a · CHANEWW
-i18n_webapp3: 사전 문법 오류(쉼표 누락) 수정
-- `labs/common/i18n_webapp3.js`
