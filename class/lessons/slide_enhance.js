@@ -788,8 +788,14 @@
     }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
+  function toolsHost() {
+    return document.querySelector('.topbar .ctls') ||
+      document.querySelector('.topbar .controls:last-of-type') ||
+      document.querySelector('.topbar');
+  }
+
   function injectTools() {
-    var ctls = document.querySelector('.topbar .ctls');
+    var ctls = toolsHost();
     if (!ctls) return;
     var before = ctls.querySelector('#btnDownload') || ctls.querySelector('#btnFull');
     if (!document.getElementById('svlxWsBtn')) {
@@ -825,8 +831,8 @@
     var ws = document.getElementById('svlxWsBtn');
     var tp = document.getElementById('svlxTpBtn');
     if (!ws || !tp) return;
-    var top = document.querySelector('.topbar .ctls');
-    var nav = document.querySelector('.bottombar .nav') || document.querySelector('.bottombar .navwrap');
+    var top = toolsHost();
+    var nav = document.querySelector('.bottombar .nav') || document.querySelector('.bottombar .navbtns');
     var small = smallMQ ? smallMQ.matches : window.innerWidth <= 560;
     if (small && nav) {
       nav.appendChild(ws);
