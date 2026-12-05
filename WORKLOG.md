@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 15:31 · 4e7ddd0 · 박찬우
+시작화면: 위젯 가로·세로 자유 조절(칸 단위 4×8), 모서리 핸들 2방향 드래그, 내용 넘침은 카드 안 스크롤
+- `docs/start_sync_worker.js`
+- `start/index.html`
+
 ### 2026-12-05 15:27 · eb239f0 · CHANEWW
 start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무인증 폴백 추가, school-calendar 캐시 v2
 - `docs/start_sync_worker.js`
