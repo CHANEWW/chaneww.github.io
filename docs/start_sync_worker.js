@@ -72,7 +72,7 @@ function sanitizeState(s) {
   const events = src.slice(0, 400)
     .map((e) => ({ id: str(e && e.id, 40), date: str(e && e.date, 10), title: str(e && e.title, 60), memo: str(e && e.memo, 1000) }))
     .filter((e) => e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
-  return { updatedAt: Number(s.updatedAt) || 0, widgets, todos, events };
+  return { updatedAt: Number(s.updatedAt) || 0, lv: Number(s.lv) || 1, widgets, todos, events };
 }
 
 /* ── 학교 학사일정 (나이스 오픈API) · 공휴일 (공공데이터포털 특일정보) ──
