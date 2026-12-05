@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 14:50 · 81225d0 · 박찬우
+시작화면: 카드 편집·추가 위젯·Cloudflare 동기화(start_sync_worker) 추가, 제목 변경
+- `docs/start_sync_worker.js`
+- `start/index.html`
+- `start/manifest.webmanifest`
+- `start/sw.js`
+
 ### 2026-12-05 13:17 · 5bb07be · CHANEWW
 수업 슬라이드: 학습지·교사용 버튼을 옛 6개 덱(control 바)까지 표시
 - `class/lessons/slide_enhance.js`
