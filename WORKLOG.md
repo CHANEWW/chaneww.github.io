@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:07 · 02f57ba · 박찬우
+가상실험: 케플러 행성·달의 위상 달 직접 드래그 조작(궤도 위 위치·위상 실시간 갱신)
+- `labs/earthscience/space/kepler.html`
+- `labs/earthscience/space/moonphase.html`
+
 ### 2026-12-06 08:06 · 59078c6 · 박찬우
 가상실험: 계절 — 지구 직접 드래그로 공전 날짜 변경(절기 ±3° 스냅), index_3d 실험 개수 자동 계산
 - `index_3d.html`
