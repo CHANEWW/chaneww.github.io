@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:06 · 59078c6 · 박찬우
+가상실험: 계절 — 지구 직접 드래그로 공전 날짜 변경(절기 ±3° 스냅), index_3d 실험 개수 자동 계산
+- `index_3d.html`
+- `labs/earthscience/space/seasons.html`
+
 ### 2026-12-06 08:05 · 220b2b1 · 박찬우
 문서: README 수업 슬라이드 수치 24파일/18덱 정정, Worker 주석 실명 제거, sitemap lastmod를 git 날짜로 갱신(scripts/update_sitemap.py 추가)
 - `README.md`
