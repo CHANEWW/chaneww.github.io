@@ -121,6 +121,69 @@
     window.addEventListener('load', function () { titleNoFit(); window.setTimeout(titleNoFit, 600); window.setTimeout(titleNoFit, 1800); });
     window.addEventListener('resize', titleNoFit);
 
+    /* [점검 P2-4] 안내 캡슐(#guide-tooltip · .center-tooltip): 첫 터치/클릭 4초 뒤 또는 열린 지 10초 뒤 서서히 숨김.
+       글자가 바뀌면(페이지가 새 안내를 띄우면) 다시 4초 보여 준다. ❔ 버튼으로 언제든 다시 본다. */
+    function setupTips() {
+        var tips = Array.prototype.slice.call(document.querySelectorAll('#guide-tooltip, .center-tooltip'));
+        if (!tips.length) return;
+        var timer = null;
+        function fade() { tips.forEach(function (t) { t.classList.add('svl-tip-faded'); }); }
+        function arm(ms) { clearTimeout(timer); timer = setTimeout(fade, ms); }
+        function show(ms) {
+            tips.forEach(function (t) {
+                t.classList.remove('svl-tip-faded');
+                ['display', 'opacity', 'pointer-events'].forEach(function (k) {   // 페이지가 직접 감춘 경우도 되돌린다
+                    if (t.style.getPropertyValue(k)) t.style.removeProperty(k);
+                });
+            });
+            arm(ms);
+        }
+        arm(10000);
+        var touched = false;
+        document.addEventListener('pointerdown', function () { if (!touched) { touched = true; arm(4000); } }, true);
+        if (window.MutationObserver) {
+            var mo2 = new MutationObserver(function () { if (!tips[0].classList.contains('svl-tip-faded')) arm(4000); else show(4000); });
+            tips.forEach(function (t) { mo2.observe(t, { childList: true, characterData: true, subtree: true }); });
+        }
+        var host = document.querySelector('.top-left-bar');
+        if (host && !document.getElementById('svl-tip-btn')) {
+            var b = document.createElement('button');
+            b.id = 'svl-tip-btn'; b.type = 'button'; b.textContent = '?';
+            b.title = '안내 다시 보기'; b.setAttribute('aria-label', '안내 다시 보기');
+            b.className = 'svl-ready';
+            b.addEventListener('click', function () { show(6000); });
+            host.appendChild(b);
+        }
+    }
+
+    /* [점검 P2-3] 교실 TV 모드 토글 */
+    function setupTV() {
+        var host = document.querySelector('.top-right-bar .tr-util') || document.querySelector('.top-right-bar');
+        if (!host || document.getElementById('svl-tv-btn')) return;
+        var on = false;
+        try { on = localStorage.getItem('svlTV') === '1'; } catch (e) {}
+        function apply() {
+            root.classList.toggle('svl-tv', on);
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            schedule();
+        }
+        var b = document.createElement('button');
+        b.id = 'svl-tv-btn'; b.type = 'button'; b.textContent = '\uD83D\uDCFA';
+        b.title = '교실 TV 모드(글자 크게)'; b.setAttribute('aria-label', '교실 TV 모드');
+        b.className = 'svl-ready';
+        b.addEventListener('click', function () {
+            on = !on;
+            try { localStorage.setItem('svlTV', on ? '1' : '0'); } catch (e) {}
+            apply();
+        });
+        host.insertBefore(b, host.firstChild);
+        apply();
+    }
+    function setupExtras() { try { setupTips(); } catch (e) {} try { setupTV(); } catch (e) {} }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupExtras);
+    else setupExtras();
+
     measure();
     window.addEventListener('load', measure);
     window.addEventListener('resize', schedule);
