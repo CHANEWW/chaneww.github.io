@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:03 · dff496d · 박찬우
+가상실험: getDelta 클램프(0.05s) 8종 — 프레임 드롭 시 물리 순간이동 방지
+- `labs/.DS_Store`
+- `labs/chemistry/state/hydrogenbond.html`
+- `labs/physics/.DS_Store`
+- `labs/physics/electric/faraday.html`
+- `labs/physics/electric/ohm.html`
+- `labs/physics/electric/planck.html`
+- `labs/physics/light/ropewaves.html`
+- `labs/physics/light/stadium_led_board.html`
+- … 외 2개 파일
+
 ### 2026-12-06 08:01 · 2b27e9c · 박찬우
 가상실험 공통: 모바일 조절 패널 접기(🎛 실험 조절) + 상단 제목 2줄 줄바꿈으로 잘림 방지
 - `labs/common/ui-layout.css`
