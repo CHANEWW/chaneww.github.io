@@ -210,6 +210,13 @@ function xmlDecode(s) {
 /* 교육 뉴스: 구글 뉴스 RSS가 데이터센터 IP에서 503을 돌려주는 경우가 있어(2026-12-05 실측)
    여러 무료 피드를 차례로 시도하고, 검색 피드가 아닐 때는 교육 키워드로 걸러 냅니다. */
 const NEWS_KEY = /교육|학교|학생|교사|교원|수업|입시|수능|대학|급식|방학|과학|SW|AI|인공지능/;
+// 발행 시각을 한국 시간 기준 '12.01' 모양으로 짧게 보냅니다.
+function newsDate(s) {
+  const t = Date.parse(s);
+  if (!t) return String(s || '').slice(0, 16);
+  const d = new Date(t + 9 * 3600 * 1000);
+  return String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + String(d.getUTCDate()).padStart(2, '0');
+}
 function newsFeeds() {
   const q = encodeURIComponent('교육 학교 과학교육');
   return [
@@ -238,7 +245,7 @@ async function readFeed(feed) {
     }
     if (!title || !/^https?:\/\//.test(link)) continue;
     if (feed.filter && !NEWS_KEY.test(title)) continue;
-    out.push({ title: title.slice(0, 120), link, date: rssPick(m[1], 'pubDate').slice(0, 40) });
+    out.push({ title: title.slice(0, 120), link, date: newsDate(rssPick(m[1], 'pubDate')) });
   }
   if (!out.length) throw new Error(feed.name + ' empty');
   return out;
@@ -442,11 +449,11 @@ export default {
       }
 
       if (path === '/news' && request.method === 'GET') {
-        const cached = await env.START_KV.get('news:v4', 'json');
+        const cached = await env.START_KV.get('news:v5', 'json');
         if (cached) return reply(cached);
         try {
           const out = await news();
-          if (out.items.length) await env.START_KV.put('news:v4', JSON.stringify(out), { expirationTtl: 60 * 30 });
+          if (out.items.length) await env.START_KV.put('news:v5', JSON.stringify(out), { expirationTtl: 60 * 30 });
           return reply(out);
         } catch (e) {
           return reply({ error: 'news_error', detail: String((e && e.message) || e).slice(0, 80) }, 502);
