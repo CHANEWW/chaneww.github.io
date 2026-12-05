@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:38 · 7e076ac · 박찬우
+가상실험: 단색 배경 20종을 위아래 그라데이션으로(SVLReal.applyBg 추가, 야간모드 호출 호환)
+- `labs/biology/energy/breathingexercise.html`
+- `labs/chemistry/state/boylecharles.html`
+- `labs/chemistry/state/hydrogenbond.html`
+- `labs/chemistry/state/phasechange.html`
+- `labs/common/realism.js`
+- `labs/earthscience/space/eclipse.html`
+- `labs/earthscience/space/moonphase.html`
+- `labs/physics/electric/electromagneticforce.html`
+- … 외 13개 파일
+
 ### 2026-12-06 08:35 · e0b6664 · 박찬우
 가상실험 공통: 안내 캡슐 자동 숨김(+? 다시 보기) · 교실 TV 모드(📺 글자 확대) 추가
 - `labs/common/ui-layout.css`
@@ -319,14 +331,4 @@ Add GitHub Actions workflow for worklog updates
 - `desk/icon-192.png`
 - `desk/icon-512.png`
 - `desk/icon.png`
-- `desk/sw.js`
-
-### 2026-12-04 22:48 · 1e5d487 · CHANEWW
-피클로드 아이콘을 피클 무늬 최종본으로 교체 (icon.png 256 · 192 · 512 · apple-touch, SW 캐시 v2)
-- `desk/apple-touch-icon.png`
-- `desk/icon-192.png`
-- `desk/icon-512.png`
-- `desk/icon.png`
-- `desk/index.html`
-- `desk/manifest.webmanifest`
 - `desk/sw.js`
