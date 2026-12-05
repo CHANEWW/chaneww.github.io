@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:24 · b1ff01c · 박찬우
+가상실험: 상태 변화 — 미공개 라벨을 원형 배지(❓·①~⑥)로 축소, 공개 후 라벨 겹침 해소(전환 종료 시 크기 재측정)
+- `labs/chemistry/state/phasechange.html`
+
 ### 2026-12-06 08:18 · e132070 · 박찬우
 가상실험: 생물다양성 — 저사양(LOW)에서 풀 3000·해상도 비율 1.25·하늘 분할 축소
 - `labs/biology/diversity/biodiversity.html`
@@ -333,7 +337,3 @@ Add GitHub Actions workflow for worklog updates
 ### 2026-12-04 16:34 · 575cfd3 · CHANEWW
 사진 QR 퀴즈: 핵심 낱말 추출 개선(조사 분리·술어 제외)으로 보기 품질 향상
 - `class/photo_quiz.html`
-
-### 2026-12-04 16:33 · edf3494 · CHANEWW
-3D 개념 보드: 모바일 상단 버튼 줄과 겹치지 않게 초기화·시점정렬 위치 조정
-- `class/concept_board_3d.html`
