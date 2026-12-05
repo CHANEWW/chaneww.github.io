@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 21:12 · 422d5a2 · 박찬우
+시작화면: 제목을 DASHBOARD로 변경 (페이지·앱 이름)
+- `start/index.html`
+- `start/manifest.webmanifest`
+
 ### 2026-12-05 18:48 · 3fd0a33 · CHANEWW
 시작화면: 교육 뉴스 날짜를 한국 시간 12.01 형식으로 표시
 - `docs/start_sync_worker.js`
