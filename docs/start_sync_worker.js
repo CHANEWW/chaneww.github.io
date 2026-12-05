@@ -13,6 +13,7 @@
 
    ■ 엔드포인트
      GET  /school-calendar?year=2026  학교 학사일정 · 공휴일 (공개, 연도별 캐시)
+                                     · HOLIDAY_KEY가 없으면 date.nager.at 무료 공휴일 API로 대체
      GET  /ping              상태 확인
      POST /auth  {pin}       PIN 확인 → {token}  (실패 10회/10분 제한)
      GET  /state             저장된 상태 읽기  (헤더 X-Start-Token)
@@ -80,8 +81,10 @@ function sanitizeState(s) {
    - 결과는 연도별로 12시간 KV에 캐시해 모든 기기가 같은 내용을 봅니다. */
 const SCHOOL = { name: '문산중학교', region: '경상남도', town: '진주' };
 
+// 나이스 오픈API는 'Accept: application/json' 헤더가 붙으면 HTTP 500을 돌려줍니다.
+// (2026-11-23 실측) 그래서 Accept 헤더 없이 호출합니다.
 async function fetchJSON(url) {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  const res = await fetch(url);
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 }
@@ -141,6 +144,25 @@ async function holidays(env, year) {
     }
   }
   return out;
+}
+
+/* 공휴일 대체(fallback): 무료·무인증 date.nager.at.
+   HOLIDAY_KEY가 없어도 달력에 공휴일이 보이게 합니다.
+   다만 휴일이 아닌 근로자의 날·제헌절이 섞여 오므로 걸러 냅니다. */
+const HOLIDAY_SKIP = ['노동절', '근로자의 날', '제헌절'];
+
+async function holidaysFallback(year) {
+  const j = await fetchJSON('https://date.nager.at/api/v3/PublicHolidays/' + year + '/KR');
+  if (!Array.isArray(j)) throw new Error('bad_holiday_json');
+  return j
+    .filter((h) => h && /^\d{4}-\d{2}-\d{2}$/.test(String(h.date)))
+    .filter((h) => !HOLIDAY_SKIP.some((k) => String(h.localName || h.name || '').includes(k)))
+    .map((h) => ({
+      id: 'hol-' + String(h.date).replace(/-/g, ''),
+      date: String(h.date),
+      title: String(h.localName || h.name || '공휴일').slice(0, 60),
+      kind: 'holiday',
+    }));
 }
 
 export default {
@@ -210,7 +232,7 @@ export default {
       if (path === '/school-calendar' && request.method === 'GET') {
         const year = String(url.searchParams.get('year') || new Date().getFullYear());
         if (!/^\d{4}$/.test(year)) return reply({ error: 'bad_year' }, 400);
-        const cacheKey = 'cal:' + year;
+        const cacheKey = 'cal:v2:' + year; // v2: Accept 헤더 버그로 만들어진 예전 캐시는 건너뜁니다
         const cached = await env.START_KV.get(cacheKey, 'json');
         if (cached) return reply(cached);
         const out = { year: Number(year), events: [], notes: [] };
@@ -227,7 +249,8 @@ export default {
           try { out.events.push(...(await holidays(env, year))); }
           catch (e) { out.notes.push('holiday_error'); }
         } else {
-          out.notes.push('holiday_key_unset');
+          try { out.events.push(...(await holidaysFallback(year))); }
+          catch (e) { out.notes.push('holiday_key_unset'); }
         }
         if (out.events.length) {
           await env.START_KV.put(cacheKey, JSON.stringify(out), { expirationTtl: 60 * 60 * 12 });
