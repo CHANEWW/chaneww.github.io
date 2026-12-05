@@ -6,6 +6,16 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 22:55 · c1d018d · CHANEWW
+Density Tower: direct 3D click-to-pour and calmer bench lighting; remove Density Tower 2 from catalogs
+- `README.md`
+- `index.html`
+- `index_3d.html`
+- `labs/chemistry/state/density_tower.html`
+- `labs/chemistry/state/density_tower_2.html`
+- `labs/chemistry/state/density_tower_2.webmanifest`
+- `labs/common/i18n.js`
+
 ### 2026-12-05 22:43 · d71c9db · 박찬우
 가상실험: 시약 투입 스포이트 연출 공용 모듈(reagent-fx.js) 추가, 중화·적정·혈액형·CSI에 적용
 - `labs/biology/energy/blood_typing.html`
