@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 23:02 · 7d03b9e · CHANEWW
+Density Tower: hide a sample from the tray while it sits in the beaker
+- `labs/chemistry/state/density_tower.html`
+
 ### 2026-12-05 22:57 · b2c72a1 · 박찬우
 가상실험: 시약 스포이트 연출을 침전·질량보존·현미경·소화·암석에 확대 적용
 - `labs/biology/energy/digestion.html`
