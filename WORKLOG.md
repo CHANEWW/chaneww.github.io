@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:11 · d40e230 · 박찬우
+가상실험: 분별 깔때기 — 3D 콕 직접 클릭·손잡이 90도 회전 애니메이션(버튼과 상태 일치)
+- `labs/chemistry/state/mixture_separation.html`
+
 ### 2026-12-06 08:09 · 6340676 · 박찬우
 가상실험: 열평형 — 시편을 직접 끌어 비커 위에 놓으면 투입(밖에서 놓으면 원위치)
 - `labs/physics/thermo/thermal_equilibrium.html`
@@ -334,12 +338,3 @@ i18n_webapp3: 사전 문법 오류(쉼표 누락) 수정
 3종 웹앱: 다국어 사전 보완(제목·상태·기본 질문)
 - `class/picture_note.html`
 - `labs/common/i18n_webapp3.js`
-
-### 2026-12-04 16:26 · 5522674 · CHANEWW
-3종 웹앱: 5개국어 사전(i18n_webapp3.js) 추가·data-svl-skip 보호
-- `class/concept_board_3d.html`
-- `class/photo_quiz.html`
-- `class/picture_note.html`
-- `labs/common/i18n.js`
-- `labs/common/i18n_webapp3.js`
-- `sw.js`
