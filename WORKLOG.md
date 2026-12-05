@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 15:11 · b02751f · 박찬우
+시작화면: 유리(글래스) 카드·흔들림 편집 모드·FLIP 이동 애니메이션, 제목 START로 정리
+- `start/index.html`
+- `start/manifest.webmanifest`
+- `start/sw.js`
+
 ### 2026-12-05 14:50 · 81225d0 · 박찬우
 시작화면: 카드 편집·추가 위젯·Cloudflare 동기화(start_sync_worker) 추가, 제목 변경
 - `docs/start_sync_worker.js`
