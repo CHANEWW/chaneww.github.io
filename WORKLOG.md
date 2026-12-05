@@ -6,6 +6,15 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 22:07 · 8bfb2e0 · CHANEWW
+Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
+- `README.md`
+- `index.html`
+- `index_3d.html`
+- `labs/chemistry/state/density_tower_2.html`
+- `labs/chemistry/state/density_tower_2.webmanifest`
+- `labs/common/i18n.js`
+
 ### 2026-12-05 21:13 · e5fae59 · 박찬우
 시작화면: 달력 날짜 숫자 크기 확대
 - `start/index.html`
