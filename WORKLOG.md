@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 13:17 · 5bb07be · CHANEWW
+수업 슬라이드: 학습지·교사용 버튼을 옛 6개 덱(control 바)까지 표시
+- `class/lessons/slide_enhance.js`
+
 ### 2026-12-05 13:11 · 3ec31a7 · CHANEWW
 수업 슬라이드: 📄 빈칸 학습지 · 👩‍🏫 교사용 발문 메모 추가 (slide_enhance v1.1.0)
 - `class/lessons/current_voltage_resistance_v2_slides.html`
