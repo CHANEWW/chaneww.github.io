@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 23:27 · 88e900f · CHANEWW
+phasechange: keep state-info step after reveal-all
+- `labs/chemistry/state/phasechange.html`
+
 ### 2026-12-05 23:23 · 3867830 · CHANEWW
 phasechange: two-step state/example reveal and 2x labels for classroom TV
 - `labs/chemistry/state/phasechange.html`
