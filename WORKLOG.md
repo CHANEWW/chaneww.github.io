@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 07:57 · 527e417 · 박찬우
+점검 P0-1·P1-1: start 공개 개인정보 제거(noindex·이름 설정화) + 카탈로그 교실도구 22·우주 카드 이동
+- `index.html`
+- `robots.txt`
+- `start/index.html`
+
 ### 2026-12-05 23:50 · 1897d6a · CHANEWW
 phasechange: dismissible guide, SeoulNamsan labels and capsule sizing
 - `labs/chemistry/state/phasechange.html`
