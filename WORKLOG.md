@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 17:42 · 4ad4636 · 박찬우
+시작화면: 오늘의 과학사(위키백과 On this day)·저장소 활동(주간 커밋) 위젯 추가, 날씨 카드에 시간별 예보 묶음
+- `docs/start_sync_worker.js`
+- `start/index.html`
+
 ### 2026-12-05 17:39 · af00757 · 박찬우
 시작화면: 오늘의 시간표(나이스 misTimetable, 학년·반 설정)·교육 뉴스 위젯 추가, Worker 경유로 키 비공개
 - `docs/start_sync_worker.js`
