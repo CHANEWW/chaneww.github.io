@@ -26,7 +26,7 @@ const MAX_BYTES = 256 * 1024;
 const FAIL_LIMIT = 10;
 const FAIL_WINDOW = 600;
 const KV_KEY = 'state:v1';
-const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'dday', 'note', 'links'];
+const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links'];
 
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -65,10 +65,12 @@ function sanitizeState(s) {
   const todos = (Array.isArray(s.todos) ? s.todos : []).slice(0, 60)
     .map((t) => ({ id: str(t && t.id, 40), text: str(t && t.text, 80), done: !!(t && t.done) }))
     .filter((t) => t.text);
-  const ddays = (Array.isArray(s.ddays) ? s.ddays : []).slice(0, 60)
-    .map((d) => ({ id: str(d && d.id, 40), title: str(d && d.title, 24), date: str(d && d.date, 10) }))
-    .filter((d) => d.title && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
-  return { updatedAt: Number(s.updatedAt) || 0, widgets, todos, ddays };
+  // 달력 일정 (예전 D-Day 목록은 일정으로 옮겨 받습니다)
+  const src = Array.isArray(s.events) ? s.events : (Array.isArray(s.ddays) ? s.ddays : []);
+  const events = src.slice(0, 400)
+    .map((e) => ({ id: str(e && e.id, 40), date: str(e && e.date, 10), title: str(e && e.title, 60), memo: str(e && e.memo, 1000) }))
+    .filter((e) => e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
+  return { updatedAt: Number(s.updatedAt) || 0, widgets, todos, events };
 }
 
 export default {
