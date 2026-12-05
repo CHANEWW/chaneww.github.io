@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 22:57 · b2c72a1 · 박찬우
+가상실험: 시약 스포이트 연출을 침전·질량보존·현미경·소화·암석에 확대 적용
+- `labs/biology/energy/digestion.html`
+- `labs/biology/reproduction/microscope_cells.html`
+- `labs/chemistry/reaction/mass_conservation.html`
+- `labs/chemistry/reaction/sediment.html`
+- `labs/earthscience/geosphere/rock_cycle_minerals.html`
+
 ### 2026-12-05 22:55 · c1d018d · CHANEWW
 Density Tower: direct 3D click-to-pour and calmer bench lighting; remove Density Tower 2 from catalogs
 - `README.md`
