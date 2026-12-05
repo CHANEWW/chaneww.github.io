@@ -1658,6 +1658,72 @@
     /* ============================================================
        10. 이벤트 연결
        ============================================================ */
+    /* ---- [점검 P1-14] 지구를 직접 끌어 공전 위치(날짜) 바꾸기 ---- */
+    var dragEarth = { on: false, id: null };
+    var _ray = new THREE.Raycaster();
+    var _ndc = new THREE.Vector2();
+    var _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    var _hit = new THREE.Vector3();
+    var _sph = new THREE.Sphere();
+    function ndcFrom(e) {
+        var r = renderer.domElement.getBoundingClientRect();
+        _ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        _ray.setFromCamera(_ndc, camera);
+    }
+    function thetaToDay(thetaRad) {
+        var t = thetaRad / DEG;
+        while (t < 90) t += 360;
+        while (t >= 450) t -= 360;
+        for (var i = 0; i < ANCHORS.length - 1; i++) {
+            var d0 = ANCHORS[i][0], t0 = ANCHORS[i][1], d1 = ANCHORS[i + 1][0], t1 = ANCHORS[i + 1][1];
+            if (t >= t0 && t <= t1) {
+                var d = d0 + (t - t0) / (t1 - t0) * (d1 - d0);
+                return d > 365 ? d - 365 : d;
+            }
+        }
+        return state.day;
+    }
+    renderer.domElement.addEventListener('pointerdown', function (e) {
+        if (state.mode !== 'space' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        ndcFrom(e);
+        _sph.set(earthRoot.position, EARTH_R * 1.35);
+        if (!_ray.ray.intersectsSphere(_sph)) return;
+        dragEarth.on = true; dragEarth.id = e.pointerId;
+        controls.enabled = false;
+        try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+        renderer.domElement.style.cursor = 'grabbing';
+    });
+    renderer.domElement.addEventListener('pointermove', function (e) {
+        if (!dragEarth.on) {
+            if (state.mode === 'space' && e.pointerType === 'mouse') {
+                ndcFrom(e); _sph.set(earthRoot.position, EARTH_R * 1.35);
+                renderer.domElement.style.cursor = _ray.ray.intersectsSphere(_sph) ? 'grab' : '';
+            }
+            return;
+        }
+        ndcFrom(e);
+        if (!_ray.ray.intersectPlane(_plane, _hit)) return;
+        var theta = Math.atan2(-_hit.z, _hit.x);
+        /* 춘분·하지·추분·동지 ±3° 에서 붙는다 */
+        var td = ((theta / DEG) % 360 + 360) % 360;
+        [90, 180, 270, 0].forEach(function (a) {
+            if (Math.abs(((td - a + 540) % 360) - 180) <= 3) theta = a * DEG;
+        });
+        state.day = thetaToDay(theta);
+        updateEarth();
+        if (state.mode === 'ground') updateGround();
+        updateUI();
+    });
+    function endEarthDrag(e) {
+        if (!dragEarth.on) return;
+        dragEarth.on = false;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = '';
+        try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+    renderer.domElement.addEventListener('pointerup', endEarthDrag);
+    renderer.domElement.addEventListener('pointercancel', endEarthDrag);
+
     el['rng-day'].addEventListener('input', function (e) {
         state.day = Number(e.target.value);
         updateEarth();
@@ -1831,7 +1897,7 @@
         lastT = now;
 
         // 공전 재생 (1년 ≈ 42초)
-        if (state.orbit) {
+        if (state.orbit && !dragEarth.on) {
             state.day += dt * (365 / 42);
             while (state.day > 365) state.day -= 365;
             updateEarth();
