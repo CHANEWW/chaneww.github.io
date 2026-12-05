@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 18:48 · 3fd0a33 · CHANEWW
+시작화면: 교육 뉴스 날짜를 한국 시간 12.01 형식으로 표시
+- `docs/start_sync_worker.js`
+
 ### 2026-12-05 18:44 · 274d5b0 · CHANEWW
 시작화면: 뉴스·과학사·시간표·저장소 활동 엔드포인트 보완
 - `docs/start_sync_worker.js`
