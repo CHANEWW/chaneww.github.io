@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 15:27 · eb239f0 · CHANEWW
+start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무인증 폴백 추가, school-calendar 캐시 v2
+- `docs/start_sync_worker.js`
+
 ### 2026-12-05 15:25 · 241516a · 박찬우
 시작화면: 달력에 문산중 학사일정(나이스)·공휴일(특일정보) 연동, Worker 캐시로 기기 간 동일 표시
 - `docs/start_sync_worker.js`
