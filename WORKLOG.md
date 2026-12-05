@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 23:50 · 1897d6a · CHANEWW
+phasechange: dismissible guide, SeoulNamsan labels and capsule sizing
+- `labs/chemistry/state/phasechange.html`
+
 ### 2026-12-05 23:27 · 88e900f · CHANEWW
 phasechange: keep state-info step after reveal-all
 - `labs/chemistry/state/phasechange.html`
