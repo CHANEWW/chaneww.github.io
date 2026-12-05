@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:09 · 6340676 · 박찬우
+가상실험: 열평형 — 시편을 직접 끌어 비커 위에 놓으면 투입(밖에서 놓으면 원위치)
+- `labs/physics/thermo/thermal_equilibrium.html`
+
 ### 2026-12-06 08:08 · 7729769 · 박찬우
 가상실험: 볼록 렌즈 — 물체 화살표 직접 드래그로 물체 거리 a 변경(슬라이더·상 거리·배율 동기화)
 - `labs/physics/light/convexlens.html`
@@ -339,8 +343,3 @@ i18n_webapp3: 사전 문법 오류(쉼표 누락) 수정
 - `labs/common/i18n.js`
 - `labs/common/i18n_webapp3.js`
 - `sw.js`
-
-### 2026-12-04 16:23 · a936f7b · CHANEWW
-3종 웹앱: 생성 문항·학생 답은 번역 대상에서 제외(data-svl-skip)
-- `class/photo_quiz.html`
-- `class/picture_note.html`
