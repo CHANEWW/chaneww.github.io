@@ -12,6 +12,8 @@
        ALLOW_ORIGIN (선택) = https://chaneww.github.io
 
    ■ 엔드포인트
+     GET  /timetable?grade=1&class=2   오늘의 시간표 (나이스, 6시간 캐시)
+     GET  /news                         교육 뉴스 헤드라인 (30분 캐시)
      GET  /school-calendar?year=2026  학교 학사일정 · 공휴일 (공개, 연도별 캐시)
                                      · HOLIDAY_KEY가 없으면 date.nager.at 무료 공휴일 API로 대체
      GET  /ping              상태 확인
@@ -28,7 +30,7 @@ const MAX_BYTES = 256 * 1024;
 const FAIL_LIMIT = 10;
 const FAIL_WINDOW = 600;
 const KV_KEY = 'state:v1';
-const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links'];
+const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news'];
 
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -56,6 +58,10 @@ function sanitizeState(s) {
     const span = Math.min(4, Math.max(1, parseInt(w.span, 10) || 1));
     const out = { id: str(w.id || w.type, 40), type: w.type, span, cfg: {} };
     if (w.type === 'note') out.cfg.text = str(w.cfg && w.cfg.text, 4000);
+    if (w.type === 'timetable') {
+      out.cfg.grade = Math.min(3, Math.max(0, parseInt(w.cfg && w.cfg.grade, 10) || 0));
+      out.cfg.cls = Math.min(30, Math.max(0, parseInt(w.cfg && w.cfg.cls, 10) || 0));
+    }
     if (w.type === 'links') {
       const items = Array.isArray(w.cfg && w.cfg.items) ? w.cfg.items : [];
       out.cfg.items = items.slice(0, 20)
@@ -165,6 +171,56 @@ async function holidaysFallback(year) {
     }));
 }
 
+/* ── 오늘의 시간표 (나이스 중학교 시간표) · 교육 뉴스 (Google 뉴스 RSS) ── */
+function kstYmd() {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+async function timetable(env, grade, cls, ymd) {
+  const code = await schoolCode(env);
+  if (!code) return null;
+  const y = Number(ymd.slice(0, 4));
+  const mo = Number(ymd.slice(4, 6));
+  const ay = mo >= 3 ? y : y - 1;               // 학년도는 3월에 시작
+  const sem = mo >= 3 && mo <= 7 ? 1 : 2;
+  const url = 'https://open.neis.go.kr/hub/misTimetable?KEY=' + encodeURIComponent(env.NEIS_KEY)
+    + '&Type=json&pIndex=1&pSize=100&ATPT_OFCDC_SC_CODE=' + encodeURIComponent(code.office)
+    + '&SD_SCHUL_CODE=' + encodeURIComponent(code.school)
+    + '&AY=' + ay + '&SEM=' + sem + '&ALL_TI_YMD=' + ymd
+    + '&GRADE=' + grade + '&CLASS_NM=' + cls;
+  const j = await fetchJSON(url);
+  const rows = (j && j.misTimetable && j.misTimetable[1] && j.misTimetable[1].row) || [];
+  return rows.map((r) => ({ perio: Number(r.PERIO) || 0, subject: String(r.ITRT_CNTNT || '').slice(0, 30) }))
+    .filter((r) => r.subject)
+    .sort((a, b) => a.perio - b.perio);
+}
+
+function rssPick(block, tag) {
+  const m = block.match(new RegExp('<' + tag + '>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</' + tag + '>'));
+  return m ? m[1].trim() : '';
+}
+function xmlDecode(s) {
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+async function news() {
+  const feed = 'https://news.google.com/rss/search?q=' + encodeURIComponent('교육 학교 과학교육')
+    + '&hl=ko&gl=KR&ceid=KR:ko';
+  const res = await fetch(feed);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const xml = await res.text();
+  const out = [];
+  const re = /<item>([\s\S]*?)<\/item>/g;
+  let m;
+  while ((m = re.exec(xml)) && out.length < 8) {
+    const title = xmlDecode(rssPick(m[1], 'title'));
+    const link = rssPick(m[1], 'link');
+    if (!title || !/^https?:\/\//.test(link)) continue;
+    out.push({ title: title.slice(0, 120), link, date: rssPick(m[1], 'pubDate').slice(0, 40) });
+  }
+  return out;
+}
+
 export default {
   async fetch(request, env) {
     const origin = env.ALLOW_ORIGIN || DEFAULT_ORIGIN;
@@ -256,6 +312,40 @@ export default {
           await env.START_KV.put(cacheKey, JSON.stringify(out), { expirationTtl: 60 * 60 * 12 });
         }
         return reply(out);
+      }
+
+      if (path === '/timetable' && request.method === 'GET') {
+        if (!env.NEIS_KEY) return reply({ error: 'neis_key_unset' }, 503);
+        const grade = parseInt(url.searchParams.get('grade'), 10);
+        const cls = parseInt(url.searchParams.get('class'), 10);
+        const ymd = String(url.searchParams.get('date') || kstYmd());
+        if (!(grade >= 1 && grade <= 3) || !(cls >= 1 && cls <= 30) || !/^\d{8}$/.test(ymd)) {
+          return reply({ error: 'bad_params' }, 400);
+        }
+        const cacheKey = 'tt:' + ymd + ':' + grade + ':' + cls;
+        const cached = await env.START_KV.get(cacheKey, 'json');
+        if (cached) return reply(cached);
+        try {
+          const rows = await timetable(env, grade, cls, ymd);
+          if (rows === null) return reply({ error: 'school_not_found' }, 404);
+          if (rows.length) await env.START_KV.put(cacheKey, JSON.stringify({ rows }), { expirationTtl: 60 * 60 * 6 });
+          return reply({ rows });
+        } catch (e) {
+          return reply({ error: 'neis_error' }, 502);
+        }
+      }
+
+      if (path === '/news' && request.method === 'GET') {
+        const cached = await env.START_KV.get('news:v1', 'json');
+        if (cached) return reply(cached);
+        try {
+          const items = await news();
+          const out = { items };
+          if (items.length) await env.START_KV.put('news:v1', JSON.stringify(out), { expirationTtl: 60 * 30 });
+          return reply(out);
+        } catch (e) {
+          return reply({ error: 'news_error' }, 502);
+        }
       }
 
       return reply({ error: 'not_found' }, 404);
