@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 21:13 · e5fae59 · 박찬우
+시작화면: 달력 날짜 숫자 크기 확대
+- `start/index.html`
+
 ### 2026-12-05 21:12 · 422d5a2 · 박찬우
 시작화면: 제목을 DASHBOARD로 변경 (페이지·앱 이름)
 - `start/index.html`
