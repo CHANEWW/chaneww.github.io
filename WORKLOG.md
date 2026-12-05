@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:27 · ba9cf98 · 박찬우
+가상실험: 혼합물 분리 방법 — 라벨 리더 라인·간격 조정, 유리 불투명도·외곽 강화
+- `labs/chemistry/state/mixture_separation_methods.html`
+
 ### 2026-12-06 08:26 · e191d01 · 박찬우
 가상실험: 상태 변화 — 가열·냉각 버튼 추가(물 가열 곡선: 융해·끓음 구간 온도 평탄, 입자 운동 활발도·불꽃 연동), 사전 2건 추가
 - `labs/chemistry/state/phasechange.html`
@@ -334,7 +338,3 @@ Add GitHub Actions workflow for worklog updates
 문서: svl-picture-box 배포 안내 추가, CLAUDE.md 교실/과학 탭 목록 갱신
 - `CLAUDE.md`
 - `docs/picture_box_deploy.md`
-
-### 2026-12-04 16:35 · d47bb65 · CHANEWW
-사진 QR 퀴즈: 문항마다 정답 낱말이 겹치지 않게 선택
-- `class/photo_quiz.html`
