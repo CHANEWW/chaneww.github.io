@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 15:25 · 241516a · 박찬우
+시작화면: 달력에 문산중 학사일정(나이스)·공휴일(특일정보) 연동, Worker 캐시로 기기 간 동일 표시
+- `docs/start_sync_worker.js`
+- `start/index.html`
+
 ### 2026-12-05 15:21 · 25d2dd5 · 박찬우
 시작화면: 다가오는 날을 달력(일정·메모)으로 교체, 동기화 Worker에 일정 저장 추가
 - `docs/start_sync_worker.js`
