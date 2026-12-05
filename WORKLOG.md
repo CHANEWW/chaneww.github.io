@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 23:23 · 3867830 · CHANEWW
+phasechange: two-step state/example reveal and 2x labels for classroom TV
+- `labs/chemistry/state/phasechange.html`
+
 ### 2026-12-05 23:02 · 7d03b9e · CHANEWW
 Density Tower: hide a sample from the tray while it sits in the beaker
 - `labs/chemistry/state/density_tower.html`
