@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:01 · 2b27e9c · 박찬우
+가상실험 공통: 모바일 조절 패널 접기(🎛 실험 조절) + 상단 제목 2줄 줄바꿈으로 잘림 방지
+- `labs/common/ui-layout.css`
+- `labs/common/ui-layout.js`
+
 ### 2026-12-06 07:57 · 527e417 · 박찬우
 점검 P0-1·P1-1: start 공개 개인정보 제거(noindex·이름 설정화) + 카탈로그 교실도구 22·우주 카드 이동
 - `index.html`
