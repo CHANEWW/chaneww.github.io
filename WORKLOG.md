@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:31 · a154a22 · 박찬우
+가상실험: 용해도 — 시료 선택 시 물 3방울 스포이트 연출(reagent-fx 적용)
+- `labs/chemistry/reaction/solubility.html`
+
 ### 2026-12-06 08:29 · 6cec9b0 · 박찬우
 가상실험: 크로마토그래피 — 전개액 스포이트 2방울 연출 후 전개 시작(reagent-fx 적용)
 - `labs/chemistry/reaction/chromatography.html`
@@ -333,7 +337,3 @@ Add GitHub Actions workflow for worklog updates
 ### 2026-12-04 22:53 · 8eb5de4 · CHANEWW
 커밋 로그: WORKLOG.md에 없는 커밋은 GitHub API로 변경 파일 보완(6시간 캐시)
 - `desk/app.js`
-
-### 2026-12-04 16:39 · 236c789 · CHANEWW
-사진 QR 퀴즈: OCR 결과의 빈 줄 정리
-- `class/photo_quiz.html`
