@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:32 · f1ea322 · 박찬우
+가상실험: 용해도 — 시작 시 조건 패널만 열어 그래프 패널이 시료 칩을 가리던 겹침 해소
+- `labs/chemistry/reaction/solubility.html`
+
 ### 2026-12-06 08:31 · a154a22 · 박찬우
 가상실험: 용해도 — 시료 선택 시 물 3방울 스포이트 연출(reagent-fx 적용)
 - `labs/chemistry/reaction/solubility.html`
@@ -333,7 +337,3 @@ Add GitHub Actions workflow for worklog updates
 - `desk/icon-192.png`
 - `desk/icon-512.png`
 - … 외 7개 파일
-
-### 2026-12-04 22:53 · 8eb5de4 · CHANEWW
-커밋 로그: WORKLOG.md에 없는 커밋은 GitHub API로 변경 파일 보완(6시간 캐시)
-- `desk/app.js`
