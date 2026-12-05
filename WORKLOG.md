@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:26 · e191d01 · 박찬우
+가상실험: 상태 변화 — 가열·냉각 버튼 추가(물 가열 곡선: 융해·끓음 구간 온도 평탄, 입자 운동 활발도·불꽃 연동), 사전 2건 추가
+- `labs/chemistry/state/phasechange.html`
+- `labs/common/i18n.js`
+
 ### 2026-12-06 08:24 · b1ff01c · 박찬우
 가상실험: 상태 변화 — 미공개 라벨을 원형 배지(❓·①~⑥)로 축소, 공개 후 라벨 겹침 해소(전환 종료 시 크기 재측정)
 - `labs/chemistry/state/phasechange.html`
@@ -332,8 +337,4 @@ Add GitHub Actions workflow for worklog updates
 
 ### 2026-12-04 16:35 · d47bb65 · CHANEWW
 사진 QR 퀴즈: 문항마다 정답 낱말이 겹치지 않게 선택
-- `class/photo_quiz.html`
-
-### 2026-12-04 16:34 · 575cfd3 · CHANEWW
-사진 QR 퀴즈: 핵심 낱말 추출 개선(조사 분리·술어 제외)으로 보기 품질 향상
 - `class/photo_quiz.html`
