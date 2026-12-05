@@ -30,7 +30,7 @@ const MAX_BYTES = 256 * 1024;
 const FAIL_LIMIT = 10;
 const FAIL_WINDOW = 600;
 const KV_KEY = 'state:v1';
-const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news'];
+const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news', 'history', 'activity'];
 
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -221,6 +221,36 @@ async function news() {
   return out;
 }
 
+/* ── 오늘의 과학사 (위키백과 On this day) · 저장소 주간 활동 (GitHub) ── */
+const UA = 'svl-start-sync/1.0 (education start page)';
+
+async function scienceHistory(mmdd) {
+  const url = 'https://ko.wikipedia.org/api/rest_v1/feed/onthisday/events/'
+    + mmdd.slice(0, 2) + '/' + mmdd.slice(2, 4);
+  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  const KEYS = /과학|발명|발견|물리|화학|생물|우주|천문|수학|의학|원자|로켓|실험|이론|망원경|위성|백신|컴퓨터/;
+  const all = (j.events || []).map((e) => ({
+    year: e.year,
+    text: String(e.text || '').slice(0, 120),
+    link: (e.pages && e.pages[0] && e.pages[0].content_urls && e.pages[0].content_urls.desktop
+      && e.pages[0].content_urls.desktop.page) || '',
+  }));
+  const sci = all.filter((e) => KEYS.test(e.text));
+  return { date: mmdd, science: sci.length > 0, items: (sci.length ? sci : all).slice(0, 5) };
+}
+
+async function repoActivity() {
+  const res = await fetch('https://api.github.com/repos/CHANEWW/chaneww.github.io/stats/commit_activity', {
+    headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' },
+  });
+  if (res.status === 202) return { pending: true, weeks: [] };
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  return { pending: false, weeks: (Array.isArray(j) ? j : []).map((w) => ({ total: w.total, week: w.week })) };
+}
+
 export default {
   async fetch(request, env) {
     const origin = env.ALLOW_ORIGIN || DEFAULT_ORIGIN;
@@ -345,6 +375,33 @@ export default {
           return reply(out);
         } catch (e) {
           return reply({ error: 'news_error' }, 502);
+        }
+      }
+
+      if (path === '/science-history' && request.method === 'GET') {
+        const mmdd = String(url.searchParams.get('date') || kstYmd().slice(4, 8));
+        if (!/^\d{4}$/.test(mmdd)) return reply({ error: 'bad_date' }, 400);
+        const key = 'sci:' + mmdd;
+        const cached = await env.START_KV.get(key, 'json');
+        if (cached) return reply(cached);
+        try {
+          const out = await scienceHistory(mmdd);
+          if (out.items.length) await env.START_KV.put(key, JSON.stringify(out), { expirationTtl: 60 * 60 * 24 });
+          return reply(out);
+        } catch (e) {
+          return reply({ error: 'history_error' }, 502);
+        }
+      }
+
+      if (path === '/activity' && request.method === 'GET') {
+        const cached = await env.START_KV.get('act:v1', 'json');
+        if (cached) return reply(cached);
+        try {
+          const out = await repoActivity();
+          if (!out.pending) await env.START_KV.put('act:v1', JSON.stringify(out), { expirationTtl: 60 * 60 * 6 });
+          return reply(out);
+        } catch (e) {
+          return reply({ error: 'activity_error' }, 502);
         }
       }
 

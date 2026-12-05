@@ -465,6 +465,18 @@ input,textarea{font:inherit}
 .news-list .nd{display:block;font-size:11px;color:var(--muted);margin-top:3px}
 .tt-input{width:100%;padding:11px 13px;border-radius:14px;border:1px solid var(--chip-edge);background:var(--chip);color:var(--ink);font-size:14px}
 .w-refresh{margin-left:auto}
+.wx-hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;width:100%}
+.wx-hours:empty{display:none}
+.wx-h{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink2);min-width:0}
+.wx-h b{font-weight:700;color:var(--ink)}
+.wx-h em{font-style:normal;font-size:10px;color:var(--accent)}
+.wx-hic svg{width:22px;height:22px;color:var(--accent);display:block}
+.hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hist-item a,.hist-item span{display:block;padding:9px 12px;border-radius:16px;background:var(--chip);border:1px solid var(--chip-edge);font-size:12.5px;line-height:1.45;color:var(--ink)}
+.hist-item b{color:var(--accent)}
+.act-bars{display:flex;align-items:flex-end;gap:2px;height:96px;padding:6px 2px 0}
+.act-bars i{flex:1 1 0;min-width:2px;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--accent),var(--accent2));opacity:.85}
+.act-cap{margin:0;font-size:12px;color:var(--muted)}
 /* ── 달력 (일정 · 메모) ─────────────────────────────── */
 .cal-nav{display:flex;gap:6px;align-items:center}
 .cal-today{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--chip-edge);background:var(--chip);color:var(--ink2);font-size:11.5px;cursor:pointer}
@@ -670,6 +682,7 @@ input,textarea{font:inherit}
           <div><span class="k">강수</span><span class="v" id="wxPop">—</span></div>
           <div><span class="k">습도</span><span class="v" id="wxHum">—</span></div>
         </div>
+        <div class="wx-hours" id="wxHours" aria-label="시간별 날씨"></div>
         <div class="wx-actions">
           <button class="wx-loc" id="wxLoc" type="button" aria-pressed="false">내 위치</button>
           <button class="wx-retry" id="wxRetry" type="button" hidden>다시 시도</button>
@@ -932,6 +945,8 @@ input,textarea{font:inherit}
     calendar: { label: '달력', span: 2 },
     timetable: { label: '오늘의 시간표', span: 1 },
     news:      { label: '교육 뉴스', span: 2 },
+    history:   { label: '오늘의 과학사', span: 1 },
+    activity:  { label: '저장소 활동', span: 2 },
     note:   { label: '메모장',             span: 1, multi: true },
     links:  { label: '링크',               span: 1, multi: true }
   };
@@ -1228,6 +1243,7 @@ input,textarea{font:inherit}
       + '?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3)
       + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day'
       + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + '&hourly=temperature_2m,precipitation_probability,weather_code'
       + '&timezone=Asia%2FSeoul&forecast_days=1';
   }
   var wxLoc = $('#wxLoc');
@@ -1272,6 +1288,7 @@ input,textarea{font:inherit}
   var wxMin = $('#wxMin');
   var wxPop = $('#wxPop');
   var wxHum = $('#wxHum');
+  var wxHours = $('#wxHours');
   var wxRetry = $('#wxRetry');
   var wxTimer = null;
 
@@ -1314,6 +1331,29 @@ input,textarea{font:inherit}
     }
   }
 
+  function renderHours(data){
+    var h = data && data.hourly;
+    if(!h || !Array.isArray(h.time)){ wxHours.innerHTML = ''; return; }
+    var now = new Date();
+    var today = ymd(now);
+    var nowH = now.getHours();
+    var out = [];
+    for(var i = 0; i < h.time.length && out.length < 8; i++){
+      var t = h.time[i];
+      if(t.indexOf(today) !== 0) continue;
+      var hr = Number(t.slice(11, 13));
+      if(hr < nowH) continue;
+      var info = WMO[h.weather_code[i]] || ['—', 'cloud'];
+      var isDay = (hr >= 6 && hr < 18) ? 1 : 0;
+      var rain = h.precipitation_probability[i];
+      out.push('<div class="wx-h"><span>' + pad2(hr) + '시</span>'
+        + '<span class="wx-hic">' + weatherSVG(info[1], isDay) + '</span>'
+        + '<b>' + Math.round(h.temperature_2m[i]) + '°</b>'
+        + '<em>' + (rain > 0 ? rain + '%' : '') + '</em></div>');
+    }
+    wxHours.innerHTML = out.join('');
+  }
+
   function wxSetError(){
     heroCard.classList.add('is-error');
     wxTemp.textContent = '—';
@@ -1344,6 +1384,7 @@ input,textarea{font:inherit}
         wxMin.textContent = (day.temperature_2m_min && typeof day.temperature_2m_min[0] === 'number') ? Math.round(day.temperature_2m_min[0]) + '°' : '—';
         wxPop.textContent = (day.precipitation_probability_max && typeof day.precipitation_probability_max[0] === 'number') ? day.precipitation_probability_max[0] + '%' : '—';
         wxHum.textContent = (typeof cur.relative_humidity_2m === 'number') ? cur.relative_humidity_2m + '%' : '—';
+        renderHours(data);
         if(wxTimer) clearInterval(wxTimer);
         wxTimer = setInterval(loadWeather, 10 * 60 * 1000);
       })
@@ -1919,6 +1960,65 @@ input,textarea{font:inherit}
     empty.textContent = '비어 있어요';
   }
 
+  function loadHistory(el){
+    var list = el.querySelector('.hist-list');
+    var empty = el.querySelector('.empty-note');
+    list.innerHTML = '';
+    empty.hidden = true;
+    if(!SYNC_URL) return;
+    var now = new Date();
+    var mmdd = pad2(now.getMonth() + 1) + pad2(now.getDate());
+    fetch(SYNC_URL + '/science-history?date=' + mmdd, { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        var items = (d && Array.isArray(d.items)) ? d.items : [];
+        list.innerHTML = items.map(function(it){
+          var inner = '<b>' + escapeHTML(String(it.year)) + '년</b> ' + escapeHTML(it.text);
+          return '<li class="hist-item">' + (it.link
+            ? '<a href="' + escapeHTML(it.link) + '" target="_blank" rel="noopener">' + inner + '</a>'
+            : '<span>' + inner + '</span>') + '</li>';
+        }).join('');
+        empty.hidden = items.length > 0;
+        empty.textContent = '오늘 기록을 불러오지 못했어요';
+      })
+      .catch(function(){
+        empty.hidden = false;
+        empty.textContent = '오늘 기록을 불러오지 못했어요';
+      });
+  }
+
+  function loadActivity(el){
+    var bars = el.querySelector('.act-bars');
+    var cap = el.querySelector('.act-cap');
+    var empty = el.querySelector('.empty-note');
+    bars.innerHTML = '';
+    cap.textContent = '';
+    empty.hidden = true;
+    if(!SYNC_URL) return;
+    fetch(SYNC_URL + '/activity', { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(!d || !Array.isArray(d.weeks)){
+          empty.hidden = false; empty.textContent = '활동을 불러오지 못했어요'; return;
+        }
+        if(d.pending || !d.weeks.length){
+          empty.hidden = false; empty.textContent = '집계 중이에요. 잠시 뒤 다시 눌러 주세요'; return;
+        }
+        var max = 1, sum = 0;
+        d.weeks.forEach(function(w){ if(w.total > max) max = w.total; sum += w.total; });
+        bars.innerHTML = d.weeks.map(function(w){
+          var pct = w.total ? Math.max(6, Math.round(w.total / max * 100)) : 2;
+          var dt = new Date(w.week * 1000);
+          var label = (dt.getMonth() + 1) + '/' + dt.getDate() + ' 주 · 커밋 ' + w.total + '건';
+          return '<i style="height:' + pct + '%" title="' + escapeHTML(label) + '"></i>';
+        }).join('');
+        cap.textContent = '최근 1년 커밋 ' + sum + '건';
+      })
+      .catch(function(){
+        empty.hidden = false; empty.textContent = '활동을 불러오지 못했어요';
+      });
+  }
+
   var ICON_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.8-6.3"/><path d="M20.5 4.5v4.2h-4.2"/></svg>';
   var ttCache = {};
   function ymdCompact(d){ return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
@@ -2012,6 +2112,16 @@ input,textarea{font:inherit}
         + '<button class="icon-btn sm w-refresh" type="button" data-act="refresh" aria-label="뉴스 새로고침">' + ICON_REFRESH + '</button></div>'
         + '<ul class="news-list"></ul><p class="empty-note" hidden></p>';
       loadNews(el);
+    }else if(w.type === 'history'){
+      el.innerHTML = '<div class="card-head"><h2>' + escapeHTML(def.label) + '</h2>'
+        + '<button class="icon-btn sm w-refresh" type="button" data-act="refresh" aria-label="과학사 새로고침">' + ICON_REFRESH + '</button></div>'
+        + '<ul class="hist-list"></ul><p class="empty-note" hidden></p>';
+      loadHistory(el);
+    }else if(w.type === 'activity'){
+      el.innerHTML = '<div class="card-head"><h2>' + escapeHTML(def.label) + '</h2>'
+        + '<button class="icon-btn sm w-refresh" type="button" data-act="refresh" aria-label="저장소 활동 새로고침">' + ICON_REFRESH + '</button></div>'
+        + '<div class="act-bars"></div><p class="act-cap"></p><p class="empty-note" hidden></p>';
+      loadActivity(el);
     }else{
       el.innerHTML = '<div class="card-head"><h2>' + escapeHTML(def.label) + '</h2></div>'
         + '<ul class="link-list"></ul><p class="empty-note" hidden></p>';
@@ -2272,6 +2382,8 @@ input,textarea{font:inherit}
     var w = findItem(card.dataset.wid);
     if(!w) return;
     if(w.type === 'news') loadNews(card);
+    if(w.type === 'history') loadHistory(card);
+    if(w.type === 'activity') loadActivity(card);
     if(w.type === 'timetable'){ delete ttCache[ymdCompact(new Date()) + ':' + w.cfg.grade + ':' + w.cfg.cls]; renderTimetable(card, w); }
   });
 
