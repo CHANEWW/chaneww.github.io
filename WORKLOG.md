@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:29 · 6cec9b0 · 박찬우
+가상실험: 크로마토그래피 — 전개액 스포이트 2방울 연출 후 전개 시작(reagent-fx 적용)
+- `labs/chemistry/reaction/chromatography.html`
+
 ### 2026-12-06 08:27 · ba9cf98 · 박찬우
 가상실험: 혼합물 분리 방법 — 라벨 리더 라인·간격 조정, 유리 불투명도·외곽 강화
 - `labs/chemistry/state/mixture_separation_methods.html`
@@ -333,8 +337,3 @@ Add GitHub Actions workflow for worklog updates
 ### 2026-12-04 16:39 · 236c789 · CHANEWW
 사진 QR 퀴즈: OCR 결과의 빈 줄 정리
 - `class/photo_quiz.html`
-
-### 2026-12-04 16:36 · f37b2e0 · CHANEWW
-문서: svl-picture-box 배포 안내 추가, CLAUDE.md 교실/과학 탭 목록 갱신
-- `CLAUDE.md`
-- `docs/picture_box_deploy.md`
