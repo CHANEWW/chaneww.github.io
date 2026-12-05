@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 17:39 · af00757 · 박찬우
+시작화면: 오늘의 시간표(나이스 misTimetable, 학년·반 설정)·교육 뉴스 위젯 추가, Worker 경유로 키 비공개
+- `docs/start_sync_worker.js`
+- `start/index.html`
+
 ### 2026-12-05 16:06 · 6172339 · 박찬우
 시작화면: 날씨(위)·퀵워프(아래)를 달력과 같은 2칸 블록으로 배치, 배치 버전 2로 한 번 이전
 - `docs/start_sync_worker.js`
