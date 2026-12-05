@@ -54,8 +54,7 @@ function sanitizeState(s) {
   const widgets = (Array.isArray(s.widgets) ? s.widgets : []).slice(0, 40).map((w) => {
     if (!w || !TYPES.includes(w.type)) return null;
     const span = Math.min(4, Math.max(1, parseInt(w.span, 10) || 1));
-    const rows = Math.min(8, Math.max(1, parseInt(w.rows, 10) || 3));
-    const out = { id: str(w.id || w.type, 40), type: w.type, span, rows, cfg: {} };
+    const out = { id: str(w.id || w.type, 40), type: w.type, span, cfg: {} };
     if (w.type === 'note') out.cfg.text = str(w.cfg && w.cfg.text, 4000);
     if (w.type === 'links') {
       const items = Array.isArray(w.cfg && w.cfg.items) ? w.cfg.items : [];
