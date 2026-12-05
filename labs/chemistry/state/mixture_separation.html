@@ -1201,6 +1201,9 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     var cockKnob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), SVLReal.glass({ opacity: 0.6, edge: 0.85 }));
     cockKnob.position.set(0, 0, 0.3);
     cock.add(cockKnob);
+    /* 터치 손가락으로도 누르기 쉽게 보이지 않는 넉넉한 히트 영역 */
+    var cockHit = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    cock.add(cockHit);
 
     // 깔때기 안 액체 (물 아래, 식용유 위)
     var funnelWater = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.36, 0.62, 36),
@@ -1293,7 +1296,37 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         $('#btn-cock').classList.toggle('on', open);
         $('#btn-cock').innerHTML = open ? '🔓 콕 잠그기' : '🔒 콕 열기';
         if (open) S.toast('콕을 열었어요 · 아래층 물부터 받아져요');
+        animateCock(open);
     }
+
+    /* ---- [점검 P1-12] 3D 콕 손잡이 회전(0° 잠김 ↔ 90° 열림) + 3D 콕 직접 클릭 ---- */
+    var cockAngle = 0, cockAnimId = 0;
+    function applyCockAngle(phi) {
+        cockAngle = phi;
+        cockHandle.rotation.x = phi;
+        cockKnob.position.set(0, -0.3 * Math.sin(phi), 0.3 * Math.cos(phi));
+    }
+    function animateCock(open) {
+        var from = cockAngle, to = open ? Math.PI / 2 : 0, t0 = performance.now(), id = ++cockAnimId;
+        (function step(now) {
+            if (id !== cockAnimId) return;
+            var k = Math.min(1, (now - t0) / 200);
+            applyCockAngle(from + (to - from) * k);
+            if (k < 1) requestAnimationFrame(step);
+        })(t0);
+    }
+    var cockDown = null;
+    S.renderer.domElement.addEventListener('pointerdown', function (ev) {
+        cockDown = { x: ev.clientX, y: ev.clientY };
+    });
+    S.renderer.domElement.addEventListener('pointerup', function (ev) {
+        if (!cockDown) return;
+        var moved = Math.hypot(ev.clientX - cockDown.x, ev.clientY - cockDown.y);
+        cockDown = null;
+        if (moved > 6) return;                       // 시점 회전 드래그는 무시
+        var hits = S.pick([cockHit, cockHandle, cockKnob, cockBarrel], ev);
+        if (hits.length) setCock(!state.cockOpen);
+    });
 
     function resetFunnel() {
         state.water = 60; state.oil = 60;
