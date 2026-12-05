@@ -1167,6 +1167,59 @@
         }
     }
 
+    /* ---- [점검 P1-15] 행성을 직접 끌어 궤도 위 위치 바꾸기 ---- */
+    const dragPlanet = { on: false };
+    const _kRay = new THREE.Raycaster();
+    const _kNdc = new THREE.Vector2();
+    const _kPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const _kHit = new THREE.Vector3();
+    const _kSph = new THREE.Sphere();
+    function kRayFrom(e) {
+        const r = renderer.domElement.getBoundingClientRect();
+        _kNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        _kRay.setFromCamera(_kNdc, camera);
+    }
+    function kOverPlanet() {
+        const rad = Math.max(1.2, planetMesh.scale.x * 1.6);
+        _kSph.set(planetMesh.position, rad);
+        return _kRay.ray.intersectsSphere(_kSph);
+    }
+    renderer.domElement.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        kRayFrom(e);
+        if (!kOverPlanet()) return;
+        dragPlanet.on = true;
+        controls.enabled = false;
+        try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+        renderer.domElement.style.cursor = 'grabbing';
+    });
+    renderer.domElement.addEventListener('pointermove', function (e) {
+        if (!dragPlanet.on) {
+            if (e.pointerType === 'mouse') { kRayFrom(e); renderer.domElement.style.cursor = kOverPlanet() ? 'grab' : ''; }
+            return;
+        }
+        kRayFrom(e);
+        if (!_kRay.ray.intersectPlane(_kPlane, _kHit)) return;
+        /* 타원 평면 좌표 → 이심 근점이각 E → 평균 근점이각 M = E - e·sinE */
+        const cosE = _kHit.x / A3() + state.e;
+        const sinE = _kHit.z / B3();
+        const E = Math.atan2(sinE, cosE);
+        let M = E - state.e * Math.sin(E);
+        M = ((M % TAU) + TAU) % TAU;
+        state.manom = M;
+        updatePlanet();
+        syncHUD();
+    });
+    function endPlanetDrag(e) {
+        if (!dragPlanet.on) return;
+        dragPlanet.on = false;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = '';
+        try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+    renderer.domElement.addEventListener('pointerup', endPlanetDrag);
+    renderer.domElement.addEventListener('pointercancel', endPlanetDrag);
+
     /* ============================================================
        8. 카메라 정렬
        ============================================================ */
@@ -1546,7 +1599,7 @@
         const dt = Math.max(0, Math.min(0.05, (time - lastTime) / 1000));
         lastTime = time;
 
-        if (state.playing) {
+        if (state.playing && !dragPlanet.on) {
             const dty = dt * state.speed * YEARS_PER_SEC;
             state.manom += TAU * dty / periodYears();
             state.elapsed += dty;

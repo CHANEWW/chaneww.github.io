@@ -1553,6 +1553,59 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             updateScene();
         });
 
+        /* ---- [점검 P1-16] 달을 직접 끌어 공전 위치(위상) 바꾸기 ---- */
+        const dragMoon = { on: false, wasPlaying: false };
+        const _mRay = new THREE.Raycaster();
+        const _mNdc = new THREE.Vector2();
+        const _mPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const _mHit = new THREE.Vector3();
+        const _mSph = new THREE.Sphere();
+        function mRayFrom(e) {
+            const r = renderer.domElement.getBoundingClientRect();
+            _mNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+            _mRay.setFromCamera(_mNdc, camera);
+        }
+        function mOverMoon() {
+            const gr = (moon.geometry && moon.geometry.parameters && moon.geometry.parameters.radius) || 0.3;
+            _mSph.set(moon.position, Math.max(0.35, gr * moon.scale.x * 1.7));
+            return _mRay.ray.intersectsSphere(_mSph);
+        }
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            if (viewMode !== 'space' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            mRayFrom(e);
+            if (!mOverMoon()) return;
+            dragMoon.on = true; dragMoon.wasPlaying = playing;
+            playing = false; updatePlayUI();
+            controls.enabled = false;
+            try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+            renderer.domElement.style.cursor = 'grabbing';
+        });
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            if (!dragMoon.on) {
+                if (viewMode === 'space' && e.pointerType === 'mouse') { mRayFrom(e); renderer.domElement.style.cursor = mOverMoon() ? 'grab' : ''; }
+                return;
+            }
+            mRayFrom(e);
+            if (!_mRay.ray.intersectPlane(_mPlane, _mHit)) return;
+            let ang = Math.atan2(-_mHit.z, _mHit.x);          // updateScene 의 위치식 역변환
+            let deg = ((ang * 180 / Math.PI) % 360 + 360) % 360;
+            // 삭(0°)·상현(90°)·보름(180°)·하현(270°) ±4° 에서 붙는다
+            [0, 90, 180, 270].forEach(a => { if (Math.abs(((deg - a + 540) % 360) - 180) <= 4) deg = a; });
+            day = (deg / 360) * SYNODIC;
+            sldDay.value = day;
+            updateScene();
+        });
+        function endMoonDrag(e) {
+            if (!dragMoon.on) return;
+            dragMoon.on = false;
+            controls.enabled = true;
+            renderer.domElement.style.cursor = '';
+            try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (err) {}
+            playing = dragMoon.wasPlaying; updatePlayUI();
+        }
+        renderer.domElement.addEventListener('pointerup', endMoonDrag);
+        renderer.domElement.addEventListener('pointercancel', endMoonDrag);
+
         document.querySelectorAll('.quick-btn').forEach(b => {
             b.addEventListener('click', () => {
                 day = parseFloat(b.dataset.day);
