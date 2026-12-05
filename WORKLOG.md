@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:04 · b09aa3b · 박찬우
+다국어: 밀도탑·상태변화 안내 문구 5개국어 사전 추가 + SVL_I18N.refresh() 추가
+- `labs/common/i18n.js`
+
 ### 2026-12-06 08:03 · dff496d · 박찬우
 가상실험: getDelta 클램프(0.05s) 8종 — 프레임 드롭 시 물리 순간이동 방지
 - `labs/.DS_Store`
