@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 15:21 · 25d2dd5 · 박찬우
+시작화면: 다가오는 날을 달력(일정·메모)으로 교체, 동기화 Worker에 일정 저장 추가
+- `docs/start_sync_worker.js`
+- `start/index.html`
+
 ### 2026-12-05 15:17 · c5887b5 · 박찬우
 시작화면: 내 위치 버튼으로 현재 위치 날씨 표시 (기기별 설정, 위치 비저장)
 - `start/index.html`
