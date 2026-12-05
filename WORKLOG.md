@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:05 · 220b2b1 · 박찬우
+문서: README 수업 슬라이드 수치 24파일/18덱 정정, Worker 주석 실명 제거, sitemap lastmod를 git 날짜로 갱신(scripts/update_sitemap.py 추가)
+- `README.md`
+- `docs/pickle_desk_worker.js`
+- `scripts/update_sitemap.py`
+- `sitemap.xml`
+
 ### 2026-12-06 08:04 · b09aa3b · 박찬우
 다국어: 밀도탑·상태변화 안내 문구 5개국어 사전 추가 + SVL_I18N.refresh() 추가
 - `labs/common/i18n.js`
