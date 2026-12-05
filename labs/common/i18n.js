@@ -4260,3 +4260,22 @@ Object.assign(window.SVL_I18N_DICT, {
   "나침반을 왼쪽으로": ["Move the compass left", "方位磁針を左へ", "指南针左移", "Mover la brújula a la izquierda"],
   "나침반을 오른쪽으로": ["Move the compass right", "方位磁針を右へ", "指南针右移", "Mover la brújula a la derecha"]
 });
+
+/* ==== 밀도탑 만들기 2 3D(labs/chemistry/state/density_tower_2.html) — 제목·안내·시료 이름 (2026-12-05) ==== */
+Object.assign(window.SVL_I18N_DICT, {
+  "밀도탑 만들기 2": ["Building a Density Tower 2", "密度タワーを作ろう 2", "制作密度塔 2", "Construir una torre de densidades 2"],
+  "다섯 가지 액체를 층층이 부어 밀도탑을 만들고, 고체 시료를 떨어뜨려 어느 층에 뜨고 가라앉는지 확인합니다.": ["Pour five liquids of different densities into layers to build a density tower, then drop the solid samples and see which layer each one floats in.", "5種類の液体を層に重ねて密度タワーを作り、固体試料を落としてどの層に浮くかを確かめます。", "把五种密度不同的液体层层倒入做成密度塔，再放入固体试样，观察它漂浮在哪一层。", "Vierte cinco líquidos de distinta densidad en capas para construir una torre de densidades y deja caer los sólidos para ver en qué capa flota cada uno."],
+  "시약병을 눌러 액체를 붓고, 시료를 떨어뜨려 밀도를 비교해 보세요": ["Press a reagent bottle to pour a liquid, then drop a sample to compare densities.", "試薬びんを押して液体を注ぎ、試料を落として密度を比べてみましょう。", "点击试剂瓶倒入液体，再放入试样比较密度。", "Pulsa un frasco para verter el líquido y deja caer una muestra para comparar densidades."],
+  "액체는 밀도가 큰 것부터 아래로 쌓여요. 계속 부어 보세요": ["Liquids stack with the densest at the bottom. Keep pouring.", "液体は密度の大きいものから下に積み重なります。どんどん注いでみましょう。", "液体按密度从大到小向下堆积，继续倒吧。", "Los líquidos se apilan con el más denso abajo. Sigue vertiendo."],
+  "첫 층이 생겼어요. 다른 액체도 부어 보세요": ["The first layer is in. Try pouring another liquid.", "最初の層ができました。ほかの液体も注いでみましょう。", "第一层出现了，再倒入其他液体试试。", "Ya hay una primera capa. Prueba a verter otro líquido."],
+  "5층 탑 완성! 이제 시료를 떨어뜨려 보세요": ["Five-layer tower complete! Now drop the samples.", "5層のタワーが完成！さっそく試料を落としてみましょう。", "五层塔完成了！现在放入试样试试。", "¡Torre de cinco capas lista! Ahora deja caer las muestras."],
+  "모든 시료를 확인했어요. 초기화하고 다시 해 보세요": ["You have checked every sample. Reset and try again.", "すべての試料を確かめました。初期化してもう一度やってみましょう。", "所有试样都试过了。初始化后再试一次吧。", "Has probado todas las muestras. Reinicia y vuelve a intentarlo."],
+  "이미 실린더에 있어요 · 초기화로 다시 꺼낼 수 있어요": ["It is already in the cylinder · reset to take it out again.", "すでにメスシリンダーの中です・初期化すると取り出せます。", "它已经在量筒里了 · 初始化后可以取出。", "Ya está en la probeta · reinicia para sacarlo."],
+  "라벨과 밀도를 보여 줍니다": ["Showing labels and densities", "ラベルと密度を表示します", "显示标签和密度", "Mostrando etiquetas y densidades"],
+  "밀도를 가렸어요 · 직접 맞혀 보세요": ["Densities hidden · try guessing them", "密度を隠しました・自分で当ててみましょう", "已隐藏密度 · 自己猜猜看", "Densidades ocultas · intenta adivinarlas"],
+  "꿀": ["Honey", "はちみつ", "蜂蜜", "Miel"],
+  "쇠구슬": ["Steel ball", "鉄球", "钢球", "Bola de acero"],
+  "고무": ["Rubber", "ゴム", "橡胶", "Goma"],
+  "포도": ["Grape", "ぶどう", "葡萄", "Uva"],
+  "메스실린더": ["Graduated cylinder", "メスシリンダー", "量筒", "Probeta"]
+});
