@@ -31,7 +31,7 @@
     html, body {
         margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         font-family: 'SeoulNamsan', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: radial-gradient(120% 100% at 50% 6%, #ffffff 0%, #eef3fa 48%, #e2eaf4 100%);
+        background: radial-gradient(125% 105% at 50% 4%, #e3ebf5 0%, #cbd8e9 48%, #aebfd5 100%);
         color: #1c1c1e; touch-action: none; user-select: none; -webkit-user-select: none;
         transition: background .35s ease, color .35s ease;
     }
@@ -41,6 +41,7 @@
     }
     #canvas-container { position: fixed; inset: 0; z-index: 1; touch-action: none; }
     #canvas-container canvas { display: block; }
+    #canvas-container canvas.hover-pick { cursor: pointer; }
 
     .glass-panel {
         background: rgba(255, 255, 255, 0.76);
@@ -650,7 +651,7 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     </div>
 </div>
 
-<div class="glass-panel" id="guide-tooltip">액체를 부어 4층 탑을 만들고, 고체를 넣어 뜨는지 가라앉는지 확인해 보세요</div>
+<div class="glass-panel" id="guide-tooltip">3D 시약병을 눌러 액체를 붓고, 시료를 눌러 비커에 넣어 보세요 · 오른쪽 버튼도 같은 동작이에요</div>
 
 <div class="left-panel glass-panel">
 <div class="lp-title"><span>📊 밀도탑</span><span class="chip" id="lp-count">0 / 4층</span></div>
@@ -729,9 +730,9 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     }
 
     /* ---------- 조명 ---------- */
-    var hemi = new THREE.HemisphereLight(0xffffff, 0xc9d6e6, 0.62);
+    var hemi = new THREE.HemisphereLight(0xffffff, 0xb9c7da, 0.54);
     scene.add(hemi);
-    var amb = new THREE.AmbientLight(0xffffff, 0.18);
+    var amb = new THREE.AmbientLight(0xffffff, 0.14);
     scene.add(amb);
     var key = new THREE.DirectionalLight(0xffffff, 1.05);
     key.position.set(6, 14, 9);
@@ -867,8 +868,8 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         if (t) { t.textContent = dark ? '☀️' : '🌙'; t.title = dark ? '주간 모드' : '야간 모드'; }
         boardMat.color.setHex(dark ? boardDark : boardBase);
         boardRimMat.color.setHex(dark ? 0x8a9097 : 0xc5cad0);
-        hemi.intensity = dark ? 0.34 : 0.62;
-        amb.intensity = dark ? 0.14 : 0.18;
+        hemi.intensity = dark ? 0.32 : 0.54;
+        amb.intensity = dark ? 0.13 : 0.14;
         key.intensity = dark ? 0.62 : 1.05;
         rim.intensity = dark ? 0.22 : 0.34;
         redrawLabels();
@@ -1136,7 +1137,9 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         solidY: 0,
         solidV: 0,
         solidTarget: 0,
-        stream: 0
+        solidPhase: 'none',   // lift → carry → drop → float
+        flyT: 0,
+        flyFrom: new THREE.Vector3(0, 0.6, 2.45)
     };
 
     var CY = { r: 1.28, floor: 0.2, h: 5.2, wall: 0.06 };
@@ -1228,31 +1231,101 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         var g = new THREE.Group();
         g.position.set((i - 2) * 0.86, 0.08, 2.45);
         g.userData.solidKey = key;
+        g.userData.pick = { kind: 'solid', key: key };
         tray.add(g);
         var m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.34),
             solidMaterial(key));
         m.position.y = 0.19;
         m.castShadow = true;
         m.userData.solidKey = key;
+        m.userData.pick = g.userData.pick;
         g.add(m);
         var lb = S.makeLabel(s.name, { size: 0.19, color: '#475569', bg: 'rgba(255,255,255,0.8)', pad: 0.3 });
         lb.position.set(0, 0.52, 0);
+        lb.userData.pick = g.userData.pick;
         g.add(lb);
         shelfItems[key] = g;
     });
 
-    /* ---------- 붓는 비커 ---------- */
-    var pourBeaker = new THREE.Group();
-    pourBeaker.position.set(-2.5, 0, 0.5);
-    scene.add(pourBeaker);
-    S.add(pourBeaker, new THREE.CylinderGeometry(0.42, 0.36, 0.75, 28, 1, true), SVLReal.glass({ opacity: 0.16 }), [0, 0.5, 0]);
-    S.add(pourBeaker, new THREE.CylinderGeometry(0.36, 0.36, 0.05, 28), SVLReal.glass({ opacity: 0.3 }), [0, 0.13, 0]);
-    var pourLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.4, 28),
-        SVLReal.liquid(0x8ec8f0, 0.6));
-    pourLiquid.position.y = 0.36;
-    pourBeaker.add(pourLiquid);
-    var streamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 12),
-        new THREE.MeshBasicMaterial({ color: 0x8ec8f0, transparent: true, opacity: 0.75 }));
+    /* ---------- 시약병 (3D 실험대에 놓인 병을 직접 눌러 붓기) ---------- */
+    var BOTTLE_POS = {
+        glycerin: [-4.25, 1.25],
+        water:    [-3.47, 1.25],
+        oil:      [-2.69, 1.25],
+        ethanol:  [-1.91, 1.25]
+    };
+    var bottles = [];
+    var bottleByKey = {};
+
+    var bottleRack = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.07, 0.9), SVLReal.wood(0xc8a27a, { repeat: [3, 1] }));
+    bottleRack.position.set(-3.08, 0.035, 1.25);
+    bottleRack.castShadow = true;
+    bottleRack.receiveShadow = true;
+    scene.add(bottleRack);
+
+    function buildBottle(key, i) {
+        var L = LIQ[key];
+        var g = new THREE.Group();
+        var p = BOTTLE_POS[key];
+        g.position.set(p[0], 0.065, p[1]);
+        var rotY = 0.5 + i * 0.09;
+        g.rotation.y = rotY;
+
+        var bodyH = 1.15, bodyR = 0.3;
+        var glassM = SVLReal.glass({ opacity: 0.18, edge: 0.9 });
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(bodyR, bodyR, bodyH, 28, 1, true), glassM);
+        body.position.y = 0.05 + bodyH / 2;
+        body.castShadow = true; body.receiveShadow = true;
+        g.add(body);
+        var bottom = new THREE.Mesh(new THREE.CylinderGeometry(bodyR, bodyR * 0.97, 0.05, 28), SVLReal.glass({ opacity: 0.34 }));
+        bottom.position.y = 0.045;
+        g.add(bottom);
+        var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.14, bodyR, 0.22, 28, 1, true), glassM);
+        shoulder.position.y = 0.05 + bodyH + 0.12;
+        g.add(shoulder);
+        var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.15, 20, 1, true), glassM);
+        neck.position.y = 0.05 + bodyH + 0.32;
+        g.add(neck);
+        var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.1, 20),
+            new THREE.MeshStandardMaterial({ color: 0x3b4552, roughness: 0.55, metalness: 0.1 }));
+        cap.position.y = 0.05 + bodyH + 0.45;
+        cap.castShadow = true;
+        g.add(cap);
+
+        var liquidMat = SVLReal.liquid(L.color, 0.82, { depthWrite: true });
+        var liquid = new THREE.Mesh(new THREE.CylinderGeometry(bodyR - 0.04, bodyR - 0.04, bodyH - 0.14, 26), liquidMat);
+        liquid.position.y = 0.06 + (bodyH - 0.14) / 2;
+        g.add(liquid);
+
+        var lb = S.makeLabel(L.name, { size: 0.22, color: '#334155', bg: 'rgba(255,255,255,0.84)', pad: 0.3 });
+        lb.position.set(0, 0.05 + bodyH + 0.62, 0);
+        g.add(lb);
+
+        // 누르기 쉬운 투명 판
+        var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 1.95, 10),
+            new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.y = 0.95;
+        g.add(hit);
+
+        g.userData.pick = { kind: 'liquid', key: key };
+        g.traverse(function (o) { if (!o.userData.pick) o.userData.pick = g.userData.pick; });
+        scene.add(g);
+
+        var b = {
+            key: key, group: g, liquid: liquid, liquidMat: liquidMat, glassMat: glassM,
+            home: g.position.clone(),
+            homeQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY, 0)),
+            state: 'idle', t: 0, hover: 0, hoverTarget: false, used: false,
+            pourPos: g.position.clone(), pourDir: new THREE.Vector3(0, 0, -1)
+        };
+        bottles.push(b);
+        bottleByKey[key] = b;
+        return b;
+    }
+    LORDER.forEach(function (k, i) { buildBottle(k, i); });
+
+    var streamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.03, 1.0, 12),
+        new THREE.MeshBasicMaterial({ color: 0x9fd3f5, transparent: true, opacity: 0.7 }));
     streamMesh.visible = false;
     scene.add(streamMesh);
 
@@ -1356,26 +1429,151 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
     }
     S.registerChartRedraw(drawChart);
 
-    /* ---------- 액체 붓기 ---------- */
+    /* ---------- 액체 붓기: 병을 들고 기울여 따르는 애니메이션 ---------- */
+    var pourAxis = new THREE.Vector3(0, 0, 1);
+    var pourQuat = new THREE.Quaternion();
+    var mouthLocal = new THREE.Vector3(0, 1.55, 0);
+    var pourJob = { busy: false, queued: [] };
+
+    function liquidSurfaceY() {
+        var o = stackOrder(), y = CY.floor + 0.06;
+        o.forEach(function (k) { y += LAYER_H * layers[k].h; });
+        return y;
+    }
+
     function pour(key) {
+        if (!LIQ[key]) return;
         if (state.poured.indexOf(key) >= 0) { S.toast(LIQ[key].name + '은(는) 이미 부었어요'); return; }
         if (state.poured.length >= 4) { S.toast('비커가 가득 찼어요'); return; }
+        if (pourJob.busy) { if (pourJob.queued.indexOf(key) < 0) pourJob.queued.push(key); return; }
+        startBottlePour(key);
+    }
+
+    function startBottlePour(key) {
+        var b = bottleByKey[key];
+        if (!b) return;
+        pourJob.busy = true;
+        b.state = 'lift';
+        b.t = 0;
+        b.hoverTarget = false;
+        var len = Math.sqrt(b.home.x * b.home.x + b.home.z * b.home.z) || 1;
+        var nx = b.home.x / len, nz = b.home.z / len;
+        b.pourPos = new THREE.Vector3(nx * 2.44, CY.floor + CY.h - 0.46, nz * 2.44);
+        b.pourDir.set(-nx, 0, -nz);
+        pourAxis.set(b.pourDir.z, 0, -b.pourDir.x).normalize();
+        pourQuat.setFromAxisAngle(pourAxis, 1.2);
+    }
+
+    function commitPour(key) {
+        if (state.poured.indexOf(key) >= 0) return;
         state.poured.push(key);
         var L = LIQ[key];
-        // 붓는 연출
         streamMesh.material.color.setHex(L.color);
-        pourLiquid.material.color.setHex(L.color);
         streamMesh.visible = true;
-        state.stream = 0.85;
         S.toast(L.name + ' 60 mL를 부었어요 · 밀도가 큰 액체가 아래로 가라앉아요');
         updatePanel();
         updateButtons();
+    }
+
+    function setBottleUsed(b, used) {
+        b.used = used;
+        b.liquid.visible = !used;
+        b.liquidMat.emissiveIntensity = 0;
+        b.glassMat.opacity = used ? 0.09 : 0.18;
+        if (b.state === 'idle') b.group.scale.setScalar(used ? 0.9 : 1);
+    }
+
+    function finishPour(key) {
+        pourJob.busy = false;
+        var b = bottleByKey[key];
+        if (b) {
+            b.state = 'idle';
+            b.t = 0;
+            b.group.position.copy(b.home);
+            b.group.quaternion.copy(b.homeQuat);
+            setBottleUsed(b, true);
+        }
+        streamMesh.visible = false;
+        var next = pourJob.queued.shift();
+        if (next) setTimeout(function () { pour(next); }, 140);
+    }
+
+    function resetBottles() {
+        pourJob.busy = false;
+        pourJob.queued = [];
+        streamMesh.visible = false;
+        bottles.forEach(function (b) {
+            b.state = 'idle';
+            b.t = 0;
+            b.hover = 0;
+            b.hoverTarget = false;
+            b.group.position.copy(b.home);
+            b.group.quaternion.copy(b.homeQuat);
+            setBottleUsed(b, false);
+        });
+    }
+
+    function updateBottles(dt) {
+        bottles.forEach(function (b) {
+            if (b.state === 'lift') {
+                b.t += dt;
+                var p = Math.min(1, b.t / 0.78), e = p * p * (3 - 2 * p);
+                b.group.position.lerpVectors(b.home, b.pourPos, e);
+                b.group.position.y += Math.sin(p * Math.PI) * 0.32;
+                b.group.quaternion.copy(b.homeQuat);
+                if (p >= 1) { b.state = 'tilt'; b.t = 0; }
+            } else if (b.state === 'tilt') {
+                b.t += dt;
+                var p2 = Math.min(1, b.t / 0.32), e2 = 1 - Math.pow(1 - p2, 2);
+                b.group.quaternion.copy(b.homeQuat).slerp(pourQuat, e2);
+                if (p2 >= 1) { b.state = 'pour'; b.t = 0; commitPour(b.key); }
+            } else if (b.state === 'pour') {
+                b.t += dt;
+                var p3 = Math.min(1, b.t / 1.15);
+                b.group.updateMatrixWorld();
+                var mouth = b.group.localToWorld(mouthLocal.clone());
+                var surface = liquidSurfaceY() + 0.03;
+                var to = new THREE.Vector3(mouth.x * 0.94, surface, mouth.z * 0.94);
+                var dv = new THREE.Vector3().subVectors(to, mouth);
+                var dl = dv.length();
+                if (dl > 0.08) {
+                    streamMesh.visible = true;
+                    streamMesh.position.copy(mouth).addScaledVector(dv, 0.5);
+                    streamMesh.scale.set(1, dl, 1);
+                    streamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv.normalize());
+                }
+                if (p3 >= 1) { b.state = 'untilt'; b.t = 0; b.liquid.visible = false; }
+            } else if (b.state === 'untilt') {
+                b.t += dt;
+                var p4 = Math.min(1, b.t / 0.28), e4 = p4 * p4 * (3 - 2 * p4);
+                b.group.quaternion.copy(b.homeQuat).slerp(pourQuat, 1 - e4);
+                streamMesh.visible = false;
+                if (p4 >= 1) { b.state = 'return'; b.t = 0; }
+            } else if (b.state === 'return') {
+                b.t += dt;
+                var p5 = Math.min(1, b.t / 0.72), e5 = p5 * p5 * (3 - 2 * p5);
+                b.group.position.lerpVectors(b.pourPos, b.home, e5);
+                b.group.position.y += Math.sin(p5 * Math.PI) * 0.22;
+                b.group.quaternion.copy(b.homeQuat);
+                if (p5 >= 1) finishPour(b.key);
+            }
+            var active = b.state === 'idle' && !b.used;
+            b.hover += ((b.hoverTarget && active ? 1 : 0) - b.hover) * Math.min(1, dt * 12);
+            if (b.state === 'idle') {
+                b.group.position.y = b.home.y + b.hover * 0.09;
+                b.group.scale.setScalar(b.used ? 0.9 : 1 + b.hover * 0.07);
+                b.liquidMat.emissive.setHex(LIQ[b.key].color);
+                b.liquidMat.emissiveIntensity = b.hover * 0.55;
+            }
+        });
     }
 
     function updateButtons() {
         LORDER.forEach(function (k) {
             var b = $('#liq-' + k);
             if (b) b.classList.toggle('on', state.poured.indexOf(k) >= 0);
+            var bt = bottleByKey[k];
+            if (bt && bt.state === 'idle') setBottleUsed(bt, state.poured.indexOf(k) >= 0);
         });
         SORDER.forEach(function (k) {
             var b = $('#sol-' + k);
@@ -1388,16 +1586,33 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         makeSolidMesh(key);
         solidLabel.userData.setText(SOLID[key].name + ' ' + SOLID[key].d.toFixed(2));
         solidLabel.visible = true;
-        var topY = Math.max(layerTopY() + 1.4, 3.0);
-        solidGroup.position.set(0, topY, 0);
-        state.solidY = topY;
+        var from = new THREE.Vector3(0, 0.6, 2.45);
+        if (shelfItems[key]) {
+            shelfItems[key].getWorldPosition(from);
+            from.y += 0.32;
+        }
+        state.flyFrom = from;
+        state.flyT = 0;
+        state.solidPhase = 'lift';
         state.solidTarget = targetYForSolid();
+        solidGroup.position.copy(from);
+        solidGroup.rotation.y = 0;
+        solidLabel.position.set(from.x, from.y + 0.55, from.z);
         updatePanel();
         updateButtons();
     }
 
     /* ---------- 업데이트 ---------- */
     function update(dt, t) {
+        updateBottles(dt);
+        // 고체 시료 선반 호버(살짝 들기 + 확대)
+        SORDER.forEach(function (k) {
+            var it = shelfItems[k];
+            var want = (hoverSolid === k) ? 1 : 0;
+            it.userData.hover = (it.userData.hover || 0) + (want - (it.userData.hover || 0)) * Math.min(1, dt * 12);
+            it.position.y = 0.08 + it.userData.hover * 0.12;
+            it.scale.setScalar(1 + it.userData.hover * 0.1);
+        });
         // 액체 층 위치/높이
         var o = stackOrder();
         var yBase = CY.floor + 0.06;
@@ -1415,29 +1630,109 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
             lay.mesh.position.set(0, yBase + (i * LAYER_H) + hh / 2, 0);
             lay.cap.position.set(0, yBase + i * LAYER_H + hh + 0.002, 0);
             lay.cap.material.opacity = 0.42 * lay.h;
-            lay.label.position.set(-2.25, yBase + i * LAYER_H + LAYER_H * 0.5, 0.0);
+            lay.label.position.set(2.3, yBase + i * LAYER_H + LAYER_H * 0.5, 0.0);
             lay.label.material.opacity = Math.min(1, lay.h * 1.4);
         });
 
-        // 붓는 연출
-        if (state.stream > 0) {
-            state.stream -= dt;
-            var topLiquid = CY.floor + 0.06 + o.length * LAYER_H;
-            streamMesh.visible = state.stream > 0;
-            streamMesh.position.set(-0.35, topLiquid + 0.3, 0.15);
-            streamMesh.rotation.z = 0.28;
-            streamMesh.scale.y = 1.6;
-        }
-
-        // 고체 이동
+        // 고체 이동: 선반에서 집어 → 비커 위로 옮겨 → 떨어뜨린다
         if (state.solid) {
             state.solidTarget = targetYForSolid();
-            var bob = (verdict().cls === 'ok') ? Math.sin(t * 2.2) * 0.035 : 0;
-            state.solidY += (state.solidTarget - state.solidY) * Math.min(1, dt * 3.4);
-            solidGroup.position.y = state.solidY + bob;
-            solidGroup.rotation.y += dt * 0.25;
-            solidLabel.position.set(0, state.solidY + 0.55 + bob, 0);
+            var rimY = CY.floor + CY.h + 0.85;
+            if (state.solidPhase === 'lift' || state.solidPhase === 'carry' || state.solidPhase === 'drop') {
+                state.flyT += dt;
+                if (state.solidPhase === 'lift') {
+                    var fp = Math.min(1, state.flyT / 0.36), fe = fp * fp * (3 - 2 * fp);
+                    solidGroup.position.set(state.flyFrom.x, state.flyFrom.y + (rimY - state.flyFrom.y) * fe, state.flyFrom.z);
+                    if (fp >= 1) { state.solidPhase = 'carry'; state.flyT = 0; }
+                } else if (state.solidPhase === 'carry') {
+                    var cp = Math.min(1, state.flyT / 0.5), ce = cp * cp * (3 - 2 * cp);
+                    solidGroup.position.set(state.flyFrom.x * (1 - ce), rimY, state.flyFrom.z * (1 - ce));
+                    if (cp >= 1) { state.solidPhase = 'drop'; state.flyT = 0; state.solidY = rimY; }
+                } else {
+                    var dp = Math.min(1, state.flyT / 0.42), de = dp * dp;
+                    solidGroup.position.set(0, rimY + (state.solidTarget - rimY) * de, 0);
+                    state.solidY = solidGroup.position.y;
+                    if (dp >= 1) { state.solidPhase = 'float'; state.solidY = state.solidTarget; }
+                }
+                solidGroup.rotation.y += dt * 3.2;
+            } else {
+                state.solidPhase = 'float';
+                var bob = (verdict().cls === 'ok') ? Math.sin(t * 2.2) * 0.035 : 0;
+                state.solidY += (state.solidTarget - state.solidY) * Math.min(1, dt * 3.4);
+                solidGroup.position.set(0, state.solidY + bob, 0);
+                solidGroup.rotation.y += dt * 0.25;
+            }
+            solidLabel.position.set(solidGroup.position.x, solidGroup.position.y + 0.55, solidGroup.position.z);
         }
+    }
+
+    /* ---------- 3D 직접 조작 (시약병·시료 클릭 / 호버) ---------- */
+    var hoverSolid = null;
+    var downPt = { x: 0, y: 0, t: 0 };
+    var lastHoverAt = 0;
+
+    function pickRoots() {
+        var objs = [];
+        LORDER.forEach(function (k) {
+            var b = bottleByKey[k];
+            if (b && !b.used) objs.push(b.group);
+        });
+        SORDER.forEach(function (k) { objs.push(shelfItems[k]); });
+        return objs;
+    }
+
+    function pickRoot(ev) {
+        var hits = S.pick(pickRoots(), ev);
+        if (!hits.length) return null;
+        var o = hits[0].object;
+        while (o && !(o.userData && o.userData.pick)) o = o.parent;
+        return o || null;
+    }
+
+    function hideHover(el) {
+        hoverSolid = null;
+        bottles.forEach(function (b) { b.hoverTarget = false; });
+        if (el) el.classList.remove('hover-pick');
+    }
+
+    function initScenePointer() {
+        var el = S.renderer.domElement;
+        el.addEventListener('pointerdown', function (ev) {
+            downPt.x = ev.clientX; downPt.y = ev.clientY; downPt.t = Date.now();
+        }, { passive: true });
+
+        el.addEventListener('pointerup', function (ev) {
+            if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+            var moved = Math.abs(ev.clientX - downPt.x) + Math.abs(ev.clientY - downPt.y);
+            if (moved > 9 || Date.now() - downPt.t > 900) return;
+            var root = pickRoot(ev);
+            if (!root) return;
+            var ud = root.userData.pick;
+            if (ud.kind === 'liquid') {
+                pour(ud.key);
+            } else if (ud.kind === 'solid') {
+                selectSolid(ud.key);
+                S.toast(SOLID[ud.key].name + ' 시료를 집어 비커에 넣었어요');
+            }
+            hideHover(el);
+        });
+
+        el.addEventListener('pointermove', function (ev) {
+            if (ev.pointerType === 'touch') return;
+            var now = Date.now();
+            if (now - lastHoverAt < 55) return;
+            lastHoverAt = now;
+            var root = pickRoot(ev);
+            var ud = root ? root.userData.pick : null;
+            bottles.forEach(function (b) {
+                b.hoverTarget = !!(ud && ud.kind === 'liquid' && ud.key === b.key);
+            });
+            hoverSolid = (ud && ud.kind === 'solid') ? ud.key : null;
+            if (ud) el.classList.add('hover-pick');
+            else el.classList.remove('hover-pick');
+        });
+
+        el.addEventListener('pointerleave', function () { hideHover(el); });
     }
 
     /* ---------- 빌드 ---------- */
@@ -1469,20 +1764,12 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
                 });
                 sg.appendChild(b);
             });
-            // 3D 선반 클릭으로도 시료 선택
-            S.renderer.domElement.addEventListener('click', function (ev) {
-                var objs = SORDER.map(function (k) { return shelfItems[k]; });
-                var hits = S.pick(objs, ev);
-                if (!hits.length) return;
-                var n = hits[0].object;
-                while (n && !(n.userData && n.userData.solidKey)) n = n.parent;
-                if (!n) return;
-                selectSolid(n.userData.solidKey);
-                S.toast(SOLID[n.userData.solidKey].name + ' 시료를 비커에 넣었어요');
-            });
+            initScenePointer();
             $('#btn-empty').addEventListener('click', function () {
                 state.poured = [];
                 state.solid = null;
+                state.solidPhase = 'none';
+                resetBottles();
                 LORDER.forEach(function (k) { layers[k].h = 0; layers[k].mesh.visible = false; layers[k].cap.visible = false; layers[k].label.visible = false; });
                 if (solidMesh) { solidGroup.remove(solidMesh); solidMesh = null; }
                 solidLabel.visible = false;
@@ -1491,6 +1778,8 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
                 S.toast('비커를 비웠어요');
             });
             $('#btn-all').addEventListener('click', function () {
+                if (pourJob.busy) { pourJob.queued = []; }
+                resetBottles();
                 state.poured = ['glycerin', 'water', 'oil', 'ethanol'];
                 updatePanel(); updateButtons();
                 S.toast('4가지 액체를 모두 부었어요 · 밀도 순서대로 층이 생겨요');
@@ -1503,7 +1792,8 @@ body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !im
         reset: function () {
             state.poured = [];
             state.solid = null;
-            state.stream = 0;
+            state.solidPhase = 'none';
+            resetBottles();
             LORDER.forEach(function (k) {
                 layers[k].h = 0;
                 layers[k].mesh.visible = false;
