@@ -477,6 +477,12 @@ input,textarea{font:inherit}
 .cal-day.sat .n{color:var(--accent)}
 .cal-day.today .n{background:var(--accent);color:#fff;font-weight:700}
 .cal-day.sel{background:var(--chip);box-shadow:inset 0 0 0 1px var(--chip-edge)}
+.cal-day.hol .n{color:var(--bad)}
+.cal-day .dots i.sc{background:var(--ok)}
+.cal-ev.school{background:transparent;border-style:dashed}
+.cal-ev.school .cal-ev-main{cursor:default;padding-left:14px}
+.cal-tag{flex:0 0 auto;margin-right:12px;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.cal-tag.hol{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .cal-sel{margin:2px 0 0;font-size:13.5px;font-weight:700;color:var(--ink)}
 .cal-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:172px;overflow-y:auto;scrollbar-width:thin}
 .cal-ev{display:flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--chip-edge);border-radius:18px;padding:0 6px 0 0}
@@ -1715,42 +1721,77 @@ input,textarea{font:inherit}
     return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
   }
 
+  /* 학사일정 · 공휴일 (Worker가 나이스·공공데이터에서 가져와 캐시한 값을 연도별로 받습니다) */
+  var schoolCache = {};
+  function loadSchoolYear(y){
+    if(!SYNC_URL || schoolCache[y] !== undefined) return;
+    schoolCache[y] = null;
+    fetch(SYNC_URL + '/school-calendar?year=' + y, { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        schoolCache[y] = (d && Array.isArray(d.events)) ? d.events : [];
+        renderCalendar();
+      })
+      .catch(function(){ delete schoolCache[y]; });
+  }
+  function schoolEventsByDate(){
+    var out = {};
+    Object.keys(schoolCache).forEach(function(y){
+      (schoolCache[y] || []).forEach(function(ev){ (out[ev.date] = out[ev.date] || []).push(ev); });
+    });
+    return out;
+  }
+
   function renderCalendar(){
     if(!calGrid) return;
+    loadSchoolYear(calView.y);
     calTitle.textContent = calView.y + '년 ' + (calView.m + 1) + '월';
     var byDate = {};
     state.events.forEach(function(ev){ (byDate[ev.date] = byDate[ev.date] || []).push(ev); });
+    var school = schoolEventsByDate();
     var startDow = new Date(calView.y, calView.m, 1).getDay();
     var todayKey = ymd(new Date());
     var html = '';
     for(var i = 0; i < 42; i++){
       var dt = new Date(calView.y, calView.m, 1 - startDow + i);
       var key = ymd(dt);
-      var evs = byDate[key] || [];
+      var own = byDate[key] || [];
+      var sc = school[key] || [];
+      var isHol = sc.some(function(ev){ return ev.kind === 'holiday'; });
       var cls = 'cal-day';
       if(dt.getMonth() !== calView.m) cls += ' out';
       if(key === todayKey) cls += ' today';
       if(key === calSel) cls += ' sel';
-      if(dt.getDay() === 0) cls += ' sun';
+      if(dt.getDay() === 0 || isHol) cls += ' sun';
       if(dt.getDay() === 6) cls += ' sat';
+      if(isHol) cls += ' hol';
       var dots = '';
-      for(var k = 0; k < Math.min(3, evs.length); k++) dots += '<i></i>';
-      html += '<button class="' + cls + '" type="button" data-date="' + key + '" aria-label="' + (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 일정 ' + evs.length + '개">'
+      var n = 0;
+      for(var k = 0; k < own.length && n < 3; k++, n++) dots += '<i></i>';
+      for(var j = 0; j < sc.length && n < 3; j++, n++) if(sc[j].kind === 'school') dots += '<i class="sc"></i>';
+      var total = own.length + sc.length;
+      html += '<button class="' + cls + '" type="button" data-date="' + key + '" aria-label="' + (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 일정 ' + total + '개">'
         + '<span class="n">' + dt.getDate() + '</span><span class="dots">' + dots + '</span></button>';
     }
     calGrid.innerHTML = html;
 
     var sel = parseYmd(calSel);
     calSelLabel.textContent = (sel.getMonth() + 1) + '월 ' + sel.getDate() + '일 (' + WEEK_FULL[sel.getDay()] + ')';
-    var list = byDate[calSel] || [];
-    calList.innerHTML = list.length ? list.map(function(ev){
+    var schoolItems = (school[calSel] || []).map(function(ev){
+      return '<li class="cal-ev school">'
+        + '<div class="cal-ev-main"><span class="cal-ev-t">' + escapeHTML(ev.title) + '</span></div>'
+        + '<span class="cal-tag' + (ev.kind === 'holiday' ? ' hol' : '') + '">' + (ev.kind === 'holiday' ? '공휴일' : '학교') + '</span></li>';
+    });
+    var ownItems = (byDate[calSel] || []).map(function(ev){
       return '<li class="cal-ev' + (ev.id === calEditId ? ' editing' : '') + '" data-id="' + escapeHTML(ev.id) + '">'
         + '<button class="cal-ev-main" type="button" data-act="edit">'
         + '<span class="cal-ev-t">' + escapeHTML(ev.title) + '</span>'
         + (ev.memo ? '<span class="cal-ev-m">' + escapeHTML(ev.memo) + '</span>' : '')
         + '</button>'
         + '<button class="del" type="button" data-act="del" aria-label="일정 삭제">' + ICON_X + '</button></li>';
-    }).join('') : '<li class="empty-note">일정이 없어요</li>';
+    });
+    var items = schoolItems.concat(ownItems);
+    calList.innerHTML = items.length ? items.join('') : '<li class="empty-note">일정이 없어요</li>';
   }
 
   function resetCalForm(){

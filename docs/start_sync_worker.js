@@ -12,6 +12,7 @@
        ALLOW_ORIGIN (선택) = https://chaneww.github.io
 
    ■ 엔드포인트
+     GET  /school-calendar?year=2026  학교 학사일정 · 공휴일 (공개, 연도별 캐시)
      GET  /ping              상태 확인
      POST /auth  {pin}       PIN 확인 → {token}  (실패 10회/10분 제한)
      GET  /state             저장된 상태 읽기  (헤더 X-Start-Token)
@@ -71,6 +72,75 @@ function sanitizeState(s) {
     .map((e) => ({ id: str(e && e.id, 40), date: str(e && e.date, 10), title: str(e && e.title, 60), memo: str(e && e.memo, 1000) }))
     .filter((e) => e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
   return { updatedAt: Number(s.updatedAt) || 0, widgets, todos, events };
+}
+
+/* ── 학교 학사일정 (나이스 오픈API) · 공휴일 (공공데이터포털 특일정보) ──
+   - 비밀: NEIS_KEY (나이스 인증키), HOLIDAY_KEY (공공데이터포털 특일정보 일반 인증키, 디코딩 키)
+   - 학교 코드는 이름·주소로 자동 조회 후 KV에 저장합니다.
+   - 결과는 연도별로 12시간 KV에 캐시해 모든 기기가 같은 내용을 봅니다. */
+const SCHOOL = { name: '문산중학교', region: '경상남도', town: '진주' };
+
+async function fetchJSON(url) {
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+const isoDate = (ymd) => String(ymd).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+
+async function schoolCode(env) {
+  const saved = await env.START_KV.get('school:code', 'json');
+  if (saved) return saved;
+  const url = 'https://open.neis.go.kr/hub/schoolInfo?KEY=' + encodeURIComponent(env.NEIS_KEY)
+    + '&Type=json&pIndex=1&pSize=30&SCHUL_NM=' + encodeURIComponent(SCHOOL.name);
+  const j = await fetchJSON(url);
+  const rows = (j && j.schoolInfo && j.schoolInfo[1] && j.schoolInfo[1].row) || [];
+  const hit = rows.find((r) => r.SCHUL_NM === SCHOOL.name
+    && String(r.ORG_RDNMA || '').includes(SCHOOL.town)
+    && String(r.ATPT_OFCDC_SC_NM || '').includes(SCHOOL.region));
+  if (!hit) return null;
+  const code = { office: hit.ATPT_OFCDC_SC_CODE, school: hit.SD_SCHUL_CODE };
+  await env.START_KV.put('school:code', JSON.stringify(code));
+  return code;
+}
+
+async function schoolEvents(env, code, year) {
+  const url = 'https://open.neis.go.kr/hub/SchoolSchedule?KEY=' + encodeURIComponent(env.NEIS_KEY)
+    + '&Type=json&pIndex=1&pSize=400&ATPT_OFCDC_SC_CODE=' + encodeURIComponent(code.office)
+    + '&SD_SCHUL_CODE=' + encodeURIComponent(code.school)
+    + '&AA_FROM_YMD=' + year + '0101&AA_TO_YMD=' + year + '1231';
+  const j = await fetchJSON(url);
+  const rows = (j && j.SchoolSchedule && j.SchoolSchedule[1] && j.SchoolSchedule[1].row) || [];
+  return rows.map((r, i) => ({
+    id: 'sch-' + r.AA_YMD + '-' + i,
+    date: isoDate(r.AA_YMD),
+    title: String(r.EVENT_NM || '').slice(0, 60),
+    kind: 'school',
+  })).filter((e) => e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
+}
+
+async function holidays(env, year) {
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const mm = String(m).padStart(2, '0');
+    const url = 'https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo'
+      + '?ServiceKey=' + encodeURIComponent(env.HOLIDAY_KEY)
+      + '&solYear=' + year + '&solMonth=' + mm + '&_type=json&numOfRows=50';
+    const j = await fetchJSON(url);
+    let items = j && j.response && j.response.body && j.response.body.items;
+    items = items && items.item;
+    if (!items) continue;
+    if (!Array.isArray(items)) items = [items];
+    for (const it of items) {
+      if (String(it.isHoliday) !== 'Y') continue;
+      out.push({
+        id: 'hol-' + it.locdate,
+        date: isoDate(String(it.locdate)),
+        title: String(it.dateName || '공휴일').slice(0, 60),
+        kind: 'holiday',
+      });
+    }
+  }
+  return out;
 }
 
 export default {
@@ -135,6 +205,34 @@ export default {
           return reply({ ok: true, updatedAt: clean.updatedAt });
         }
         return reply({ error: 'method_not_allowed' }, 405);
+      }
+
+      if (path === '/school-calendar' && request.method === 'GET') {
+        const year = String(url.searchParams.get('year') || new Date().getFullYear());
+        if (!/^\d{4}$/.test(year)) return reply({ error: 'bad_year' }, 400);
+        const cacheKey = 'cal:' + year;
+        const cached = await env.START_KV.get(cacheKey, 'json');
+        if (cached) return reply(cached);
+        const out = { year: Number(year), events: [], notes: [] };
+        if (env.NEIS_KEY) {
+          try {
+            const code = await schoolCode(env);
+            if (code) out.events.push(...(await schoolEvents(env, code, year)));
+            else out.notes.push('school_not_found');
+          } catch (e) { out.notes.push('neis_error'); }
+        } else {
+          out.notes.push('neis_key_unset');
+        }
+        if (env.HOLIDAY_KEY) {
+          try { out.events.push(...(await holidays(env, year))); }
+          catch (e) { out.notes.push('holiday_error'); }
+        } else {
+          out.notes.push('holiday_key_unset');
+        }
+        if (out.events.length) {
+          await env.START_KV.put(cacheKey, JSON.stringify(out), { expirationTtl: 60 * 60 * 12 });
+        }
+        return reply(out);
       }
 
       return reply({ error: 'not_found' }, 404);
