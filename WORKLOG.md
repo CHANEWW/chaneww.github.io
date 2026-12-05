@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:08 · 7729769 · 박찬우
+가상실험: 볼록 렌즈 — 물체 화살표 직접 드래그로 물체 거리 a 변경(슬라이더·상 거리·배율 동기화)
+- `labs/physics/light/convexlens.html`
+
 ### 2026-12-06 08:07 · 02f57ba · 박찬우
 가상실험: 케플러 행성·달의 위상 달 직접 드래그 조작(궤도 위 위치·위상 실시간 갱신)
 - `labs/earthscience/space/kepler.html`
@@ -340,10 +344,3 @@ i18n_webapp3: 사전 문법 오류(쉼표 누락) 수정
 3종 웹앱: 생성 문항·학생 답은 번역 대상에서 제외(data-svl-skip)
 - `class/photo_quiz.html`
 - `class/picture_note.html`
-
-### 2026-12-04 16:20 · be4f7b2 · CHANEWW
-3종 웹앱: 모바일 상단바·수식 간격 수정, 퀴즈 학생 이름 입력 화면 표시
-- `class/concept_board_3d.html`
-- `class/photo_quiz.html`
-- `class/picture_note.html`
-- `docs/picture_box_worker.js`
