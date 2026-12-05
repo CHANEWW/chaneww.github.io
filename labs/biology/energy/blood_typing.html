@@ -16,6 +16,7 @@
 <script src="../../common/lib/three.min.js"></script>
 <script src="../../common/lib/OrbitControls.js"></script>
     <script src="../../common/realism.js"></script>
+<script src="../../common/reagent-fx.js"></script>
 <style>
 
 @font-face {
@@ -913,6 +914,8 @@ window.SVL = (function () {
     function newSample() {
         var r = Math.random();
         state.type = r < 0.28 ? 'A' : r < 0.56 ? 'B' : r < 0.8 ? 'AB' : 'O';
+        stopSerumDroppers();
+        sampleId++;
         state.serumA = null; state.serumB = null;
         state.answered = false;
         resetSpot(spotA); resetSpot(spotB);
@@ -931,7 +934,7 @@ window.SVL = (function () {
             spot.cells[i].mesh.position.x = spot.cells[i].hx;
             spot.cells[i].mesh.position.z = spot.cells[i].hz;
         }
-        spot.drop.material.color.setHex(0xb52b22);
+        SVLReagent.tweenColor(spot.drop.material, 0xb52b22, 0);   // 진행 중인 색 변화도 함께 멈춤
         spot.agglut = false;
     }
 
@@ -947,29 +950,55 @@ window.SVL = (function () {
             spot.cells[i].tx = g[0] + (Math.random() - 0.5) * 0.1;
             spot.cells[i].tz = g[1] + (Math.random() - 0.5) * 0.1;
         }
-        spot.drop.material.color.setHex(0x8b1a12);
+        SVLReagent.tweenColor(spot.drop.material, 0x8b1a12, 1800);   // 응집되며 서서히 진해짐
     }
 
     function dropSerum(which) {
         if (state.mode !== 'typing' || state.answered) return;
         if (which === 'A' && state.serumA !== null) return;
         if (which === 'B' && state.serumB !== null) return;
-        var mesh = which === 'A' ? dropMeshA : dropMeshB;
+        if (serumBusy[which]) return;            // 스포이트가 움직이는 동안 중복 클릭 방지
         var from = which === 'A' ? bottleA : bottleB;
         var spot = which === 'A' ? spotA : spotB;
+        var color = which === 'A' ? 0x3b82f6 : 0xf59e0b;
         var target = new THREE.Vector3();
         spot.group.getWorldPosition(target);
-        var start = new THREE.Vector3();
-        from.getWorldPosition(start);
-        start.y += 1.0;
+        groupType.worldToLocal(target);
+        var bottlePos = from.position;           // groupType 로컬 좌표
 
-        var anim = { t: 0, t0: performance.now(), mesh: mesh, start: start, end: target, which: which };
-        mesh.visible = true;
-        mesh.position.copy(start);
-        dropAnims.push(anim);
-        S.setHint(which === 'A' ? '🧪 항A 혈청을 떨어뜨립니다…' : '🧪 항B 혈청을 떨어뜨립니다…', true);
+        serumBusy[which] = true;
+        var sid = sampleId;
+        S.setHint(which === 'A' ? '🧪 스포이트로 항A 혈청을 빨아올립니다…' : '🧪 스포이트로 항B 혈청을 빨아올립니다…', true);
+        serumDroppers[which] = SVLReagent.dropper({
+            parent: groupType,
+            color: color,
+            pickup: { x: bottlePos.x, y: 1.35, z: bottlePos.z },
+            target: { x: target.x, z: target.z },
+            surfaceY: target.y + 0.03,
+            hoverY: target.y + 0.42,
+            from: { x: bottlePos.x + (which === 'A' ? -0.9 : 0.9), y: 2.6, z: bottlePos.z + 0.3 },
+            count: 2,
+            scale: 0.24,
+            dropRadius: 0.06,
+            rippleRadius: 0.42,
+            onDrop: function (i, n) {
+                if (i === 0) S.setHint('💧 혈청이 혈액 방울에 섞입니다…', true);
+                if (i === n - 1) setTimeout(function () {          // 섞이고 잠시 뒤 응집 판정
+                    if (sid === sampleId && state.mode === 'typing') finishSerum(which);
+                }, 650);
+            },
+            onDone: function () { serumBusy[which] = false; serumDroppers[which] = null; }
+        });
     }
-    var dropAnims = [];
+    var sampleId = 0;
+    var serumBusy = { A: false, B: false };
+    var serumDroppers = { A: null, B: null };
+    function stopSerumDroppers() {
+        ['A', 'B'].forEach(function (k) {
+            if (serumDroppers[k]) { serumDroppers[k].cancel(); serumDroppers[k] = null; }
+            serumBusy[k] = false;
+        });
+    }
 
     function finishSerum(which) {
         var hasA = (state.type === 'A' || state.type === 'AB');
@@ -1027,6 +1056,7 @@ window.SVL = (function () {
         $('dl3').textContent = m === 'blood' ? '혈장' : '정답률';
         $('dv3').textContent = m === 'blood' ? '55 %' : (state.tries ? Math.round(state.correct / state.tries * 100) + ' %' : '—');
         if (m === 'blood') {
+            stopSerumDroppers();
             S.setHint('🩸 원심분리관과 혈관에서 혈액 성분을 관찰하세요.', false);
         } else {
             S.setHint('🧪 슬라이드에 미지의 혈액이 있습니다. 항A·항B 혈청을 떨어뜨려 응집 반응을 확인하세요.', false);
@@ -1322,20 +1352,6 @@ window.SVL = (function () {
                 buffyLayer.material.emissive = new THREE.Color((state.comp === 'wbc' || state.comp === 'plt') && state.spin > 0.9 ? 0x333333 : 0x000000);
                 if (state.comp === 'pla') plasmaMat.emissive = new THREE.Color(0x554400);
                 else plasmaMat.emissive = new THREE.Color(0x000000);
-            }
-        }
-
-        /* 혈청 방울 */
-        for (var d = dropAnims.length - 1; d >= 0; d--) {
-            var an = dropAnims[d];
-            an.t = (performance.now() - an.t0) / 1000;
-            var k2 = Math.min(1, an.t / 0.85);
-            an.mesh.position.lerpVectors(an.start, an.end, k2);
-            an.mesh.position.y += Math.sin(Math.PI * k2) * 0.35;
-            if (k2 >= 1) {
-                an.mesh.visible = false;
-                dropAnims.splice(d, 1);
-                finishSerum(an.which);
             }
         }
 

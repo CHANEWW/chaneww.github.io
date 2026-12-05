@@ -22,6 +22,7 @@ var PRECACHE = [
     '/labs/common/lib/three.min.js',
     '/labs/common/lib/OrbitControls.js',
     '/labs/common/particle-fx.js',
+    '/labs/common/reagent-fx.js',
     '/labs/common/realism.js',
     '/labs/common/ui-layout.css',
     '/labs/common/ui-layout.js',

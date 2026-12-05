@@ -4277,5 +4277,12 @@ Object.assign(window.SVL_I18N_DICT, {
   "쇠구슬": ["Steel ball", "鉄球", "钢球", "Bola de acero"],
   "고무": ["Rubber", "ゴム", "橡胶", "Goma"],
   "포도": ["Grape", "ぶどう", "葡萄", "Uva"],
-  "메스실린더": ["Graduated cylinder", "メスシリンダー", "量筒", "Probeta"]
+  "메스실린더": ["Graduated cylinder", "メスシリンダー", "量筒", "Probeta"],
+  "🧪 스포이트로 BTB 용액을 두 방울 떨어뜨립니다…": ["🧪 Dropping two drops of BTB solution…", "🧪 スポイトでBTB溶液を2滴落とします…", "🧪 用滴管滴入两滴BTB溶液…", "🧪 Echando dos gotas de solución de BTB…"],
+  "🧪 스포이트로 페놀프탈레인 용액을 두 방울 떨어뜨립니다…": ["🧪 Dropping two drops of phenolphthalein solution…", "🧪 スポイトでフェノールフタレイン溶液を2滴落とします…", "🧪 用滴管滴入两滴酚酞溶液…", "🧪 Echando dos gotas de solución de fenolftaleína…"],
+  "🎨 BTB 용액을 넣었어요. 이제 NaOH를 떨어뜨려 색 변화를 관찰해 보세요.": ["🎨 BTB solution added. Now drop in NaOH and watch the colour change.", "🎨 BTB溶液を入れました。NaOHを落として色の変化を観察しましょう。", "🎨 已加入BTB溶液。现在滴入NaOH，观察颜色变化。", "🎨 Solución de BTB añadida. Ahora echa NaOH y observa el cambio de color."],
+  "🎨 페놀프탈레인 용액을 넣었어요. 이제 NaOH를 떨어뜨려 색 변화를 관찰해 보세요.": ["🎨 Phenolphthalein added. Now drop in NaOH and watch the colour change.", "🎨 フェノールフタレイン溶液を入れました。NaOHを落として色の変化を観察しましょう。", "🎨 已加入酚酞溶液。现在滴入NaOH，观察颜色变化。", "🎨 Fenolftaleína añadida. Ahora echa NaOH y observa el cambio de color."],
+  "🧪 스포이트로 항A 혈청을 빨아올립니다…": ["🧪 Drawing up anti-A serum with the dropper…", "🧪 スポイトで抗A血清を吸い上げます…", "🧪 用滴管吸取抗A血清…", "🧪 Aspirando suero anti-A con el cuentagotas…"],
+  "🧪 스포이트로 항B 혈청을 빨아올립니다…": ["🧪 Drawing up anti-B serum with the dropper…", "🧪 スポイトで抗B血清を吸い上げます…", "🧪 用滴管吸取抗B血清…", "🧪 Aspirando suero anti-B con el cuentagotas…"],
+  "💧 혈청이 혈액 방울에 섞입니다…": ["💧 The serum mixes into the blood drop…", "💧 血清が血液の滴に混ざります…", "💧 血清与血滴混合…", "💧 El suero se mezcla con la gota de sangre…"]
 });

@@ -18,6 +18,7 @@
 <script>if(!window.THREE){document.write('<scr'+'ipt src="../../common/lib/three.min.js"><\/scr'+'ipt>');}</script>
 <script src="../../common/lib/OrbitControls.js"></script>
     <script src="../../common/realism.js"></script>
+<script src="../../common/reagent-fx.js"></script>
 <script>if(!(window.THREE&&THREE.OrbitControls)){document.write('<scr'+'ipt src="../../common/lib/OrbitControls.js"><\/scr'+'ipt>');}</script>
 <link rel="stylesheet" href="../../common/ui-layout.css">
 <link rel="stylesheet" href="../../common/qr-modal.css">
@@ -699,7 +700,13 @@ var beakerWater, precipCloud, sediment;
   g.add(bulb);
   scene.add(g);
   window.__pipette = pip;
+  window.__pipetteBulb = bulb;
+  window.__beakerLbl = lbl;
 })();
+/* 스포이트 연출 중에는 고정 피펫·라벨을 숨겨 겹침을 막는다 */
+function setBeakerProps(visible) {
+  [window.__pipette, window.__pipetteBulb, window.__beakerLbl].forEach(function (o) { if (o) o.visible = visible; });
+}
 
 /* 밀도 수조 + 전자저울 */
 var tankWater, scalePanel;
@@ -889,6 +896,30 @@ function startJob() {
     from: home.clone(), to: target, hover: hover,
     phase: 'go', recorded: false
   };
+  /* pH 지시약 · 앙금 검사: 스포이트가 시약을 떨어뜨린 '뒤에' 색·앙금이 변한다 */
+  if (t === 'ph' || t === 'precip') {
+    var myJob = job;
+    var rcol = t === 'ph' ? 0x14b8a6 : 0xcbd5e1;
+    myJob.needDrop = true; myJob.dropLanded = false; myJob.dropDone = false;
+    setBeakerProps(false);
+    myJob.dropper = SVLReagent.dropper({
+      parent: scene,
+      color: rcol,
+      target: { x: STATION.beaker.x - 0.32, z: STATION.beaker.z + 0.12 },
+      surfaceY: 1.02,
+      hoverY: 1.75,
+      from: { x: STATION.beaker.x - 1.4, y: 2.8, z: STATION.beaker.z + 0.5 },
+      count: 2,
+      scale: 0.34,
+      dropRadius: 0.05,
+      rippleRadius: 0.3,
+      onDrop: function (i, n, p) {
+        SVLReagent.plume(scene, p.x, p.y, p.z, rcol, 0.45, 1400);
+        if (i === 0) myJob.dropLanded = true;
+      },
+      onDone: function () { myJob.dropDone = true; }
+    });
+  }
   cube.position.copy(home);
   cube.position.y = 0.34;
   cube.visible = true;
@@ -969,6 +1000,7 @@ function finishJob() {
   window.__rlt = setTimeout(function () { RESULT_LABEL.hide(); }, 2800);
   cube.visible = false;
   job = null;
+  setBeakerProps(true);
   state.busy = false;
   $$('.test-btn').forEach(function (b) { b.disabled = false; });
   $('#btn-run').textContent = '▶ 검사 실행';
@@ -1095,14 +1127,14 @@ function updateJob(dt) {
         cube.scale.setScalar(1);
       }
     } else if (job.test === 'ph') {
-      if (et < 0.9 && Math.random() < 0.55) spawnDrops(1, new THREE.Vector3(STATION.beaker.x + 0.18, 1.9, STATION.beaker.z + 0.05), 0x59d98b);
-      var c2 = new THREE.Color(sub.phColor);
-      beakerWater.material.color.lerp(c2, Math.min(1, dt * 1.8));
-      beakerWater.material.opacity = Math.min(0.84, beakerWater.material.opacity + dt * 0.25);
+      if (job.dropLanded) {          // 지시약 방울이 닿은 뒤부터 서서히 변색
+        var c2 = new THREE.Color(sub.phColor);
+        beakerWater.material.color.lerp(c2, Math.min(1, dt * 1.1));
+        beakerWater.material.opacity = Math.min(0.84, beakerWater.material.opacity + dt * 0.25);
+      }
     } else if (job.test === 'precip') {
-      if (et < 1.1 && Math.random() < 0.6) spawnDrops(1, new THREE.Vector3(STATION.beaker.x + 0.18, 1.9, STATION.beaker.z + 0.05), 0xbfe3ff);
       var res = sub.soluble ? sub.precip[state.reagent] : 'none';
-      if (res !== 'none') {
+      if (res !== 'none' && job.dropLanded) {
         var pc = PRECIP_COLOR[res];
         precipCloud.visible = true;
         precipCloud.material.color.setHex(pc);
@@ -1130,6 +1162,11 @@ function updateJob(dt) {
       cube.position.y = job.hover.y + (0.34 - job.hover.y) * easeInOut(b3);
       cube.scale.setScalar(1);
     } else {
+      /* 스포이트 연출·색 변화가 끝날 때까지 기다린 뒤 마무리 */
+      if (job.needDrop && !(job.dropDone && et > 2.6 + 1.2)) {
+        cube.position.copy(job.from); cube.position.y = 0.34; cube.scale.setScalar(1);
+        return;
+      }
       finishJob();
     }
   }
@@ -1248,6 +1285,8 @@ function resetAll() {
   state.sel = 0;
   state.busy = false;
   state.solved = false;
+  if (job && job.dropper) job.dropper.cancel();
+  setBeakerProps(true);
   job = null;
   cube.visible = false;
   dishGroups.forEach(function (g, i) { g.userData.ring.material.opacity = 0; });

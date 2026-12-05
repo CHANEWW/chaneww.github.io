@@ -17,6 +17,7 @@
     <script src="../../common/lib/OrbitControls.js"></script>
     <script src="../../common/realism.js"></script>
     <script src="../../common/particle-fx.js"></script>
+    <script src="../../common/reagent-fx.js"></script>
     <style>
         @font-face {
             font-family: 'SeoulNamsan';
@@ -1165,7 +1166,8 @@
                     $('valAcidity').style.color = '#f43f5e';
                 }
             }
-            solMat.color.setHex(col);
+            /* 즉시 바꾸지 않고 천천히 번지듯 바꾼다 */
+            SVLReagent.tweenColor(solMat, col, 1300);
         }
 
         /* ---------- 방울 투입 및 반응 단계별 애니메이션 ---------- */
@@ -1205,6 +1207,10 @@
         }
 
         function onDropLand(fast) {
+            // 수면 물결 + 용액 속으로 번지는 NaOH 구름
+            SVLReagent.ripple(labGroup, 0, 0.35, 0, 1.3, 0x93c5fd);
+            SVLReagent.plume(labGroup, 0, 0.35, 0, 0x7dd3fc, 1.7, fast ? 900 : 1600);
+
             // Na+ 생성 (수면 아래로 서서히 침투)
             const naP = createIonMesh('Na', new THREE.Vector3((Math.random() - 0.5) * 0.8, -0.3, (Math.random() - 0.5) * 0.8));
             naP.vy = -0.012 - Math.random() * 0.008;
@@ -1382,22 +1388,57 @@
         $('closeIndicator').addEventListener('click', () => togglePanel(panelIndicator));
 
         /* ---------- 지시약 선택 ---------- */
-        $('btnBtb').addEventListener('click', () => {
-            state.indicator = 'btb';
-            $('btnBtb').classList.add('active');
-            $('btnPhenol').classList.remove('active');
-            updateIndicatorColor();
-        });
+        /* 지시약 병의 색(병 속 용액 색) — 용액 색과는 별개 */
+        const INDICATOR_BOTTLE = { btb: 0x0d9488, phenol: 0xcbd5e1 };
+        /* 안내 문구는 번역 사전(i18n.js)에 같은 글자로 등록되어 있어야 하므로 고정 문자열로 둔다 */
+        const INDICATOR_MSG = {
+            btb: {
+                start: '🧪 스포이트로 BTB 용액을 두 방울 떨어뜨립니다…',
+                done: '🎨 BTB 용액을 넣었어요. 이제 NaOH를 떨어뜨려 색 변화를 관찰해 보세요.'
+            },
+            phenol: {
+                start: '🧪 스포이트로 페놀프탈레인 용액을 두 방울 떨어뜨립니다…',
+                done: '🎨 페놀프탈레인 용액을 넣었어요. 이제 NaOH를 떨어뜨려 색 변화를 관찰해 보세요.'
+            }
+        };
+        let indDropper = null;
 
-        $('btnPhenol').addEventListener('click', () => {
-            state.indicator = 'phenol';
-            $('btnPhenol').classList.add('active');
-            $('btnBtb').classList.remove('active');
-            updateIndicatorColor();
-        });
+        function addIndicator(kind) {
+            if (state.indicator === kind && !indDropper) return;
+            if (indDropper) { indDropper.cancel(); indDropper = null; }
+            $('btnBtb').classList.toggle('active', kind === 'btb');
+            $('btnPhenol').classList.toggle('active', kind === 'phenol');
+            $('centerTooltip').textContent = INDICATOR_MSG[kind].start;
+            indDropper = SVLReagent.dropper({
+                parent: labGroup,
+                color: INDICATOR_BOTTLE[kind],
+                target: { x: 1.7, z: 0.8 },
+                surfaceY: 0.35,
+                hoverY: 2.2,
+                count: 2,
+                scale: 0.85,
+                dropRadius: 0.13,
+                rippleRadius: 0.9,
+                onDrop: (i, n, pos) => {
+                    SVLReagent.plume(labGroup, pos.x, pos.y, pos.z, INDICATOR_BOTTLE[kind], 1.4, 1500);
+                    if (i === 0) {          // 첫 방울이 닿으면 용액 색이 서서히 변하기 시작
+                        state.indicator = kind;
+                        updateIndicatorColor();
+                    }
+                },
+                onDone: () => {
+                    indDropper = null;
+                    $('centerTooltip').textContent = INDICATOR_MSG[kind].done;
+                }
+            });
+        }
+
+        $('btnBtb').addEventListener('click', () => addIndicator('btb'));
+        $('btnPhenol').addEventListener('click', () => addIndicator('phenol'));
 
         /* ---------- 초기화 & 시점정렬 ---------- */
         $('btnReset').addEventListener('click', () => {
+            if (indDropper) { indDropper.cancel(); indDropper = null; }
             state.naohDrops = 0;
             state.indicator = 'btb';
             $('btnBtb').classList.add('active');
