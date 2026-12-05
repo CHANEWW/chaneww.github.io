@@ -180,6 +180,16 @@
         host.insertBefore(b, host.firstChild);
         apply();
     }
+    /* 조절 패널은 i18n 의 글자 자동 맞춤(옆 칸 폭만큼 max-width 를 줄임) 대상에서 뺀다.
+       (convexlens 에서 패널이 52px 로 눌려 글자가 세로로 쌓이던 문제) */
+    function exemptPanels() {
+        panels().forEach(function (p) {
+            p.setAttribute('data-svl-nofit', '');
+            if (p.style.getPropertyValue('max-width')) p.style.removeProperty('max-width');
+        });
+    }
+    exemptPanels();
+    window.addEventListener('load', function () { exemptPanels(); setTimeout(exemptPanels, 600); setTimeout(exemptPanels, 1800); });
     function setupExtras() { try { setupTips(); } catch (e) {} try { setupTV(); } catch (e) {} }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupExtras);
     else setupExtras();
