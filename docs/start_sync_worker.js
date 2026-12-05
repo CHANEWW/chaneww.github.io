@@ -14,6 +14,8 @@
    ■ 엔드포인트
      GET  /timetable?grade=1&class=2   오늘의 시간표 (나이스, 6시간 캐시)
      GET  /news                         교육 뉴스 헤드라인 (30분 캐시)
+     GET  /science-history?date=1205    오늘의 과학사 (한국어 위키백과 'M월 D일' 사건, 하루 캐시)
+     GET  /activity  (별칭 /repo-activity)  저장소 주간 커밋 활동 (GitHub, 6시간 캐시)
      GET  /school-calendar?year=2026  학교 학사일정 · 공휴일 (공개, 연도별 캐시)
                                      · HOLIDAY_KEY가 없으면 date.nager.at 무료 공휴일 API로 대체
      GET  /ping              상태 확인
@@ -200,51 +202,120 @@ function rssPick(block, tag) {
   return m ? m[1].trim() : '';
 }
 function xmlDecode(s) {
-  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+  return s.replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCharCode(Number(d)))
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 }
-async function news() {
-  const feed = 'https://news.google.com/rss/search?q=' + encodeURIComponent('교육 학교 과학교육')
-    + '&hl=ko&gl=KR&ceid=KR:ko';
-  const res = await fetch(feed);
-  if (!res.ok) throw new Error('HTTP ' + res.status);
+/* 교육 뉴스: 구글 뉴스 RSS가 데이터센터 IP에서 503을 돌려주는 경우가 있어(2026-12-05 실측)
+   여러 무료 피드를 차례로 시도하고, 검색 피드가 아닐 때는 교육 키워드로 걸러 냅니다. */
+const NEWS_KEY = /교육|학교|학생|교사|교원|수업|입시|수능|대학|급식|방학|과학|SW|AI|인공지능/;
+function newsFeeds() {
+  const q = encodeURIComponent('교육 학교 과학교육');
+  return [
+    { name: 'google', url: 'https://news.google.com/rss/search?q=' + q + '&hl=ko&gl=KR&ceid=KR:ko', filter: false },
+    { name: 'google-edu', url: 'https://news.google.com/rss/headlines/section/topic/EDUCATION?hl=ko&gl=KR&ceid=KR:ko', filter: false },
+    { name: 'bing', url: 'https://www.bing.com/news/search?q=' + q + '&format=RSS&setlang=ko&cc=KR', filter: false },
+    { name: 'yonhap', url: 'https://www.yna.co.kr/rss/news.xml', filter: true },
+    { name: 'khan', url: 'https://www.khan.co.kr/rss/rssdata/total_news.xml', filter: true },
+  ];
+}
+async function readFeed(feed) {
+  const res = await fetch(feed.url, {
+    headers: { 'User-Agent': NEWS_UA, Accept: 'application/rss+xml, application/xml;q=0.9, */*;q=0.8' },
+  });
+  if (!res.ok) throw new Error(feed.name + ' HTTP ' + res.status);
   const xml = await res.text();
   const out = [];
   const re = /<item>([\s\S]*?)<\/item>/g;
   let m;
   while ((m = re.exec(xml)) && out.length < 8) {
     const title = xmlDecode(rssPick(m[1], 'title'));
-    const link = rssPick(m[1], 'link');
+    let link = xmlDecode(rssPick(m[1], 'link'));
+    if (/bing\.com\/news\/apiclick/.test(link)) {      // Bing은 리다이렉트 주소를 주므로 원문 링크로 바꿉니다.
+      const u = link.match(/[?&]url=([^&]+)/);
+      if (u) { try { link = decodeURIComponent(u[1]); } catch (e) { /* 그대로 둡니다 */ } }
+    }
     if (!title || !/^https?:\/\//.test(link)) continue;
+    if (feed.filter && !NEWS_KEY.test(title)) continue;
     out.push({ title: title.slice(0, 120), link, date: rssPick(m[1], 'pubDate').slice(0, 40) });
   }
+  if (!out.length) throw new Error(feed.name + ' empty');
   return out;
 }
+async function news() {
+  const tried = [];
+  for (const feed of newsFeeds()) {
+    try {
+      const items = await readFeed(feed);
+      return { items, source: feed.name };
+    } catch (e) {
+      tried.push(String((e && e.message) || e));
+    }
+  }
+  throw new Error(tried.join(' / ').slice(0, 160));
+}
 
-/* ── 오늘의 과학사 (위키백과 On this day) · 저장소 주간 활동 (GitHub) ── */
+/* ── 오늘의 과학사 (한국어 위키백과 '오늘의 역사') · 저장소 주간 활동 (GitHub) ── */
 const UA = 'svl-start-sync/1.0 (education start page)';
+const NEWS_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const SCI_KEYS = /과학|발명|발견|물리|화학|생물|우주|천문|수학|의학|원자|로켓|실험|이론|망원경|위성|백신|컴퓨터/;
+
+// 한국어 위키백과는 REST feed/onthisday를 아직 지원하지 않습니다(404 not_found — 2026-12-05 실측).
+// 그래서 'M월 D일' 문서의 '사건·탄생·사망' 절에서 하루 기록을 뽑고, 과학 관련 항목을 먼저 골라 씁니다.
+function wikiSection(html, id) {
+  const head = html.search(new RegExp('<h2[^>]*id="' + id + '"'));
+  if (head < 0) return '';
+  const body = html.slice(head);
+  const next = body.slice(1).search(/<h2[^>]*id="/);
+  return next >= 0 ? body.slice(0, next + 1) : body;
+}
 
 async function scienceHistory(mmdd) {
-  const url = 'https://ko.wikipedia.org/api/rest_v1/feed/onthisday/events/'
-    + mmdd.slice(0, 2) + '/' + mmdd.slice(2, 4);
+  const page = Number(mmdd.slice(0, 2)) + '월 ' + Number(mmdd.slice(2, 4)) + '일';
+  const url = 'https://ko.wikipedia.org/w/api.php?action=parse&page=' + encodeURIComponent(page)
+    + '&prop=text&format=json&formatversion=2';
   const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const j = await res.json();
-  const KEYS = /과학|발명|발견|물리|화학|생물|우주|천문|수학|의학|원자|로켓|실험|이론|망원경|위성|백신|컴퓨터/;
-  const all = (j.events || []).map((e) => ({
-    year: e.year,
-    text: String(e.text || '').slice(0, 120),
-    link: (e.pages && e.pages[0] && e.pages[0].content_urls && e.pages[0].content_urls.desktop
-      && e.pages[0].content_urls.desktop.page) || '',
-  }));
-  const sci = all.filter((e) => KEYS.test(e.text));
-  return { date: mmdd, science: sci.length > 0, items: (sci.length ? sci : all).slice(0, 5) };
+  const html = (j && j.parse && j.parse.text) || '';
+  const EVENTS = [['사건', ''], ['탄생', '출생 · '], ['사망', '별세 · ']];
+  const items = [];
+  for (const [id, tag] of EVENTS) {
+    const lis = wikiSection(html, id).match(/<li>[\s\S]*?<\/li>/g) || [];
+    for (const raw of lis) {
+      const text = xmlDecode(raw.replace(/<[^>]*>/g, '')).replace(/\[\d+\]/g, '').replace(/\s+/g, ' ').trim();
+      const lead = text.match(/^(?:기원전\s*)?\d{1,4}년/);
+      if (!lead) continue;
+      const body = text.slice(lead[0].length).replace(/^\s*[-–—]\s*/, '').trim();
+      if (!body) continue;
+      const hrefs = [...raw.matchAll(/href="\/wiki\/([^"#]+)"/g)].map((m) => m[1]);
+      const pick = hrefs.find((h) => { try { return !/년$/.test(decodeURIComponent(h)); } catch (e) { return false; } });
+      items.push({
+        year: lead[0].replace(/년$/, '').trim(),
+        text: (tag + body).slice(0, 120),
+        link: 'https://ko.wikipedia.org/wiki/' + (pick || encodeURIComponent(page)),
+        kind: id,
+      });
+    }
+  }
+  const sci = items.filter((e) => SCI_KEYS.test(e.text));
+  const pick = sci.length ? sci : items.filter((e) => e.kind === '사건');
+  return {
+    date: mmdd,
+    science: sci.length > 0,
+    items: pick.slice(0, 5).map((e) => ({ year: e.year, text: e.text, link: e.link })),
+  };
 }
 
 async function repoActivity() {
-  const res = await fetch('https://api.github.com/repos/CHANEWW/chaneww.github.io/stats/commit_activity', {
-    headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' },
-  });
+  const url = 'https://api.github.com/repos/CHANEWW/chaneww.github.io/stats/commit_activity';
+  const headers = { 'User-Agent': UA, Accept: 'application/vnd.github+json' };
+  let res = await fetch(url, { headers });
+  if (res.status === 202) {                 // GitHub이 통계를 새로 계산 중이면 잠깐 뒤 한 번 더
+    await new Promise((r) => setTimeout(r, 2000));
+    res = await fetch(url, { headers });
+  }
   if (res.status === 202) return { pending: true, weeks: [] };
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const j = await res.json();
@@ -352,29 +423,33 @@ export default {
         if (!(grade >= 1 && grade <= 3) || !(cls >= 1 && cls <= 30) || !/^\d{8}$/.test(ymd)) {
           return reply({ error: 'bad_params' }, 400);
         }
-        const cacheKey = 'tt:' + ymd + ':' + grade + ':' + cls;
+        const cacheKey = 'tt:v2:' + ymd + ':' + grade + ':' + cls;
         const cached = await env.START_KV.get(cacheKey, 'json');
         if (cached) return reply(cached);
         try {
           const rows = await timetable(env, grade, cls, ymd);
           if (rows === null) return reply({ error: 'school_not_found' }, 404);
-          if (rows.length) await env.START_KV.put(cacheKey, JSON.stringify({ rows }), { expirationTtl: 60 * 60 * 6 });
-          return reply({ rows });
+          // 나이스는 토요휴업일·방학 같은 날을 과목 자리에 그대로 넣어 보냅니다. 그건 수업이 아니므로
+          // 목록에서 빼고, `note`로 사유만 전합니다(예: 토요휴업일).
+          const NON_CLASS = /휴업일|공휴일|방학|재량휴업|수업없음/;
+          const lessons = rows.filter((r) => !NON_CLASS.test(r.subject));
+          const out = lessons.length ? { rows: lessons } : { rows: [], note: (rows[0] && rows[0].subject) || '' };
+          if (lessons.length) await env.START_KV.put(cacheKey, JSON.stringify(out), { expirationTtl: 60 * 60 * 6 });
+          return reply(out);
         } catch (e) {
           return reply({ error: 'neis_error' }, 502);
         }
       }
 
       if (path === '/news' && request.method === 'GET') {
-        const cached = await env.START_KV.get('news:v1', 'json');
+        const cached = await env.START_KV.get('news:v4', 'json');
         if (cached) return reply(cached);
         try {
-          const items = await news();
-          const out = { items };
-          if (items.length) await env.START_KV.put('news:v1', JSON.stringify(out), { expirationTtl: 60 * 30 });
+          const out = await news();
+          if (out.items.length) await env.START_KV.put('news:v4', JSON.stringify(out), { expirationTtl: 60 * 30 });
           return reply(out);
         } catch (e) {
-          return reply({ error: 'news_error' }, 502);
+          return reply({ error: 'news_error', detail: String((e && e.message) || e).slice(0, 80) }, 502);
         }
       }
 
@@ -393,7 +468,7 @@ export default {
         }
       }
 
-      if (path === '/activity' && request.method === 'GET') {
+      if ((path === '/activity' || path === '/repo-activity') && request.method === 'GET') {
         const cached = await env.START_KV.get('act:v1', 'json');
         if (cached) return reply(cached);
         try {
