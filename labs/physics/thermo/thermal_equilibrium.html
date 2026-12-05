@@ -1034,6 +1034,56 @@ document.querySelectorAll('#seg-speed button').forEach((b) => {
     document.querySelectorAll('#seg-speed button').forEach((x) => x.classList.toggle('active', x === b));
   });
 });
+/* ---- [점검 P1-17] 시편(금속)을 직접 끌어 비커 위에 놓으면 투입 ---- */
+const dragSpec = { on: false };
+const _tRay = new THREE.Raycaster();
+const _tNdc = new THREE.Vector2();
+const _tPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.15);   // y = 1.15 수평면
+const _tHit = new THREE.Vector3();
+const _tSph = new THREE.Sphere();
+function tRayFrom(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  _tNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  _tRay.setFromCamera(_tNdc, camera);
+}
+function tOverSpec() {
+  _tSph.set(new THREE.Vector3(specimen.position.x, specimen.position.y + 0.25, specimen.position.z), 0.55);
+  return _tRay.ray.intersectsSphere(_tSph);
+}
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (state.dropped || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  tRayFrom(e);
+  if (!tOverSpec()) return;
+  dragSpec.on = true;
+  controls.enabled = false;
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+  renderer.domElement.style.cursor = 'grabbing';
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!dragSpec.on) {
+    if (!state.dropped && e.pointerType === 'mouse') { tRayFrom(e); renderer.domElement.style.cursor = tOverSpec() ? 'grab' : ''; }
+    return;
+  }
+  tRayFrom(e);
+  if (!_tRay.ray.intersectPlane(_tPlane, _tHit)) return;
+  specimen.position.x = Math.max(-2.2, Math.min(2.2, _tHit.x));
+  specimen.position.z = Math.max(-2.2, Math.min(2.2, _tHit.z));
+});
+function endSpecDrag(e) {
+  if (!dragSpec.on) return;
+  dragSpec.on = false;
+  controls.enabled = true;
+  renderer.domElement.style.cursor = '';
+  try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (Math.hypot(specimen.position.x, specimen.position.z) < CUP_R - 0.12) {
+    dropSpecimen();                                   // 비커 위에서 놓음 → 낙하·투입
+  } else {
+    specimen.position.set(-0.3, 1.15, -0.1);          // 밖에서 놓음 → 원위치
+  }
+}
+renderer.domElement.addEventListener('pointerup', endSpecDrag);
+renderer.domElement.addEventListener('pointercancel', endSpecDrag);
+
 el('btn-drop').addEventListener('click', dropSpecimen);
 el('btn-again').addEventListener('click', resetLab);
 
