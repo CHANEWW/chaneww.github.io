@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:35 · e0b6664 · 박찬우
+가상실험 공통: 안내 캡슐 자동 숨김(+? 다시 보기) · 교실 TV 모드(📺 글자 확대) 추가
+- `labs/common/ui-layout.css`
+- `labs/common/ui-layout.js`
+
 ### 2026-12-06 08:32 · f1ea322 · 박찬우
 가상실험: 용해도 — 시작 시 조건 패널만 열어 그래프 패널이 시료 칩을 가리던 겹침 해소
 - `labs/chemistry/reaction/solubility.html`
@@ -325,15 +330,3 @@ Add GitHub Actions workflow for worklog updates
 - `desk/index.html`
 - `desk/manifest.webmanifest`
 - `desk/sw.js`
-
-### 2026-12-04 22:47 · f5b54ef · CHANEWW
-피클로드(Picklaude) 리뉴얼: 탭 3개(작업 창구·공유 대화방·커밋 로그)·새 아이콘·WORKLOG 자동 누적
-- `.github/scripts/worklog.py`
-- `CLAUDE.md`
-- `WORKLOG.md`
-- `desk/README.md`
-- `desk/app.js`
-- `desk/apple-touch-icon.png`
-- `desk/icon-192.png`
-- `desk/icon-512.png`
-- … 외 7개 파일
