@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-05 18:44 · 274d5b0 · CHANEWW
+시작화면: 뉴스·과학사·시간표·저장소 활동 엔드포인트 보완
+- `docs/start_sync_worker.js`
+- `start/index.html`
+
 ### 2026-12-05 17:42 · 4ad4636 · 박찬우
 시작화면: 오늘의 과학사(위키백과 On this day)·저장소 활동(주간 커밋) 위젯 추가, 날씨 카드에 시간별 예보 묶음
 - `docs/start_sync_worker.js`
