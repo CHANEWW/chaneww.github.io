@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 22:22 · 97a4987 · PARK
+Add IndexNow workflow for URL submission
+- `.github/workflows/indexnow.yml`
+
 ### 2026-12-06 22:04 · a5328df · CHANEWW
 색인: IndexNow 키 파일 + 제출 스크립트(워크플로는 GitHub 웹에서 추가 — 앱 권한에 workflows 없음)
 - `.github/scripts/indexnow.py`
@@ -327,12 +331,3 @@ Add 1-second drop box (drop/) with svl-quick-drop worker
 - `drop/manifest.webmanifest`
 - `drop/styles.css`
 - … 외 2개 파일
-
-### 2026-12-04 23:50 · 2fae670 · CHANEWW
-시작페이지: 벤토 그리드 위젯 대시보드(/start/) 신규 추가
-- `start/apple-touch-icon.png`
-- `start/favicon.svg`
-- `start/icon-192.png`
-- `start/icon-512.png`
-- `start/index.html`
-- `start/manifest.webmanifest`
