@@ -4273,3 +4273,685 @@ Object.assign(window.SVL_I18N_DICT, {
   "🧪 스포이트로 항B 혈청을 빨아올립니다…": ["🧪 Drawing up anti-B serum with the dropper…", "🧪 スポイトで抗B血清を吸い上げます…", "🧪 用滴管吸取抗B血清…", "🧪 Aspirando suero anti-B con el cuentagotas…"],
   "💧 혈청이 혈액 방울에 섞입니다…": ["💧 The serum mixes into the blood drop…", "💧 血清が血液の滴に混ざります…", "💧 血清与血滴混合…", "💧 El suero se mezcla con la gota de sangre…"]
 });
+
+/* 열팽창 · 발열 반응과 흡열 반응 (2026-12-06) */
+Object.assign(window.SVL_I18N_DICT, {
+"열팽창 3D": [
+"Thermal Expansion 3D",
+"熱膨張 3D",
+"热膨胀 3D",
+"Dilatación térmica 3D"
+],
+"🌡️ 열팽창": [
+"🌡️ Thermal expansion",
+"🌡️ 熱膨張",
+"🌡️ 热膨胀",
+"🌡️ Dilatación térmica"
+],
+"🧱 고체": [
+"🧱 Solid",
+"🧱 固体",
+"🧱 固体",
+"🧱 Sólido"
+],
+"〰️ 바이메탈": [
+"〰️ Bimetal",
+"〰️ バイメタル",
+"〰️ 双金属片",
+"〰️ Bimetal"
+],
+"💧 액체·기체": [
+"💧 Liquid·gas",
+"💧 液体·気体",
+"💧 液体·气体",
+"💧 Líq.·gas"
+],
+"구리": [
+"Copper",
+"銅",
+"铜",
+"Cobre"
+],
+"철": [
+"Iron",
+"鉄",
+"铁",
+"Hierro"
+],
+"처음 길이 50 cm": [
+"Starting length 50 cm",
+"はじめの長さ 50 cm",
+"原长 50 cm",
+"Longitud inicial 50 cm"
+],
+"다이얼 게이지 한 칸 = 0.01 mm": [
+"Dial gauge: 1 mark = 0.01 mm",
+"ダイヤルゲージ1目盛 = 0.01 mm",
+"千分表一格 = 0.01 mm",
+"Reloj comparador: 1 marca = 0,01 mm"
+],
+"❄️ 냉각 스프레이": [
+"❄️ Cooling spray",
+"❄️ 冷却スプレー",
+"❄️ 冷却喷雾",
+"❄️ Espray frío"
+],
+"⏸ 냉각 멈추기": [
+"⏸ Stop cooling",
+"⏸ 冷却を止める",
+"⏸ 停止冷却",
+"⏸ Parar el frío"
+],
+"접점까지 거리": [
+"Gap to contact",
+"接点までの距離",
+"到触点的距离",
+"Distancia al contacto"
+],
+"구리가 아래, 철이 위": [
+"Copper below, iron above",
+"銅が下、鉄が上",
+"铜在下，铁在上",
+"Cobre abajo, hierro arriba"
+],
+"회로 끊김": [
+"Circuit open",
+"回路は切れている",
+"电路断开",
+"Circuito abierto"
+],
+"♨️ 물중탕 가열": [
+"♨️ Heat water bath",
+"♨️ 湯せんで加熱",
+"♨️ 水浴加热",
+"♨️ Calentar al baño"
+],
+"같은 양을 데우면": [
+"Heat the same amount",
+"同じ量を温めると",
+"加热相同的量",
+"Al calentar igual cantidad"
+],
+"기체가 액체보다 훨씬 많이 팽창": [
+"gas expands far more than liquid",
+"気体は液体よりずっと大きく膨張",
+"气体比液体膨胀得多",
+"el gas se dilata mucho más"
+],
+"입자 배열 (확대 모형)": [
+"Particle arrangement (enlarged model)",
+"粒子の並び（拡大モデル）",
+"粒子排列（放大模型）",
+"Partículas (modelo ampliado)"
+],
+"금속 막대 50 cm": [
+"Metal rod 50 cm",
+"金属棒 50 cm",
+"金属棒 50 cm",
+"Varilla metálica 50 cm"
+],
+"다이얼 게이지": [
+"Dial gauge",
+"ダイヤルゲージ",
+"千分表",
+"Reloj comparador"
+],
+"고정 끝": [
+"Fixed end",
+"固定端",
+"固定端",
+"Extremo fijo"
+],
+"구리 (아래)": [
+"Copper (below)",
+"銅（下）",
+"铜（下）",
+"Cobre (abajo)"
+],
+"철 (위)": [
+"Iron (above)",
+"鉄（上）",
+"铁（上）",
+"Hierro (arriba)"
+],
+"접점": [
+"Contact",
+"接点",
+"触点",
+"Contacto"
+],
+"전구": [
+"Bulb",
+"電球",
+"灯泡",
+"Bombilla"
+],
+"물 (액체)": [
+"Water (liquid)",
+"水（液体）",
+"水（液体）",
+"Agua (líquido)"
+],
+"공기 (기체)": [
+"Air (gas)",
+"空気（気体）",
+"空气（气体）",
+"Aire (gas)"
+],
+"물중탕": [
+"Water bath",
+"湯せん",
+"水浴",
+"Baño maría"
+],
+"📈 온도와 늘어난 길이": [
+"📈 Temperature and length increase",
+"📈 温度とのびた長さ",
+"📈 温度与伸长量",
+"📈 Temperatura y alargamiento"
+],
+"📈 온도와 바이메탈의 휘어짐": [
+"📈 Temperature and bimetal bending",
+"📈 温度とバイメタルの曲がり",
+"📈 温度与双金属片弯曲",
+"📈 Temperatura y curvatura del bimetal"
+],
+"📈 온도와 부피 증가율": [
+"📈 Temperature and volume increase",
+"📈 温度と体積の増加率",
+"📈 温度与体积增加率",
+"📈 Temperatura y aumento de volumen"
+],
+"온도가 오르면 입자 운동이 활발해져 입자 사이 거리가 멀어지므로 막대가 늘어나요. 늘어나는 정도는 물질마다 달라요.": [
+"As the temperature rises, particles move more and spread apart, so the rod gets longer. How much it grows depends on the material.",
+"温度が上がると粒子の運動が活発になり粒子の間の距離が広がるので、棒がのびます。のびる量は物質ごとにちがいます。",
+"温度升高时粒子运动加剧、粒子间距离变大，所以棒会伸长。伸长的程度因物质而异。",
+"Al subir la temperatura, las partículas se mueven más y se separan, así que la varilla se alarga. Cuánto depende del material."
+],
+"구리가 철보다 더 많이 늘어나므로 가열하면 덜 늘어나는 철 쪽으로 휘고, 식히면 반대로 휘어요.": [
+"Copper expands more than iron, so when heated the strip bends toward the iron side; when cooled it bends the other way.",
+"銅は鉄より大きくのびるので、加熱するとのびにくい鉄の側へ曲がり、冷やすと反対へ曲がります。",
+"铜比铁伸长得多，所以加热时向伸长较少的铁一侧弯曲，冷却时向相反方向弯曲。",
+"El cobre se dilata más que el hierro: al calentar se curva hacia el hierro y al enfriar, al revés."
+],
+"같은 온도만큼 데워도 기체는 액체보다 훨씬 많이 팽창해요. 고체·액체는 물질마다 팽창 정도가 달라요.": [
+"Heated by the same amount, a gas expands far more than a liquid. Solids and liquids expand by different amounts depending on the material.",
+"同じだけ温めても、気体は液体よりずっと大きく膨張します。固体・液体は物質ごとに膨張のしかたがちがいます。",
+"升高相同温度，气体比液体膨胀得多。固体和液体的膨胀程度因物质而异。",
+"Con el mismo calentamiento, el gas se dilata mucho más que el líquido. Sólidos y líquidos se dilatan según el material."
+],
+"막대 온도": [
+"Rod temp.",
+"棒の温度",
+"棒温度",
+"Temp. varilla"
+],
+"늘어난 길이": [
+"Length increase",
+"のびた長さ",
+"伸长量",
+"Alargamiento"
+],
+"금속": [
+"Metal",
+"金属",
+"金属",
+"Metal"
+],
+"끝 휘어짐": [
+"Tip bend",
+"先端の曲がり",
+"末端弯曲",
+"Flexión"
+],
+"회로": [
+"Circuit",
+"回路",
+"电路",
+"Circuito"
+],
+"끊김": [
+"Open",
+"切れ",
+"断开",
+"Abierto"
+],
+"연결": [
+"Closed",
+"つながり",
+"接通",
+"Cerrado"
+],
+"물중탕 온도": [
+"Bath temp.",
+"湯せんの温度",
+"水浴温度",
+"Temp. baño"
+],
+"액체 기둥": [
+"Liquid column",
+"液柱",
+"液柱",
+"Columna"
+],
+"풍선 부피": [
+"Balloon vol.",
+"風船の体積",
+"气球体积",
+"Vol. globo"
+],
+"늘어난 길이 (mm)": [
+"Length increase (mm)",
+"のびた長さ (mm)",
+"伸长量 (mm)",
+"Alargamiento (mm)"
+],
+"끝의 휘어짐 (cm, +는 위쪽)": [
+"Tip bend (cm, + is up)",
+"先端の曲がり (cm、+は上)",
+"末端弯曲 (cm，+向上)",
+"Flexión del extremo (cm, + arriba)"
+],
+"부피 증가율 (%)": [
+"Volume increase (%)",
+"体積の増加率 (%)",
+"体积增加率 (%)",
+"Aumento de volumen (%)"
+],
+"바이메탈 끝": [
+"Bimetal tip",
+"バイメタルの先端",
+"双金属片末端",
+"Extremo del bimetal"
+],
+"🧱 금속 막대를 가열하면 길이가 늘어나요. 다이얼 게이지로 0.01 mm까지 재 보세요.": [
+"🧱 A heated metal rod gets longer. Measure it to 0.01 mm with the dial gauge.",
+"🧱 金属棒を加熱すると長さがのびます。ダイヤルゲージで0.01 mmまで測ってみましょう。",
+"🧱 加热金属棒，它会伸长。用千分表测量到 0.01 mm。",
+"🧱 Una varilla caliente se alarga. Mídela hasta 0,01 mm con el reloj comparador."
+],
+"〰️ 늘어나는 정도가 다른 두 금속을 붙인 바이메탈을 가열해 보세요.": [
+"〰️ Heat the bimetal strip — two metals that expand by different amounts, joined together.",
+"〰️ のび方がちがう2種類の金属をはり合わせたバイメタルを加熱してみましょう。",
+"〰️ 加热由两种伸长程度不同的金属贴合而成的双金属片。",
+"〰️ Calienta el bimetal: dos metales que se dilatan distinto, unidos."
+],
+"💧 물과 공기를 같은 온도로 데워 부피가 늘어나는 정도를 비교해 보세요.": [
+"💧 Warm water and air to the same temperature and compare how much their volumes grow.",
+"💧 水と空気を同じ温度に温めて、体積の増え方を比べましょう。",
+"💧 把水和空气加热到相同温度，比较体积增加的程度。",
+"💧 Calienta agua y aire a la misma temperatura y compara cuánto aumenta su volumen."
+],
+"🧱 구리 막대를 골랐어요. 가열하면 막대가 늘어나 다이얼 게이지 바늘이 돌아가요.": [
+"🧱 Copper rod selected. Heat it and the rod lengthens, turning the dial gauge needle.",
+"🧱 銅の棒を選びました。加熱すると棒がのびてダイヤルゲージの針が回ります。",
+"🧱 选择了铜棒。加热后棒伸长，千分表指针会转动。",
+"🧱 Varilla de cobre elegida. Al calentarla se alarga y gira la aguja del reloj comparador."
+],
+"🧱 철 막대를 골랐어요. 가열하면 막대가 늘어나 다이얼 게이지 바늘이 돌아가요.": [
+"🧱 Iron rod selected. Heat it and the rod lengthens, turning the dial gauge needle.",
+"🧱 鉄の棒を選びました。加熱すると棒がのびてダイヤルゲージの針が回ります。",
+"🧱 选择了铁棒。加热后棒伸长，千分表指针会转动。",
+"🧱 Varilla de hierro elegida. Al calentarla se alarga y gira la aguja del reloj comparador."
+],
+"🧱 알루미늄 막대를 골랐어요. 가열하면 막대가 늘어나 다이얼 게이지 바늘이 돌아가요.": [
+"🧱 Aluminium rod selected. Heat it and the rod lengthens, turning the dial gauge needle.",
+"🧱 アルミニウムの棒を選びました。加熱すると棒がのびてダイヤルゲージの針が回ります。",
+"🧱 选择了铝棒。加热后棒伸长，千分表指针会转动。",
+"🧱 Varilla de aluminio elegida. Al calentarla se alarga y gira la aguja del reloj comparador."
+],
+"⏸ 가열 멈추기": [
+"⏸ Stop heating",
+"⏸ 加熱を止める",
+"⏸ 停止加热",
+"⏸ Parar de calentar"
+],
+"🔥 막대 온도가 오르면서 다이얼 게이지 바늘이 시계 방향으로 돌아가요.": [
+"🔥 As the rod warms, the dial gauge needle turns clockwise.",
+"🔥 棒の温度が上がるにつれ、ダイヤルゲージの針が時計回りに回ります。",
+"🔥 随着棒温度升高，千分表指针顺时针转动。",
+"🔥 Al calentarse la varilla, la aguja gira en sentido horario."
+],
+"🌬️ 가열을 멈추면 막대가 식으면서 다시 줄어들어요.": [
+"🌬️ When heating stops, the rod cools and shrinks back.",
+"🌬️ 加熱を止めると棒が冷えて、また縮みます。",
+"🌬️ 停止加热后，棒冷却并重新缩短。",
+"🌬️ Al dejar de calentar, la varilla se enfría y se acorta."
+],
+"🔥 구리가 철보다 더 많이 늘어나서 바이메탈이 위(철 쪽)로 휘어요.": [
+"🔥 Copper expands more than iron, so the bimetal bends up (toward the iron).",
+"🔥 銅が鉄より大きくのびるので、バイメタルは上（鉄の側）へ曲がります。",
+"🔥 铜比铁伸长得多，所以双金属片向上（铁一侧）弯曲。",
+"🔥 El cobre se dilata más que el hierro: el bimetal se curva hacia arriba (lado del hierro)."
+],
+"❄️ 차갑게 식히면 구리가 더 많이 줄어들어 아래(구리 쪽)로 휘어요.": [
+"❄️ When cooled, copper shrinks more, so it bends down (toward the copper).",
+"❄️ 冷やすと銅がより大きく縮むので、下（銅の側）へ曲がります。",
+"❄️ 冷却时铜收缩得更多，所以向下（铜一侧）弯曲。",
+"❄️ Al enfriar, el cobre se contrae más y se curva hacia abajo (lado del cobre)."
+],
+"철 쪽(위)으로 휘어요": [
+"Bends toward iron (up)",
+"鉄の側（上）へ曲がる",
+"向铁一侧（上）弯曲",
+"Se curva hacia el hierro"
+],
+"구리 쪽(아래)으로 휘어요": [
+"Bends toward copper (down)",
+"銅の側（下）へ曲がる",
+"向铜一侧（下）弯曲",
+"Se curva hacia el cobre"
+],
+"접점에 닿아 전구가 켜졌어요": [
+"Touches the contact — bulb on",
+"接点にふれて電球がついた",
+"碰到触点，灯泡亮了",
+"Toca el contacto: bombilla encendida"
+],
+"♨️ 물중탕이 데워지면 유리관의 물기둥이 올라가고 풍선이 부풀어요.": [
+"♨️ As the bath warms, the water column in the tube rises and the balloon inflates.",
+"♨️ 湯せんが温まると、ガラス管の水柱が上がり風船がふくらみます。",
+"♨️ 水浴变热后，玻璃管中的水柱上升，气球鼓起。",
+"♨️ Al calentarse el baño, sube la columna de agua y se infla el globo."
+],
+"🌬️ 식으면 물기둥이 내려가고 풍선이 다시 쪼그라들어요.": [
+"🌬️ As it cools, the column falls and the balloon shrinks again.",
+"🌬️ 冷えると水柱が下がり、風船はまたしぼみます。",
+"🌬️ 冷却后水柱下降，气球又瘪下去。",
+"🌬️ Al enfriarse, baja la columna y el globo se desinfla."
+],
+"액체 {0} % · 기체 {1} %": [
+"Liquid {0} % · gas {1} %",
+"液体 {0} % · 気体 {1} %",
+"液体 {0} % · 气体 {1} %",
+"Líquido {0} % · gas {1} %"
+],
+"발열 반응과 흡열 반응 3D": [
+"Exothermic and Endothermic Reactions 3D",
+"発熱反応と吸熱反応 3D",
+"放热反应与吸热反应 3D",
+"Reacciones exotérmicas y endotérmicas 3D"
+],
+"🌡️ 화학 반응과 열": [
+"🌡️ Reactions and heat",
+"🌡️ 化学反応と熱",
+"🌡️ 化学反应与热",
+"🌡️ Reacciones y calor"
+],
+"🔥 발열 반응": [
+"🔥 Exothermic",
+"🔥 発熱反応",
+"🔥 放热反应",
+"🔥 Exotérmica"
+],
+"❄️ 흡열 반응": [
+"❄️ Endothermic",
+"❄️ 吸熱反応",
+"❄️ 吸热反应",
+"❄️ Endotérmica"
+],
+"넣는 양": [
+"Amount",
+"入れる量",
+"加入量",
+"Cantidad"
+],
+"적게": [
+"Less",
+"少なめ",
+"少",
+"Poco"
+],
+"많이": [
+"More",
+"多め",
+"多",
+"Mucho"
+],
+"✔ 반응 완료": [
+"✔ Reaction done",
+"✔ 反応完了",
+"✔ 反应完成",
+"✔ Reacción completa"
+],
+"📈 시간에 따른 온도": [
+"📈 Temperature over time",
+"📈 時間と温度",
+"📈 温度随时间的变化",
+"📈 Temperatura en el tiempo"
+],
+"반응 혼합물의 온도": [
+"Mixture temperature",
+"反応混合物の温度",
+"反应混合物温度",
+"Temp. de la mezcla"
+],
+"처음 온도": [
+"Starting temp.",
+"はじめの温度",
+"初始温度",
+"Temp. inicial"
+],
+"열을 방출 → 주변 온도 상승": [
+"Releases heat → surroundings warm up",
+"熱を放出 → まわりの温度が上がる",
+"放出热量 → 周围温度升高",
+"Libera calor → el entorno se calienta"
+],
+"열을 흡수 → 주변 온도 하강": [
+"Absorbs heat → surroundings cool down",
+"熱を吸収 → まわりの温度が下がる",
+"吸收热量 → 周围温度降低",
+"Absorbe calor → el entorno se enfría"
+],
+"산화 칼슘 + 물": [
+"Calcium oxide + water",
+"酸化カルシウム + 水",
+"氧化钙 + 水",
+"Óxido de calcio + agua"
+],
+"염산 + 수산화 나트륨": [
+"HCl + sodium hydroxide",
+"塩酸 + 水酸化ナトリウム",
+"盐酸 + 氢氧化钠",
+"HCl + hidróxido de sodio"
+],
+"철 가루 + 산소": [
+"Iron powder + oxygen",
+"鉄粉 + 酸素",
+"铁粉 + 氧气",
+"Hierro en polvo + oxígeno"
+],
+"수산화 바륨 + 염화 암모늄": [
+"Barium hydroxide + NH₄Cl",
+"水酸化バリウム + 塩化アンモニウム",
+"氢氧化钡 + 氯化铵",
+"Ba(OH)₂ + cloruro de amonio"
+],
+"질산 암모늄 + 물": [
+"Ammonium nitrate + water",
+"硝酸アンモニウム + 水",
+"硝酸铵 + 水",
+"Nitrato de amonio + agua"
+],
+"탄산수소 나트륨 + 구연산": [
+"Baking soda + citric acid",
+"炭酸水素ナトリウム + クエン酸",
+"碳酸氢钠 + 柠檬酸",
+"Bicarbonato + ácido cítrico"
+],
+"산화 칼슘": [
+"Calcium oxide",
+"酸化カルシウム",
+"氧化钙",
+"Óxido de calcio"
+],
+"수산화 나트륨 수용액": [
+"NaOH solution",
+"水酸化ナトリウム水溶液",
+"氢氧化钠溶液",
+"Disolución de NaOH"
+],
+"철 가루": [
+"Iron powder",
+"鉄粉",
+"铁粉",
+"Hierro en polvo"
+],
+"염화 암모늄": [
+"Ammonium chloride",
+"塩化アンモニウム",
+"氯化铵",
+"Cloruro de amonio"
+],
+"수산화 바륨": [
+"Barium hydroxide",
+"水酸化バリウム",
+"氢氧化钡",
+"Hidróxido de bario"
+],
+"질산 암모늄": [
+"Ammonium nitrate",
+"硝酸アンモニウム",
+"硝酸铵",
+"Nitrato de amonio"
+],
+"물 50 mL": [
+"Water 50 mL",
+"水 50 mL",
+"水 50 mL",
+"Agua 50 mL"
+],
+"묽은 염산 50 mL": [
+"Dilute HCl 50 mL",
+"うすい塩酸 50 mL",
+"稀盐酸 50 mL",
+"HCl diluido 50 mL"
+],
+"증발 접시": [
+"Evaporating dish",
+"蒸発皿",
+"蒸发皿",
+"Cápsula de porcelana"
+],
+"넣을 시약": [
+"Reagent to add",
+"入れる試薬",
+"要加入的试剂",
+"Reactivo a añadir"
+],
+"온도계": [
+"Thermometer",
+"温度計",
+"温度计",
+"Termómetro"
+],
+"생석회가 물과 만나 열을 내요 — 발열 도시락에 쓰여요.": [
+"Quicklime gives off heat with water — used in self-heating lunch boxes.",
+"生石灰は水とふれて熱を出します — 発熱弁当に使われます。",
+"生石灰遇水放热——用于自热饭盒。",
+"La cal viva desprende calor con agua: se usa en comidas autocalentables."
+],
+"산과 염기가 만나 물이 생기며 열이 나요(중화열).": [
+"Acid and base form water and give off heat (heat of neutralization).",
+"酸と塩基が出会って水ができ、熱が出ます（中和熱）。",
+"酸和碱反应生成水并放出热量（中和热）。",
+"Ácido y base forman agua y liberan calor (calor de neutralización)."
+],
+"철이 공기 중 산소와 천천히 반응해요 — 손난로의 원리예요.": [
+"Iron reacts slowly with oxygen in air — how hand warmers work.",
+"鉄が空気中の酸素とゆっくり反応します — カイロのしくみです。",
+"铁与空气中的氧气缓慢反应——这就是暖宝宝的原理。",
+"El hierro reacciona lento con el oxígeno del aire: así funcionan los calientamanos."
+],
+"주변의 열을 빼앗아 젖은 나무판의 물이 얼어붙어요.": [
+"It takes heat from its surroundings, so the water on the wet board freezes.",
+"まわりの熱をうばうので、ぬれた板の水がこおりつきます。",
+"它吸收周围的热量，湿木板上的水会结冰。",
+"Toma calor del entorno y el agua de la tabla mojada se congela."
+],
+"물에 녹으면서 열을 흡수해요 — 냉각 팩의 원리예요.": [
+"It absorbs heat as it dissolves — how instant cold packs work.",
+"水にとけるときに熱を吸収します — 冷却パックのしくみです。",
+"溶于水时吸收热量——这就是冰袋的原理。",
+"Absorbe calor al disolverse: así funcionan las bolsas de frío."
+],
+"이산화 탄소 거품이 생기면서 온도가 내려가요.": [
+"Carbon dioxide bubbles form and the temperature drops.",
+"二酸化炭素の泡ができ、温度が下がります。",
+"产生二氧化碳气泡，温度下降。",
+"Se forman burbujas de CO₂ y baja la temperatura."
+],
+"🔥 산화 칼슘 + 물 — [▶ 반응 시작]을 누르고 온도 변화를 관찰해 보세요.": [
+"🔥 Calcium oxide + water — press [▶ Start reaction] and watch the temperature.",
+"🔥 酸化カルシウム + 水 — [▶ 反応開始]を押して温度の変化を観察しましょう。",
+"🔥 氧化钙 + 水 — 按 [▶ 开始反应] 并观察温度变化。",
+"🔥 Óxido de calcio + agua — pulsa [▶ Iniciar reacción] y observa la temperatura."
+],
+"🔥 염산 + 수산화 나트륨 — [▶ 반응 시작]을 누르고 온도 변화를 관찰해 보세요.": [
+"🔥 HCl + sodium hydroxide — press [▶ Start reaction] and watch the temperature.",
+"🔥 塩酸 + 水酸化ナトリウム — [▶ 反応開始]を押して温度の変化を観察しましょう。",
+"🔥 盐酸 + 氢氧化钠 — 按 [▶ 开始反应] 并观察温度变化。",
+"🔥 HCl + hidróxido de sodio — pulsa [▶ Iniciar reacción] y observa la temperatura."
+],
+"🔥 철 가루 + 산소 — [▶ 반응 시작]을 누르고 온도 변화를 관찰해 보세요.": [
+"🔥 Iron powder + oxygen — press [▶ Start reaction] and watch the temperature.",
+"🔥 鉄粉 + 酸素 — [▶ 反応開始]を押して温度の変化を観察しましょう。",
+"🔥 铁粉 + 氧气 — 按 [▶ 开始反应] 并观察温度变化。",
+"🔥 Hierro en polvo + oxígeno — pulsa [▶ Iniciar reacción] y observa la temperatura."
+],
+"❄️ 수산화 바륨 + 염화 암모늄 — [▶ 반응 시작]을 누르고 온도 변화를 관찰해 보세요.": [
+"❄️ Barium hydroxide + NH₄Cl — press [▶ Start reaction] and watch the temperature.",
+"❄️ 水酸化バリウム + 塩化アンモニウム — [▶ 反応開始]を押して温度の変化を観察しましょう。",
+"❄️ 氢氧化钡 + 氯化铵 — 按 [▶ 开始反应] 并观察温度变化。",
+"❄️ Ba(OH)₂ + cloruro de amonio — pulsa [▶ Iniciar reacción] y observa la temperatura."
+],
+"❄️ 질산 암모늄 + 물 — [▶ 반응 시작]을 누르고 온도 변화를 관찰해 보세요.": [
+"❄️ Ammonium nitrate + water — press [▶ Start reaction] and watch the temperature.",
+"❄️ 硝酸アンモニウム + 水 — [▶ 反応開始]を押して温度の変化を観察しましょう。",
+"❄️ 硝酸铵 + 水 — 按 [▶ 开始反应] 并观察温度变化。",
+"❄️ Nitrato de amonio + agua — pulsa [▶ Iniciar reacción] y observa la temperatura."
+],
+"❄️ 탄산수소 나트륨 + 구연산 — [▶ 반응 시작]을 누르고 온도 변화를 관찰해 보세요.": [
+"❄️ Baking soda + citric acid — press [▶ Start reaction] and watch the temperature.",
+"❄️ 炭酸水素ナトリウム + クエン酸 — [▶ 反応開始]を押して温度の変化を観察しましょう。",
+"❄️ 碳酸氢钠 + 柠檬酸 — 按 [▶ 开始反应] 并观察温度变化。",
+"❄️ Bicarbonato + ácido cítrico — pulsa [▶ Iniciar reacción] y observa la temperatura."
+],
+"🔥 산화 칼슘을(를) 넣었어요. 온도가 올라가는지 보세요.": [
+"🔥 Added Calcium oxide. See if the temperature rises.",
+"🔥 酸化カルシウムを入れました。温度が上がるか見てみましょう。",
+"🔥 加入了氧化钙。看看温度是否升高。",
+"🔥 Has añadido Óxido de calcio. Mira si sube la temperatura."
+],
+"🔥 수산화 나트륨 수용액을(를) 넣었어요. 온도가 올라가는지 보세요.": [
+"🔥 Added NaOH solution. See if the temperature rises.",
+"🔥 水酸化ナトリウム水溶液を入れました。温度が上がるか見てみましょう。",
+"🔥 加入了氢氧化钠溶液。看看温度是否升高。",
+"🔥 Has añadido Disolución de NaOH. Mira si sube la temperatura."
+],
+"🔥 철 가루을(를) 넣었어요. 온도가 올라가는지 보세요.": [
+"🔥 Added Iron powder. See if the temperature rises.",
+"🔥 鉄粉を入れました。温度が上がるか見てみましょう。",
+"🔥 加入了铁粉。看看温度是否升高。",
+"🔥 Has añadido Hierro en polvo. Mira si sube la temperatura."
+],
+"❄️ 염화 암모늄을(를) 넣었어요. 온도가 내려가는지 보세요.": [
+"❄️ Added Ammonium chloride. See if the temperature drops.",
+"❄️ 塩化アンモニウムを入れました。温度が下がるか見てみましょう。",
+"❄️ 加入了氯化铵。看看温度是否降低。",
+"❄️ Has añadido Cloruro de amonio. Mira si baja la temperatura."
+],
+"❄️ 질산 암모늄을(를) 넣었어요. 온도가 내려가는지 보세요.": [
+"❄️ Added Ammonium nitrate. See if the temperature drops.",
+"❄️ 硝酸アンモニウムを入れました。温度が下がるか見てみましょう。",
+"❄️ 加入了硝酸铵。看看温度是否降低。",
+"❄️ Has añadido Nitrato de amonio. Mira si baja la temperatura."
+],
+"❄️ 탄산수소 나트륨 + 구연산을(를) 넣었어요. 온도가 내려가는지 보세요.": [
+"❄️ Added Baking soda + citric acid. See if the temperature drops.",
+"❄️ 炭酸水素ナトリウム + クエン酸を入れました。温度が下がるか見てみましょう。",
+"❄️ 加入了碳酸氢钠 + 柠檬酸。看看温度是否降低。",
+"❄️ Has añadido Bicarbonato + ácido cítrico. Mira si baja la temperatura."
+]
+});
