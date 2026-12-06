@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 08:59 · 51f32d8 · 박찬우
+가상실험: 조절 패널 폭 눌림(52px) 해소(i18n 글자맞춤 제외), 혼합물 분리 크로마토그래피 전개액 스포이트, index_3d 정적 고정 개수 문구 제거
+- `index_3d.html`
+- `labs/chemistry/state/mixture_separation_methods.html`
+- `labs/common/ui-layout.js`
+
 ### 2026-12-06 08:38 · 7e076ac · 박찬우
 가상실험: 단색 배경 20종을 위아래 그라데이션으로(SVLReal.applyBg 추가, 야간모드 호출 호환)
 - `labs/biology/energy/breathingexercise.html`
@@ -324,11 +330,3 @@ WORKLOG: 워크플로 도입 전 커밋 4건 메꾸기(--rev 옵션)
 ### 2026-12-04 22:52 · ca8ba0e · PARK
 Add GitHub Actions workflow for worklog updates
 - `.github/workflows/worklog.yml`
-
-### 2026-12-04 22:51 · 9e34704 · CHANEWW
-피클로드 아이콘 최종본 적용 (피클 마스코트 + 로봇, icon 256·192·512·apple-touch, SW 캐시 v3)
-- `desk/apple-touch-icon.png`
-- `desk/icon-192.png`
-- `desk/icon-512.png`
-- `desk/icon.png`
-- `desk/sw.js`
