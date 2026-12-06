@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 18:14 · 3bd833e · CHANEWW
+접속 통계 위젯: 국가 막대 표시·모바일 1열 정리
+- `start/index.html`
+
 ### 2026-12-06 18:11 · 8218877 · CHANEWW
 분석: Cloudflare Web Analytics + 국가별 접속 통계(Worker svl-analytics)·대시보드 위젯
 - `404.html`
@@ -333,7 +337,3 @@ Remove 3D concept board experiment and update catalog counts
 - `index.html`
 - `index_3d.html`
 - `labs/common/i18n_webapp3.js`
-
-### 2026-12-04 23:02 · fc10293 · CHANEWW
-공유 대화방: 입력창이 화면 아래에 자연스럽게 붙도록 높이 조정
-- `desk/styles.css`
