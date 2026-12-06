@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 18:11 · 8218877 · CHANEWW
+분석: Cloudflare Web Analytics + 국가별 접속 통계(Worker svl-analytics)·대시보드 위젯
+- `404.html`
+- `class/absence_form.html`
+- `class/classseat.html`
+- `class/finger_number_play.html`
+- `class/group.html`
+- `class/growth_log.html`
+- `class/hourglass.html`
+- `class/lab_safety_sim.html`
+- … 외 183개 파일
+
 ### 2026-12-06 10:33 · 6764d92 · CHANEWW
 가상실험: 상태 변화 — 가로모드 라벨 글자 크기(13/12px) 유지, compact-mark 글자 크기는 화면별 규칙을 따르게
 - `labs/chemistry/state/phasechange.html`
@@ -325,7 +337,3 @@ Remove 3D concept board experiment and update catalog counts
 ### 2026-12-04 23:02 · fc10293 · CHANEWW
 공유 대화방: 입력창이 화면 아래에 자연스럽게 붙도록 높이 조정
 - `desk/styles.css`
-
-### 2026-12-04 22:58 · aaf3f2d · CHANEWW
-공유 대화방: 빈 방에서도 입력창이 화면 아래에 고정되게
-- `desk/app.js`
