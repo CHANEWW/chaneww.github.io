@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 22:27 · 755ff0e · 박찬우
+가상실험: 열팽창·발열 반응과 흡열 반응 3D 추가(허브·3D 허브·탐구학습지·README·5개국어 등록)
+- `README.md`
+- `class/worksheet_archive.html`
+- `index.html`
+- `index_3d.html`
+- `labs/chemistry/reaction/exo_endothermic.html`
+- `labs/chemistry/reaction/exo_endothermic.webmanifest`
+- `labs/common/i18n.js`
+- `labs/physics/thermo/thermal_expansion.html`
+- … 외 1개 파일
+
 ### 2026-12-06 22:22 · 97a4987 · PARK
 Add IndexNow workflow for URL submission
 - `.github/workflows/indexnow.yml`
@@ -319,15 +331,3 @@ Drop box: keep freshly sent items visible during KV list lag
 ### 2026-12-04 23:53 · 1efc104 · CHANEWW
 시작페이지: 메모 카드 클래스 충돌로 카드 여백이 줄던 문제 수정
 - `start/index.html`
-
-### 2026-12-04 23:51 · 6015b32 · CHANEWW
-Add 1-second drop box (drop/) with svl-quick-drop worker
-- `CLAUDE.md`
-- `README.md`
-- `docs/quick_drop_deploy.md`
-- `docs/quick_drop_worker.js`
-- `drop/app.js`
-- `drop/index.html`
-- `drop/manifest.webmanifest`
-- `drop/styles.css`
-- … 외 2개 파일
