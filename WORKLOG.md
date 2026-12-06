@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 22:04 · a5328df · CHANEWW
+색인: IndexNow 키 파일 + 제출 스크립트(워크플로는 GitHub 웹에서 추가 — 앱 권한에 workflows 없음)
+- `.github/scripts/indexnow.py`
+- `efc6ed8d1e738528c994da011fac59cb.txt`
+
 ### 2026-12-06 21:42 · 32ae36f · 박찬우
 리퀴드 글래스: 메인·업무·대시보드에 공용 유리 디자인(labs/common/liquid-glass.css·js) — 기기 성능 따라 high/mid/low 단계, 스크롤이 느리면 자동 강등, 크롬 빠른 기기는 가장자리 굴절
 - `dashboard/index.html`
@@ -331,7 +336,3 @@ Add 1-second drop box (drop/) with svl-quick-drop worker
 - `start/icon-512.png`
 - `start/index.html`
 - `start/manifest.webmanifest`
-
-### 2026-12-04 23:13 · 832addb · CHANEWW
-Fix dictionary header wording after tool removal
-- `labs/common/i18n_webapp3.js`
