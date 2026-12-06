@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 21:42 · 32ae36f · 박찬우
+리퀴드 글래스: 메인·업무·대시보드에 공용 유리 디자인(labs/common/liquid-glass.css·js) — 기기 성능 따라 high/mid/low 단계, 스크롤이 느리면 자동 강등, 크롬 빠른 기기는 가장자리 굴절
+- `dashboard/index.html`
+- `index.html`
+- `labs/common/liquid-glass.css`
+- `labs/common/liquid-glass.js`
+- `work.html`
+
 ### 2026-12-06 18:14 · 3bd833e · CHANEWW
 접속 통계 위젯: 국가 막대 표시·모바일 1열 정리
 - `start/index.html`
@@ -326,14 +334,4 @@ Add 1-second drop box (drop/) with svl-quick-drop worker
 
 ### 2026-12-04 23:13 · 832addb · CHANEWW
 Fix dictionary header wording after tool removal
-- `labs/common/i18n_webapp3.js`
-
-### 2026-12-04 23:11 · 56d58b8 · CHANEWW
-Remove 3D concept board experiment and update catalog counts
-- `CLAUDE.md`
-- `README.md`
-- `class/concept_board_3d.html`
-- `class/concept_board_3d.webmanifest`
-- `index.html`
-- `index_3d.html`
 - `labs/common/i18n_webapp3.js`
