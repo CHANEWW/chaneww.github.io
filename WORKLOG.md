@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-06 10:33 · 6764d92 · CHANEWW
+가상실험: 상태 변화 — 가로모드 라벨 글자 크기(13/12px) 유지, compact-mark 글자 크기는 화면별 규칙을 따르게
+- `labs/chemistry/state/phasechange.html`
+
 ### 2026-12-06 10:19 · 230c9ca · CHANEWW
 가상실험: 상태 변화 — 안내 캡슐 1줄, 라벨 15~25% 축소, 정답이 제자리에서 바로 표시
 - `labs/chemistry/state/phasechange.html`
@@ -325,8 +329,3 @@ Remove 3D concept board experiment and update catalog counts
 ### 2026-12-04 22:58 · aaf3f2d · CHANEWW
 공유 대화방: 빈 방에서도 입력창이 화면 아래에 고정되게
 - `desk/app.js`
-
-### 2026-12-04 22:54 · ed3bade · CHANEWW
-WORKLOG: 워크플로 도입 전 커밋 4건 메꾸기(--rev 옵션)
-- `.github/scripts/worklog.py`
-- `WORKLOG.md`
