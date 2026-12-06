@@ -126,8 +126,8 @@ curl https://svl-analytics.lovesyat.workers.dev/ping
 ## 6. 화면 쪽 연결
 
 - `labs/common/analytics.js` — Cloudflare Web Analytics 비콘(`beacon.min.js`, 토큰은 파일 안에 있음) 삽입 + `/hit` 1회 전송. 전 HTML 페이지가 `</body>` 앞에서 이 파일을 불러옵니다.
-- `start/index.html` — 「🌍 국가별 접속 로그」 카드(`data-wid="geo"`). 오늘/누적 접속, 국가 순위 막대, 최근 접속 로그, 새로고침, Cloudflare 대시보드 링크.
-- `start/sw.js` — 캐시 이름(`svl-start-v4`)을 올려 예전 화면이 남지 않게 합니다.
+- `dashboard/index.html` — 「🌍 국가별 접속 로그」 카드(`data-wid="geo"`). 오늘/누적 접속, 국가 순위 막대, 최근 접속 로그, 새로고침, Cloudflare 대시보드 링크.
+- `dashboard/sw.js` — 캐시 이름(예전 `svl-start-v4`, 지금 `svl-dashboard-v1`)을 올려 예전 화면이 남지 않게 합니다.
 
 ## 7. Cloudflare Web Analytics
 

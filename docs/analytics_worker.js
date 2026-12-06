@@ -3,7 +3,7 @@
  * ------------------------------------------------------------------
  *  · GET  /ping          상태 확인
  *  · POST /hit           접속 1회 기록 (sendBeacon / fetch, GET 쿼리도 허용)
- *  · GET  /stats         대시보드(start/) 위젯용 집계 JSON
+ *  · GET  /stats         대시보드(dashboard/) 위젯용 집계 JSON
  *  · POST /admin/reset   (X-Analytics-Key 필요) 누적 통계 비우기
  *
  * 저장 원칙
@@ -103,7 +103,7 @@ function cleanPath(raw) {
 }
 
 function isExcluded(p) {
-  return /^\/(start|desk|docs|picklaude)(\/|$)/.test(p) || p === '/' && false;
+  return /^\/(dashboard|start|desk|docs|picklaude)(\/|$)/.test(p) || p === '/' && false;
 }
 
 function hashIp(ip, salt) {
