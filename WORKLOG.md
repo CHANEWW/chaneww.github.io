@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 09:44 · fec6f05 · CHANEWW
+Dashboard: 결석계 선반이 빈 안내문도 전체 폭으로 펴지게
+- `dashboard/index.html`
+
 ### 2026-12-07 09:42 · 882a8f8 · CHANEWW
 Dashboard: 좁은 폭에서 출결 카드의 결석계 선반을 전체 폭 그리드로, 누계 표 높이 확대
 - `dashboard/index.html`
@@ -329,7 +333,3 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 수업 슬라이드: 📄 빈칸 학습지 · 👩‍🏫 교사용 발문 메모 추가 (slide_enhance v1.1.0)
 - `class/lessons/current_voltage_resistance_v2_slides.html`
 - `class/lessons/slide_enhance.js`
-
-### 2026-12-05 00:05 · 7831bf8 · CHANEWW
-Drop box: keep freshly sent items visible during KV list lag
-- `drop/app.js`
