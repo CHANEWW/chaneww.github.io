@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 14:57 · 069d9c5 · 박찬우
+대시보드: 오늘의 과학사를 쉬운 설명이 붙은 자체 목록으로 교체(위키 연동 제거), 시간표 세로 압축·다음 수업 안내 삭제
+- `dashboard/index.html`
+
 ### 2026-12-07 14:56 · 6f34546 · CHANEWW
 Add capacity meter to drop/ and move lessons card first in work.html
 - `drop/app.js`
@@ -331,8 +335,4 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 
 ### 2026-12-05 15:17 · c5887b5 · 박찬우
 시작화면: 내 위치 버튼으로 현재 위치 날씨 표시 (기기별 설정, 위치 비저장)
-- `start/index.html`
-
-### 2026-12-05 15:14 · e748fc8 · 박찬우
-시작화면: START 제목 왼쪽에 앱 아이콘 복원
 - `start/index.html`
