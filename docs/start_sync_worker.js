@@ -32,7 +32,42 @@ const MAX_BYTES = 256 * 1024;
 const FAIL_LIMIT = 10;
 const FAIL_WINDOW = 600;
 const KV_KEY = 'state:v1';
-const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news', 'history', 'activity'];
+const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news', 'history', 'activity', 'attendance'];
+
+/* 출결 위젯의 cfg — 학생 실명·사유가 들어가므로 길이를 꼭 잘라 서 저장한다.
+   (화면(dashboard/index.html)의 sanitizeAttendance 와 같은 규칙) */
+function sanitizeAttendance(cfg) {
+  cfg = (cfg && typeof cfg === 'object') ? cfg : {};
+  const num = (v) => Math.min(99, Math.max(0, parseInt(v, 10) || 0));
+  const dateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  const students = (Array.isArray(cfg.students) ? cfg.students : []).slice(0, 60)
+    .map((s) => ({ no: num(s && s.no), name: String((s && s.name) || '').slice(0, 20) }))
+    .filter((s) => s.no > 0);
+  const kinds = { absent: 1, late: 1, early: 1, result: 1 };
+  const reasons = { '질병': 1, '인정': 1, '미인정': 1, '기타': 1 };
+  const records = (Array.isArray(cfg.records) ? cfg.records : []).slice(-800).map((r) => {
+    if (!r || typeof r !== 'object') return null;
+    const from = String(r.from || '').slice(0, 10);
+    let to = String(r.to || '').slice(0, 10);
+    if (!dateOk(from)) return null;
+    if (!dateOk(to) || to < from) to = from;
+    const kind = kinds[String(r.kind)] ? String(r.kind) : 'absent';
+    const reason = reasons[String(r.reason)] ? String(r.reason) : '기타';
+    const s = (Array.isArray(r.s) ? r.s : []).map(num).filter((n) => n > 0);
+    if (!s.length) return null;
+    return {
+      id: String(r.id || '').slice(0, 40) || ('r' + from + s[0]),
+      s: s.slice(0, 60), from, to, kind, reason,
+      memo: String(r.memo || '').slice(0, 120),
+    };
+  }).filter(Boolean);
+  return {
+    school: String(cfg.school || '').slice(0, 40),
+    grade: num(cfg.grade), cls: num(cfg.cls),
+    teacher: String(cfg.teacher || '').slice(0, 20),
+    students, records,
+  };
+}
 
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -59,6 +94,8 @@ function sanitizeState(s) {
     if (!w || !TYPES.includes(w.type)) return null;
     const span = Math.min(4, Math.max(1, parseInt(w.span, 10) || 1));
     const out = { id: str(w.id || w.type, 40), type: w.type, span, cfg: {} };
+    if (w.type === 'calendar') out.rows = Math.min(2, Math.max(1, parseInt(w.rows, 10) || 2));
+    if (w.type === 'attendance') out.cfg = sanitizeAttendance(w.cfg);
     if (w.type === 'note') out.cfg.text = str(w.cfg && w.cfg.text, 4000);
     if (w.type === 'timetable') {
       out.cfg.grade = Math.min(3, Math.max(0, parseInt(w.cfg && w.cfg.grade, 10) || 0));
