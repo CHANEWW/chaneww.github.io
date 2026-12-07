@@ -1199,6 +1199,7 @@ html.lg-low .bg span{animation:none}
   <div class="att-paper" id="attPaper"></div>
 </div>
 
+<script src="../class/absence_sync.js?v=20261207"></script>
 <script>
 (function(){
   'use strict';
@@ -2465,7 +2466,7 @@ html.lg-low .bg span{animation:none}
     if(!docs.length){
       attDocsEl.innerHTML = '<div class="att-empty"><b>결석계가 이쪽에 만들어져요.</b><br>'
         + '결석 기록에 <b>사유</b>를 적으면 그 학생의 결석계 다운로드 카드가 바로 뜨고, '
-        + '<b>.doc 파일</b>로 내려받거나 <b>인쇄·PDF</b>로 저장할 수 있어요.</div>';
+        + '업무 탭 「결석계」(학교 지정 양식)에 <b>누가기록</b>으로 쌓아 두었다가 월말에 한 번에 출력할 수 있어요.</div>';
       return;
     }
     attDocsEl.innerHTML = docs.map(function(d){
@@ -2475,8 +2476,8 @@ html.lg-low .bg span{animation:none}
         + '<div class="n">' + escapeHTML(d.name) + ' <span class="card-note">' + escapeHTML(meta) + '</span></div>'
         + '<div class="d">' + escapeHTML(attRecLabel(r) + ' · 결석(' + r.reason + ')') + '</div>'
         + '<div class="r">' + escapeHTML(r.memo) + '</div>'
-        + '<div class="acts"><button class="btn primary" type="button" data-doc="dl">결석계 .doc</button>'
-        + '<button class="btn ghost" type="button" data-doc="pr">미리보기 · 인쇄</button></div></div>';
+        + '<div class="acts"><button class="btn primary" type="button" data-doc="log">결석계에 누가기록</button>'
+        + '<button class="btn ghost" type="button" data-doc="open">결석계 열기</button></div></div>';
     }).join('');
   }
 
@@ -2768,6 +2769,73 @@ html.lg-low .bg span{animation:none}
       + '<body>' + attDocBody(d) + '</body></html>';
   }
 
+  /* 업무 탭 「결석계」의 누가기록(localStorage 'svl_absence_ledger')에 같은 형식으로 쌓는다. 같은 기록은 한 번만. */
+  function toast(msg){
+    var el = document.getElementById('attToast');
+    if(!el){
+      el = document.createElement('div'); el.id = 'attToast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+      el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;background:#1c1c1e;color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;font-weight:800;max-width:90vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg; el.style.opacity = '1';
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ el.style.opacity = '0'; }, 2600);
+  }
+  /* 업무 탭 「결석계」의 누가기록(localStorage 'svl_absence_ledger')에 같은 형식으로 쌓는다.
+     같은 기록은 한 번만. PIN 세션이 있으면 암호화 동기화(/absence)까지 이어서 맞춘다. */
+  var attAbsAskOff = false;
+  function attAbsLib(){ return window.SVLAbsenceSync || null; }
+  function attAbsSyncQuiet(){
+    var L = attAbsLib();
+    if(!L) return;
+    if(L.hasSession()){
+      /* 이미 이 탭에서 PIN을 풀었으면 조용히 병합·업로드만 한다. */
+      L.syncNow().catch(function(){});
+      return;
+    }
+    if(!sync.token || attAbsAskOff) return;
+    var pin = window.prompt('결석계 누가기록을 다른 기기와 맞추려면 PIN이 필요해요.\nPIN을 입력하세요 (START · 업무 탭과 같은 PIN)');
+    pin = pin ? pin.trim() : '';
+    if(!pin){ attAbsAskOff = true; toast('이 기기에 저장했어요 · 업무 탭 결석계에서 PIN 동기화를 켤 수 있어요'); return; }
+    L.connect(pin).then(function(){ return L.syncNow(); })
+      .then(function(){ toast('누가기록을 다른 기기와 맞췄어요'); })
+      .catch(function(){ toast('이 기기에 저장했어요 · 서버에 연결하지 못했어요'); });
+  }
+  function attLogToLedger(rec, no){
+    var d = attDocData(rec, no);
+    var key = 'dash:' + rec.id + ':' + no;
+    var L = attAbsLib();
+    var arr = [];
+    try{
+      arr = L ? L.readLocal() : JSON.parse(localStorage.getItem('svl_absence_ledger') || '[]');
+      if(!Array.isArray(arr)) arr = [];
+    }catch(e){ arr = []; }
+    var cur = null;
+    arr.forEach(function(it){ if(it && it.src === key && !cur) cur = it; });
+    if(cur && !cur.deleted){
+      toast('이미 누가기록에 있어요 · 업무 탭 결석계에서 확인하세요');
+      return;
+    }
+    var type = rec.reason === '질병' ? '질병결석' : rec.reason === '인정' ? '인정결석' : '기타결석';
+    var fields = {
+      grade: d.grade ? String(d.grade) : '', cls: d.cls ? String(d.cls) : '', num: String(d.no), name: d.name || '',
+      guardian: '', phone: '', start: rec.from, end: rec.to || rec.from, period: null,
+      type: type, reason: rec.memo || '', note: '', evid: rec.reason === '질병' ? '진료확인서' : '담임교사 확인',
+      submit: '', to: '문산중학교장', teacher: d.teacher || ''
+    };
+    if(cur){
+      /* 지웠던 기록을 다시 넣으면 삭제 표시를 풀고 최신 내용으로 되살린다. */
+      Object.keys(fields).forEach(function(k){ cur[k] = fields[k]; });
+      cur.deleted = false; delete cur.deletedAt; cur.at = Date.now();
+    }else{
+      fields.id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      fields.at = Date.now(); fields.src = key;
+      arr.push(fields);
+    }
+    try{ if(L) L.writeLocal(arr); else localStorage.setItem('svl_absence_ledger', JSON.stringify(arr)); }
+    catch(e){ toast('저장하지 못했어요(저장 공간)'); return; }
+    toast((d.name || (d.no + '번')) + ' 결석계를 누가기록에 쌓았어요');
+    attAbsSyncQuiet();
+  }
   function attDownloadDoc(rec, no){
     var d = attDocData(rec, no);
     var blob = new Blob(['\ufeff' + attDocHTML(d)], { type: 'application/msword;charset=utf-8' });
@@ -2862,8 +2930,9 @@ html.lg-low .bg span{animation:none}
       var rec = null;
       cfg.records.forEach(function(r){ if(r.id === id) rec = r; });
       if(!rec) return;
-      if(btn.getAttribute('data-doc') === 'dl') attDownloadDoc(rec, no);
-      else attPreviewDoc(rec, no);
+      var act = btn.getAttribute('data-doc');
+      if(act === 'open'){ window.open('../class/absence_form.html#ledger', '_blank', 'noopener'); return; }
+      attLogToLedger(rec, no);
     });
 
     $('#attPrev').addEventListener('click', function(){

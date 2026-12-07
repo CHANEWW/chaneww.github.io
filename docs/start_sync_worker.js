@@ -22,16 +22,25 @@
      POST /auth  {pin}       PIN 확인 → {token}  (실패 10회/10분 제한)
      GET  /state             저장된 상태 읽기  (헤더 X-Start-Token)
      PUT  /state             상태 통째로 저장 (헤더 X-Start-Token, 마지막 저장이 이김)
+     GET  /absence           결석계 누가기록 암호문 읽기   (헤더 X-Start-Token)
+     PUT  /absence           결석계 누가기록 암호문 저장  (헤더 X-Start-Token, 최대 1.5MB)
+                             · 내용은 {v, savedAt, iv, ct} 뿐이며 서버는 풀지 않습니다.
+                             · 학생 이름·사유는 기기에서 PIN으로 AES-GCM 암호화한 뒤에만 옵니다.
 
    ■ 토큰 = SHA-256("svl-start:" + PIN). PIN 평문은 HTML/JS/저장소 어디에도 없습니다.
+   ■ 배포: 이 파일은 찬우 선생님이 Cloudflare 대시보드(svl-start-sync)에 직접 붙여넣어
+     재배포합니다. 재배포 전에는 앱이 /ping(version 1)을 보고 로컬 모드로 조용히 동작합니다.
+     (안내: docs/start_sync_deploy.md)
    ========================================================================== */
 
 const SERVICE = 'svl-start-sync';
 const DEFAULT_ORIGIN = 'https://chaneww.github.io';
 const MAX_BYTES = 256 * 1024;
+const ABSENCE_MAX_BYTES = 1.5 * 1024 * 1024;   // 결석계 누가기록 암호문 상한
 const FAIL_LIMIT = 10;
 const FAIL_WINDOW = 600;
 const KV_KEY = 'state:v1';
+const ABSENCE_KEY = 'absence:v1';
 const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news', 'history', 'activity', 'attendance'];
 
 /* 출결 위젯의 cfg — 학생 실명·사유가 들어가므로 길이를 꼭 잘라 서 저장한다.
@@ -67,6 +76,17 @@ function sanitizeAttendance(cfg) {
     teacher: String(cfg.teacher || '').slice(0, 20),
     students, records,
   };
+}
+
+/* 결석계 누가기록은 암호문만 받습니다. 서버는 iv·ct 밖의 내용을 읽지 않고,
+   모양(길이·base64)만 확인해 저장합니다. */
+function sanitizeAbsence(body) {
+  if (!body || typeof body !== 'object') return null;
+  const iv = String(body.iv || '').slice(0, 120);
+  const ct = String(body.ct || '');
+  if (!iv || !ct || ct.length > ABSENCE_MAX_BYTES) return null;
+  if (!/^[A-Za-z0-9+/=]+$/.test(iv) || !/^[A-Za-z0-9+/=]+$/.test(ct)) return null;
+  return { v: 1, savedAt: Number(body.savedAt) || Date.now(), iv, ct };
 }
 
 async function sha256Hex(text) {
@@ -389,7 +409,7 @@ export default {
 
     try {
       if (path === '/ping' && request.method === 'GET') {
-        return reply({ ok: true, service: SERVICE, version: 1, pinSet: !!env.START_PIN });
+        return reply({ ok: true, service: SERVICE, version: 2, pinSet: !!env.START_PIN, absence: true });
       }
 
       if (path === '/auth' && request.method === 'POST') {
@@ -426,6 +446,28 @@ export default {
           if (!clean) return reply({ error: 'bad_body' }, 400);
           await env.START_KV.put(KV_KEY, JSON.stringify(clean));
           return reply({ ok: true, updatedAt: clean.updatedAt });
+        }
+        return reply({ error: 'method_not_allowed' }, 405);
+      }
+
+      if (path === '/absence') {
+        if (!env.START_PIN) return reply({ error: 'pin_unset' }, 503);
+        const token = request.headers.get('X-Start-Token') || '';
+        if (!safeEq(token, await tokenFor(env.START_PIN))) return reply({ error: 'unauthorized' }, 401);
+
+        if (request.method === 'GET') {
+          const raw = await env.START_KV.get(ABSENCE_KEY);
+          return reply({ payload: raw ? JSON.parse(raw) : null });
+        }
+        if (request.method === 'PUT') {
+          const text = await request.text();
+          if (text.length > ABSENCE_MAX_BYTES) return reply({ error: 'too_large' }, 413);
+          let body;
+          try { body = JSON.parse(text); } catch (e) { return reply({ error: 'bad_json' }, 400); }
+          const clean = sanitizeAbsence(body);
+          if (!clean) return reply({ error: 'bad_body' }, 400);
+          await env.START_KV.put(ABSENCE_KEY, JSON.stringify(clean));
+          return reply({ ok: true, size: JSON.stringify(clean).length, savedAt: clean.savedAt });
         }
         return reply({ error: 'method_not_allowed' }, 405);
       }
