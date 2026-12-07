@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 15:09 · 8467e6b · 박찬우
+대시보드: visionOS 그래파이트 유리 디자인(어두운 테마) 적용·기본값으로, 휴대폰 상단 제목·버튼 겹침 수정
+- `dashboard/index.html`
+
 ### 2026-12-07 15:01 · 3abf830 · 박찬우
 대시보드: 교육뉴스 최신 5개만 표시, 오늘의 과학사에 「더 알아보기」(새 창 검색) 버튼 추가
 - `dashboard/index.html`
@@ -329,10 +333,5 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 
 ### 2026-12-05 15:25 · 241516a · 박찬우
 시작화면: 달력에 문산중 학사일정(나이스)·공휴일(특일정보) 연동, Worker 캐시로 기기 간 동일 표시
-- `docs/start_sync_worker.js`
-- `start/index.html`
-
-### 2026-12-05 15:21 · 25d2dd5 · 박찬우
-시작화면: 다가오는 날을 달력(일정·메모)으로 교체, 동기화 Worker에 일정 저장 추가
 - `docs/start_sync_worker.js`
 - `start/index.html`
