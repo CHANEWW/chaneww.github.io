@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 15:42 · d3e87d7 · 박찬우
+대시보드: 서버 동기화 상태를 상단 캡슐로 표시·업무탭 PIN 자동 연결·이름·테마도 서버 저장, start Worker v3(시간표 학교·교사·설정값 보존)
+- `dashboard/index.html`
+- `docs/start_sync_worker.js`
+
 ### 2026-12-07 15:37 · 07816e4 · 박찬우
 대시보드: visionOS 유리 다듬기 — 흐린 실내 배경·밝은 유리판·테두리 빛·색 원판 아이콘·흰 캡슐 선택·마우스 하이라이트
 - `dashboard/index.html`
@@ -330,7 +335,3 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 시작화면: 위젯 가로·세로 자유 조절(칸 단위 4×8), 모서리 핸들 2방향 드래그, 내용 넘침은 카드 안 스크롤
 - `docs/start_sync_worker.js`
 - `start/index.html`
-
-### 2026-12-05 15:27 · eb239f0 · CHANEWW
-start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무인증 폴백 추가, school-calendar 캐시 v2
-- `docs/start_sync_worker.js`
