@@ -755,8 +755,9 @@ input,textarea{font:inherit}
 .att-rec .del svg{width:12px;height:12px}
 .att-docs{display:flex;flex-direction:column;gap:7px;flex:1 1 auto;min-height:0;max-height:420px;overflow-y:auto;scrollbar-width:thin}
 .att-doc{background:var(--card-solid);border:1px solid var(--chip-edge);border-radius:16px;padding:9px 10px;display:flex;flex-direction:column;gap:4px}
-.att-doc .n{font-size:12.5px;font-weight:700;color:var(--ink)}
+.att-doc .n{font-size:12.5px;font-weight:700;color:var(--ink);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;line-height:1.35}
 .att-doc .d{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-doc .n .card-note{font-weight:500}
 .att-doc .r{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .att-doc .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .att-doc .acts .btn{padding:5px 11px;font-size:11.5px;border-radius:999px;flex:0 0 auto}
@@ -2497,6 +2498,74 @@ html.lg-low .bg span{animation:none}
     ta.focus();
   }
 
+  /* 「지금 우리 반은」(class/our_class.html) Worker에서 2학년 5반 명단(번호·이니셜)을 받아
+     명단 입력칸에 채웁니다. PIN은 코드에 넣지 않고 그때그때 물어봅니다.
+     이미 적힌 실명은 그대로 두고, 비었거나 번호만 있는 줄만 이니셜로 채웁니다. */
+  var OUR_CLASS_URL = 'https://svl-our-class.lovesyat.workers.dev';
+
+  function attRosterMerge(text, roster){
+    var map = {}, order = [];
+    String(text || '').split(/\r?\n/).forEach(function(line){
+      var t = line.trim();
+      if(!t) return;
+      var mm = t.match(/^(\d{1,2})\s*[.)\-:]?\s*(.*)$/);
+      var no = mm ? Number(mm[1]) : 0;
+      if(!no || no > 60) return;
+      if(!(no in map)) order.push(no);
+      map[no] = mm ? String(mm[2] || '').trim() : '';
+    });
+    (Array.isArray(roster) ? roster : []).forEach(function(r){
+      var no = Number(r && r.n);
+      var ini = String((r && r.ini) || '').trim();
+      if(!no || no > 60 || !ini) return;
+      if(!(no in map)){ order.push(no); map[no] = ini; return; }
+      var cur = String(map[no] || '').trim();
+      if(!cur || /^\d+$/.test(cur)) map[no] = ini;
+    });
+    return order.sort(function(a, b){ return a - b; }).map(function(no){
+      return no + ' ' + String(map[no] || '').trim();
+    }).join('\n');
+  }
+
+  function attLoadOurClass(){
+    var ta = $('#attRosterText');
+    var note = $('#attLoadNote');
+    var btn = $('#attLoadOurClass');
+    if(!ta) return;
+    var cls = Number((($('#attCls') || {}).value) || 0);
+    if(!cls || cls < 1 || cls > 30){
+      cls = 5;
+      if($('#attCls')) $('#attCls').value = '5';
+    }
+    var say = function(txt){ if(note) note.textContent = txt; };
+    var pin = window.prompt('「지금 우리 반은」 PIN을 입력하세요');
+    if(!pin) return;
+    say('불러오는 중…');
+    if(btn) btn.disabled = true;
+    fetch(OUR_CLASS_URL + '/state?class=' + cls, {
+      headers: { 'X-Pin': pin.trim() },
+      cache: 'no-store'
+    })
+      .then(function(res){
+        if(res.status === 401 || res.status === 403) throw new Error('pin');
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(data){
+        var roster = (data && data.config && Array.isArray(data.config.roster)) ? data.config.roster : null;
+        if(!roster || !roster.length) throw new Error('empty');
+        ta.value = attRosterMerge(ta.value, roster);
+        say(roster.length + '명 명단을 채웠어요. 「저장」을 누르면 적용됩니다.');
+      })
+      .catch(function(err){
+        var msg = String((err && err.message) || '');
+        if(msg === 'pin') say('PIN이 맞지 않아요.');
+        else if(msg === 'empty') say('「지금 우리 반은」에 등록된 명단이 비어 있어요.');
+        else say('명단을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.');
+      })
+      .then(function(){ if(btn) btn.disabled = false; });
+  }
+
   function attRosterText(cfg){
     return (cfg.students || []).map(function(s){ return s.no + ' ' + (s.name || ''); }).join('\n');
   }
@@ -3340,6 +3409,8 @@ html.lg-low .bg span{animation:none}
         + '<div class="set-row"><span class="set-k">명단 — 한 줄에 「번호 이름」</span>'
         + '<textarea class="set-area" id="attRosterText" rows="10" placeholder="1 김민수">' + escapeHTML(attRosterText(w.cfg)) + '</textarea>'
         + '<span class="set-k">번호만 적으면 이름은 나중에 채울 수 있어요. 명단과 출결은 이 기기와 PIN으로 잠긴 동기화에만 저장된다.</span></div>'
+        + '<div class="sheet-actions" style="align-items:center"><button class="btn ghost" id="attLoadOurClass" type="button">지금 우리 반은 명단 불러오기</button>'
+        + '<span class="set-k" id="attLoadNote" role="status" aria-live="polite"></span></div>'
         + '<div class="sheet-actions"><button class="btn ghost" id="attFill30" type="button">1~30번 자동</button>'
         + '<button class="btn primary" id="attSave" type="button">저장</button></div>';
     }
@@ -3386,6 +3457,8 @@ html.lg-low .bg span{animation:none}
         openSettings(id);
       }else if(t.id === 'attFill30'){
         attFill30();
+      }else if(t.id === 'attLoadOurClass'){
+        attLoadOurClass();
       }else if(t.id === 'attSave'){
         var aItem = findItem(id);
         if(aItem){
