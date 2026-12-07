@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 10:29 · 0374768 · CHANEWW
+Dashboard: fill attendance roster with real names from START sync, never overwrite real names with initials
+- `dashboard/index.html`
+- `dashboard/sw.js`
+
 ### 2026-12-07 09:44 · fec6f05 · CHANEWW
 Dashboard: 결석계 선반이 빈 안내문도 전체 폭으로 펴지게
 - `dashboard/index.html`
@@ -327,9 +332,4 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 
 ### 2026-12-05 13:17 · 5bb07be · CHANEWW
 수업 슬라이드: 학습지·교사용 버튼을 옛 6개 덱(control 바)까지 표시
-- `class/lessons/slide_enhance.js`
-
-### 2026-12-05 13:11 · 3ec31a7 · CHANEWW
-수업 슬라이드: 📄 빈칸 학습지 · 👩‍🏫 교사용 발문 메모 추가 (slide_enhance v1.1.0)
-- `class/lessons/current_voltage_resistance_v2_slides.html`
 - `class/lessons/slide_enhance.js`
