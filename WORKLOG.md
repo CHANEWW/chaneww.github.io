@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 09:42 · 882a8f8 · CHANEWW
+Dashboard: 좁은 폭에서 출결 카드의 결석계 선반을 전체 폭 그리드로, 누계 표 높이 확대
+- `dashboard/index.html`
+
 ### 2026-12-07 09:39 · bb3cd29 · CHANEWW
 Dashboard: 「지금 우리 반은」 명단 불러오기 버튼(출결 명단 초성 채우기)·결석계 카드 이름/학급 간격·SW v3
 - `dashboard/index.html`
@@ -329,7 +333,3 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 ### 2026-12-05 00:05 · 7831bf8 · CHANEWW
 Drop box: keep freshly sent items visible during KV list lag
 - `drop/app.js`
-
-### 2026-12-04 23:59 · ffa21e0 · CHANEWW
-시작페이지: 최근 작업에서 WORKLOG 자동 커밋을 빼고 실제 작업만 표시
-- `start/index.html`
