@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 15:50 · 9880ccd · CHANEWW
+Normalize imported Excalidraw line coordinates
+- `class/whiteboard.js`
+
 ### 2026-12-07 15:46 · faeba31 · CHANEWW
 Add Excalidraw-style whiteboard page to the work tab
 - `class/whiteboard.html`
@@ -331,9 +335,4 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 
 ### 2026-12-05 16:01 · 35bf235 · 박찬우
 시작화면: 카드 재배치 애니메이션을 웹 애니메이션 API로 바꿔 드래그 중 위 카드가 자연스럽게 내려오도록 보완
-- `start/index.html`
-
-### 2026-12-05 15:33 · 132c47a · 박찬우
-시작화면: 세로 칸 조절·내용 스크롤 되돌림(가로 조절 방식 복원), 달력 칸 간격·크기 축소 (학사일정 연동은 유지)
-- `docs/start_sync_worker.js`
 - `start/index.html`
