@@ -529,6 +529,9 @@ input,textarea{font:inherit}
 .hist-year{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.1;color:var(--accent)}
 .hist-title{margin:0;font-size:16px;font-weight:700;line-height:1.4;color:var(--ink);word-break:keep-all}
 .hist-text{margin:0;font-size:13.5px;line-height:1.65;color:var(--ink2);word-break:keep-all}
+.hist-go{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;box-shadow:0 10px 20px -12px rgba(10,132,255,.9);transition:transform .3s var(--spring)}
+.hist-go svg{width:14px;height:14px}
+.hist-go:active{transform:scale(.95)}
 .act-bars{display:flex;align-items:flex-end;gap:2px;height:96px;padding:6px 2px 0}
 .act-bars i{flex:1 1 0;min-width:2px;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--accent),var(--accent2));opacity:.85}
 .act-cap{margin:0;font-size:12px;color:var(--muted)}
@@ -3122,7 +3125,9 @@ html.lg-low .bg span{animation:none}
       + '<span class="pill' + (isToday ? ' ok' : '') + '">' + (isToday ? '오늘 ' : '') + md + '</span>'
       + '<span class="pill">' + escapeHTML(it.f) + '</span></div>'
       + '<p class="hist-title">' + escapeHTML(it.t) + '</p>'
-      + '<p class="hist-text">' + escapeHTML(it.s) + '</p>';
+      + '<p class="hist-text">' + escapeHTML(it.s) + '</p>'
+      + '<a class="hist-go" href="https://search.naver.com/search.naver?query=' + encodeURIComponent(it.y + '년 ' + it.t.replace(/[「」]/g, '')) + '" target="_blank" rel="noopener">'
+      + '더 알아보기 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5.4A1.6 1.6 0 0 1 17.4 21H5.6A1.6 1.6 0 0 1 4 19.4V7.6A1.6 1.6 0 0 1 5.6 6H11"/></svg></a>';
     one.hidden = false;
   }
 
@@ -3670,6 +3675,23 @@ html.lg-low .bg span{animation:none}
       .then(function(){ if(btn) btn.classList.remove('spin'); });
   }
 
+  /* 최신순으로 정렬해 앞의 n개만. 날짜는 'MM.DD'(또는 'YYYY.MM.DD …')로 오므로
+     오늘보다 뒤의 월일은 작년으로 본다(12월 말 → 1월 초 경계). */
+  function newsLatest(items, n){
+    var now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    var when = function(it){
+      var m = /(?:(\d{4})\D)?(\d{1,2})\D(\d{1,2})/.exec(String(it.date || ''));
+      if(!m) return 0;
+      var y = m[1] ? +m[1] : now.getFullYear();
+      var t = Date.UTC(y, +m[2] - 1, +m[3]);
+      if(!m[1] && t > today + 86400000) t = Date.UTC(y - 1, +m[2] - 1, +m[3]);
+      return t;
+    };
+    return items.map(function(it, i){ return { it: it, t: when(it), i: i }; })
+      .sort(function(a, b){ return (b.t - a.t) || (a.i - b.i); })
+      .slice(0, n).map(function(x){ return x.it; });
+  }
+
   function loadNews(el){
     var list = el.querySelector('.news-list');
     var empty = el.querySelector('.empty-note');
@@ -3679,7 +3701,7 @@ html.lg-low .bg span{animation:none}
     fetch(SYNC_URL + '/news', { cache: 'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(d){
-        var items = (d && Array.isArray(d.items)) ? d.items : [];
+        var items = newsLatest((d && Array.isArray(d.items)) ? d.items : [], 5);
         list.innerHTML = items.map(function(it){
           return '<li><a href="' + escapeHTML(it.link) + '" target="_blank" rel="noopener">'
             + escapeHTML(it.title) + '<span class="nd">' + escapeHTML((it.date || '').slice(0, 16)) + '</span></a></li>';
