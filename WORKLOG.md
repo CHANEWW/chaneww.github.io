@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 15:37 · 07816e4 · 박찬우
+대시보드: visionOS 유리 다듬기 — 흐린 실내 배경·밝은 유리판·테두리 빛·색 원판 아이콘·흰 캡슐 선택·마우스 하이라이트
+- `dashboard/index.html`
+
 ### 2026-12-07 15:09 · 8467e6b · 박찬우
 대시보드: visionOS 그래파이트 유리 디자인(어두운 테마) 적용·기본값으로, 휴대폰 상단 제목·버튼 겹침 수정
 - `dashboard/index.html`
@@ -330,8 +334,3 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 ### 2026-12-05 15:27 · eb239f0 · CHANEWW
 start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무인증 폴백 추가, school-calendar 캐시 v2
 - `docs/start_sync_worker.js`
-
-### 2026-12-05 15:25 · 241516a · 박찬우
-시작화면: 달력에 문산중 학사일정(나이스)·공휴일(특일정보) 연동, Worker 캐시로 기기 간 동일 표시
-- `docs/start_sync_worker.js`
-- `start/index.html`
