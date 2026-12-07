@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 09:39 · bb3cd29 · CHANEWW
+Dashboard: 「지금 우리 반은」 명단 불러오기 버튼(출결 명단 초성 채우기)·결석계 카드 이름/학급 간격·SW v3
+- `dashboard/index.html`
+- `dashboard/sw.js`
+
 ### 2026-12-07 09:17 · ad642f8 · CHANEWW
 Dashboard: class attendance records with absence certificate download, calendar size presets, dense grid packing
 - `dashboard/index.html`
@@ -328,8 +333,3 @@ Drop box: keep freshly sent items visible during KV list lag
 ### 2026-12-04 23:59 · ffa21e0 · CHANEWW
 시작페이지: 최근 작업에서 WORKLOG 자동 커밋을 빼고 실제 작업만 표시
 - `start/index.html`
-
-### 2026-12-04 23:56 · 7d09a94 · CHANEWW
-시작페이지: 홈 화면 앱 설치용 서비스 워커 추가와 보조 글자 대비 조정
-- `start/index.html`
-- `start/sw.js`
