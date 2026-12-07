@@ -118,6 +118,10 @@ function sanitizeState(s) {
     if (w.type === 'attendance') out.cfg = sanitizeAttendance(w.cfg);
     if (w.type === 'note') out.cfg.text = str(w.cfg && w.cfg.text, 4000);
     if (w.type === 'timetable') {
+      // 이번 주 시간표(2026-12-07): 학교·교사 번호. 예전 학년·반도 그대로 받아 둔다.
+      const school = w.cfg && w.cfg.school;
+      out.cfg.school = (school === 'munsan' || school === 'daegok') ? school : '';
+      out.cfg.teacher = Math.min(200, Math.max(0, parseInt(w.cfg && w.cfg.teacher, 10) || 0));
       out.cfg.grade = Math.min(3, Math.max(0, parseInt(w.cfg && w.cfg.grade, 10) || 0));
       out.cfg.cls = Math.min(30, Math.max(0, parseInt(w.cfg && w.cfg.cls, 10) || 0));
     }
@@ -137,7 +141,15 @@ function sanitizeState(s) {
   const events = src.slice(0, 400)
     .map((e) => ({ id: str(e && e.id, 40), date: str(e && e.date, 10), title: str(e && e.title, 60), memo: str(e && e.memo, 1000) }))
     .filter((e) => e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
-  return { updatedAt: Number(s.updatedAt) || 0, lv: Number(s.lv) || 1, widgets, todos, events };
+  // 기기 설정 중 서버에 함께 두는 것: 부를 이름 · 테마 (위치는 저장하지 않음)
+  let prefs = null;
+  if (s.prefs && typeof s.prefs === 'object') {
+    prefs = { name: str(s.prefs.name, 12).trim() };
+    if (s.prefs.theme === 'dark' || s.prefs.theme === 'light') prefs.theme = s.prefs.theme;
+  }
+  const out = { updatedAt: Number(s.updatedAt) || 0, lv: Number(s.lv) || 1, widgets, todos, events };
+  if (prefs) out.prefs = prefs;
+  return out;
 }
 
 /* ── 학교 학사일정 (나이스 오픈API) · 공휴일 (공공데이터포털 특일정보) ──
@@ -409,7 +421,7 @@ export default {
 
     try {
       if (path === '/ping' && request.method === 'GET') {
-        return reply({ ok: true, service: SERVICE, version: 2, pinSet: !!env.START_PIN, absence: true });
+        return reply({ ok: true, service: SERVICE, version: 3, pinSet: !!env.START_PIN, absence: true, prefs: true });
       }
 
       if (path === '/auth' && request.method === 'POST') {
