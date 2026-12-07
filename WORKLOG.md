@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 11:00 · aca3fee · CHANEWW
+결석계 누가기록: PIN AES-GCM 암호화 동기화(/absence)·삭제 표시 병합·대시보드 연동
+- `class/absence_form.html`
+- `class/absence_sync.js`
+- `dashboard/index.html`
+- `docs/start_sync_deploy.md`
+- `docs/start_sync_worker.js`
+
 ### 2026-12-07 10:29 · 0374768 · CHANEWW
 Dashboard: fill attendance roster with real names from START sync, never overwrite real names with initials
 - `dashboard/index.html`
@@ -329,7 +337,3 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 - `start/index.html`
 - `start/manifest.webmanifest`
 - `start/sw.js`
-
-### 2026-12-05 13:17 · 5bb07be · CHANEWW
-수업 슬라이드: 학습지·교사용 버튼을 옛 6개 덱(control 바)까지 표시
-- `class/lessons/slide_enhance.js`
