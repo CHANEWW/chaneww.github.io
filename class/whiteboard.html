@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script>
+/* 업무 탭에서 PIN 인증을 마친 같은 탭에서만 연다. 직접 열면 work.html 로 보낸다. */
+(function(){try{if(sessionStorage.getItem('svl_work_unlocked')==='1'&&sessionStorage.getItem('svl_tt_pin'))return;}catch(e){}
+var here=location.pathname+location.search+location.hash;
+location.replace('../work.html?next='+encodeURIComponent(here));})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>화이트보드 · Science Virtual LAB</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/class/whiteboard.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="화이트보드">
+<meta name="theme-color" content="#f4f7f6">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="손그림 화이트보드 — 도형·화살표·자유 그리기·과학 스탬프·이미지, 다중 보드 자동 저장과 PNG·SVG·.excalidraw 내보내기 (Science Virtual LAB)">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="../labs/common/work-tool.css">
+<link rel="stylesheet" href="../labs/common/feedback.css">
+<style>
+/* ============================================================
+   화이트보드 — class/whiteboard.html + whiteboard.js
+   ------------------------------------------------------------
+   · Excalidraw 스타일 손그림 캔버스 (외부 CDN 라이브러리 없이 자체 구현)
+   · 도형·화살표·펜·글자·이미지·지우개·레이저, 무한 캔버스, 다중 보드
+   · 자동 저장(localStorage) · .excalidraw / PNG / SVG 내보내기
+   ============================================================ */
+:root{
+  --page:#f4f7f6; --card:#ffffff; --card2:#fbfdfc; --ink:#1c1c1e; --ink2:#5b6b72; --ink3:#8a97a0;
+  --line:#e2e8e6; --line2:#eef2f1; --brand:#2c3e50; --soft:#eef3f6;
+  --shadow:0 10px 30px -18px rgba(20,40,50,.35), 0 2px 8px rgba(20,40,50,.05);
+  --shadow-lg:0 24px 60px -30px rgba(10,25,32,.45);
+  --canvas:#ffffff; --canvasGrid:#e8eeec; --canvasDot:#d8e2df;
+  --ok:#0b7a52; --warn:#b45309; --err:#dc2626;
+}
+body.wb-body.dark{
+  --page:#0d1418; --card:#131e23; --card2:#18252b; --ink:#e8f1f4; --ink2:#a3b4bb; --ink3:#7d929a;
+  --line:#22323b; --line2:#1b2931; --brand:#e8f1f4; --soft:#1b2a32;
+  --shadow:0 10px 30px -18px rgba(0,0,0,.7), 0 2px 8px rgba(0,0,0,.35);
+  --shadow-lg:0 24px 60px -30px rgba(0,0,0,.8);
+  --canvas:#121b20; --canvasGrid:#1c2a31; --canvasDot:#243238;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body.wb-body{
+  position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased;
+  font-family:'SeoulNamsan',-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+body.wb-body [hidden]{display:none !important}
+body.wb-body.dark .wt-bar{background:rgba(13,20,24,.94);border-bottom-color:var(--line)}
+body.wb-body.dark .wt-brand,body.wb-body.dark .wt-brand b{color:var(--ink)}
+body.wb-body.dark .wt-brand .wt-logo{background:#2b4250;color:#fff}
+body.wb-body.dark .wt-brand .wt-sep{color:var(--ink3)}
+body.wb-body.dark .wt-pill{background:var(--card);border-color:var(--line);color:#dbe8ec;box-shadow:none}
+body.wb-body.dark .wt-pill:hover{border-color:#38505c}
+
+/* ---------------- 상단 바 ---------------- */
+body.wb-body .wt-bar{flex:0 0 auto;padding:11px 20px;background:rgba(244,247,246,.94)}
+body.wb-body .wt-brand .wt-logo{background:var(--brand);color:#fff}
+body.wb-body .wt-name{font-size:16.5px}
+body.wb-body .wt-acts > #navWork{order:1}
+body.wb-body .wt-acts > #navHome{order:2}
+body.wb-body .wt-acts > #lockBtn{order:3}
+body.wb-body .wt-acts > .top-right-bar{order:4}
+body.wb-body .wt-acts .tr-util > #feedback-btn{order:1}
+body.wb-body .wt-acts .tr-util > #themeToggle{order:2}
+body.wb-body .wt-pill{padding:7px 12px;font-size:13px}
+
+/* ---------------- 보드 탭 줄 ---------------- */
+.wb-boardbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 14px 7px 12px;
+  background:var(--card);border-bottom:1px solid var(--line);min-height:46px;
+}
+.wb-tabs{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:0 1 auto;padding:1px}
+.wb-tabs::-webkit-scrollbar{display:none}
+.wb-tab{
+  display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;max-width:190px;
+  padding:7px 12px;border-radius:9px;border:1px solid transparent;background:transparent;
+  color:var(--ink2);font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;white-space:nowrap;
+  transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.wb-tab span.n{overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.wb-tab:hover{background:var(--soft);color:var(--ink)}
+.wb-tab.on{background:var(--soft);border-color:var(--line);color:var(--ink)}
+.wb-tab .x{display:none;font-size:14px;line-height:1;color:var(--ink3);padding:0 1px;border-radius:4px}
+.wb-tab.on .x{display:inline-block}
+.wb-tab .x:hover{color:var(--err)}
+.wb-tabnew{
+  flex:0 0 auto;width:30px;height:30px;border-radius:9px;border:1px dashed var(--line);background:transparent;
+  color:var(--ink2);font-size:16px;font-weight:900;font-family:inherit;cursor:pointer;line-height:1;
+}
+.wb-tabnew:hover{background:var(--soft);color:var(--ink)}
+.wb-bbar-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:auto}
+.wb-abtn{
+  display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:9px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink2);font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;
+  white-space:nowrap;transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.wb-abtn:hover{background:var(--soft);color:var(--ink);border-color:#cdd8d5}
+
+/* ---------------- 무대 ---------------- */
+.wb-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--canvas);touch-action:none}
+#canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.wb-stage[data-tool="hand"] #canvas{cursor:grab}
+.wb-stage[data-tool="hand"].panning #canvas{cursor:grabbing}
+.wb-stage[data-tool="select"] #canvas{cursor:default}
+.wb-stage[data-tool="text"] #canvas{cursor:text}
+.wb-stage[data-tool="eraser"] #canvas{cursor:cell}
+.wb-stage[data-tool="laser"] #canvas{cursor:crosshair}
+.wb-stage[data-tool="rectangle"] #canvas,.wb-stage[data-tool="diamond"] #canvas,
+.wb-stage[data-tool="ellipse"] #canvas,.wb-stage[data-tool="arrow"] #canvas,
+.wb-stage[data-tool="line"] #canvas,.wb-stage[data-tool="draw"] #canvas{cursor:crosshair}
+.wb-stage.spacepan #canvas{cursor:grab}
+
+/* ---------------- 공통 카드/버튼 ---------------- */
+.wb-card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.wb-toolbar{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;
+  display:flex;align-items:center;gap:3px;padding:5px;max-width:calc(100% - 300px);
+  background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);
+  overflow-x:auto;scrollbar-width:none;
+}
+.wb-toolbar::-webkit-scrollbar{display:none}
+.tb{
+  position:relative;flex:0 0 auto;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;
+  border:none;border-radius:9px;background:transparent;color:var(--ink);font-family:inherit;cursor:pointer;
+  transition:background .13s ease,color .13s ease,transform .1s ease;
+}
+.tb:hover{background:var(--soft)}
+.tb:active{transform:scale(.94)}
+.tb.on{background:var(--brand);color:var(--card)}
+body.wb-body.dark .tb.on{color:#0d1418}
+.tb .g{font-size:18px;line-height:1;font-weight:900;pointer-events:none}
+.tb[data-tool="text"] .g{font-family:Georgia,serif;font-size:19px}
+.tb[data-tool="select"] .g{font-size:20px}
+.tb .k{position:absolute;right:2px;bottom:1px;font-size:8.5px;font-weight:900;color:var(--ink3);line-height:1;pointer-events:none}
+.tb.on .k{color:rgba(255,255,255,.65)}
+.tb-sep{flex:0 0 auto;width:1px;height:22px;background:var(--line);margin:0 3px}
+.tb.small{width:32px;height:32px}
+.tb.small .g{font-size:15px}
+
+/* ---------------- 스타일 패널 ---------------- */
+.wb-props{
+  position:absolute;top:10px;left:12px;z-index:26;width:236px;max-height:calc(100% - 96px);
+  display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);overflow:hidden;transition:transform .18s ease,opacity .18s ease;
+}
+.wb-props.closed{transform:translateX(-120%);opacity:0;pointer-events:none}
+.wb-props-head{display:flex;align-items:center;gap:6px;padding:10px 12px 8px;border-bottom:1px solid var(--line2)}
+.wb-props-head .t{font-size:12px;font-weight:900;letter-spacing:-.2px;color:var(--ink);flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-props-head .x{border:none;background:transparent;color:var(--ink3);font-size:18px;line-height:1;cursor:pointer;padding:0 2px;border-radius:5px}
+.wb-props-head .x:hover{color:var(--ink);background:var(--soft)}
+.wb-props-body{padding:4px 12px 12px;overflow-y:auto;overscroll-behavior:contain}
+.ps{padding:10px 0 4px;border-bottom:1px solid var(--line2)}
+.ps:last-child{border-bottom:none}
+.ps h3{margin:0 0 8px;font-size:10.5px;font-weight:900;color:var(--ink3);letter-spacing:.2px;display:flex;align-items:center;gap:5px}
+.ps h3 .v{margin-left:auto;font-size:10px;color:var(--ink3);font-weight:900;letter-spacing:0}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sw button{
+  position:relative;width:100%;aspect-ratio:1/1;max-height:34px;border-radius:7px;border:1px solid var(--line);
+  background:#fff;cursor:pointer;padding:0;transition:transform .1s ease,box-shadow .12s ease;overflow:hidden;
+}
+.sw button:hover{transform:scale(1.06)}
+.sw button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--brand)}
+.sw button .none{position:absolute;inset:0;background:
+  linear-gradient(45deg,transparent 46%,#e03131 46%,#e03131 54%,transparent 54%)}
+.ps .custom{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:10.5px;font-weight:900;color:var(--ink3)}
+.ps .custom input[type=color]{
+  width:26px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer;
+}
+.ps .custom span{color:var(--ink2)}
+.row{display:flex;gap:5px;flex-wrap:wrap}
+.row.seg{background:var(--soft);padding:3px;border-radius:9px;gap:2px;flex-wrap:nowrap}
+.row.seg button{
+  flex:1 1 0;min-width:0;height:29px;border:none;border-radius:7px;background:transparent;color:var(--ink2);
+  font-family:inherit;font-size:11px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:3px;
+}
+.row.seg button:hover{color:var(--ink)}
+.row.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(20,40,50,.13)}
+body.wb-body.dark .row.seg button.on{box-shadow:none;background:#2a3d46}
+.row.btns button{
+  flex:1 1 0;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink2);
+  font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;
+}
+.row.btns button:hover{background:var(--soft);color:var(--ink)}
+.row.sq button{height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.ps select{
+  width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);
+  font-family:inherit;font-size:11.5px;font-weight:900;
+}
+.ps .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ps .lab{font-size:10px;font-weight:900;color:var(--ink3);margin:7px 0 4px}
+.range{display:flex;align-items:center;gap:8px}
+.range input[type=range]{flex:1 1 auto;min-width:0;accent-color:var(--brand);height:18px}
+.range .v{font-size:11px;font-weight:900;color:var(--ink2);width:34px;text-align:right}
+.wb-empty{padding:10px 2px 12px;font-size:11px;font-weight:800;color:var(--ink3);line-height:1.6;word-break:keep-all}
+.wb-empty b{color:var(--ink2)}
+
+/* ---------------- 줌 바 ---------------- */
+.wb-zoom{
+  position:absolute;left:12px;bottom:12px;z-index:25;display:flex;align-items:center;gap:2px;padding:4px;
+  background:var(--card);border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow);
+}
+.wb-zoom .zb{
+  width:30px;height:30px;border:none;border-radius:7px;background:transparent;color:var(--ink2);
+  font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+}
+.wb-zoom .zb:hover{background:var(--soft);color:var(--ink)}
+.wb-zoom .zb.on{background:var(--soft);color:var(--ink)}
+.wb-zoom .zlab{
+  min-width:46px;height:30px;border:none;border-radius:7px;background:transparent;color:var(--ink);font-family:inherit;
+  font-size:11.5px;font-weight:900;cursor:pointer;
+}
+.wb-zoom .zlab:hover{background:var(--soft)}
+.wb-zoom .zsep{width:1px;height:20px;background:var(--line);margin:0 3px}
+
+/* ---------------- 상태 표시 ---------------- */
+.wb-status{
+  position:absolute;right:12px;bottom:12px;z-index:24;display:flex;align-items:center;gap:10px;
+  font-size:10.5px;font-weight:900;color:var(--ink3);pointer-events:none;
+}
+.wb-status .pill{padding:4px 8px;border-radius:7px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);white-space:nowrap}
+.wb-status .hint{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------------- 라이브러리(스탬프) ---------------- */
+.wb-lib{
+  position:absolute;top:10px;right:12px;bottom:56px;z-index:27;width:250px;display:flex;flex-direction:column;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
+  transform:translateX(calc(100% + 20px));transition:transform .2s ease;
+}
+.wb-lib.open{transform:none}
+.wb-lib-head{display:flex;align-items:center;gap:6px;padding:11px 12px 9px;border-bottom:1px solid var(--line2)}
+.wb-lib-head .t{font-size:12px;font-weight:900;flex:1 1 auto}
+.wb-lib-head .x{border:none;background:transparent;color:var(--ink3);font-size:18px;line-height:1;cursor:pointer;padding:0 2px}
+.wb-lib-head .x:hover{color:var(--ink)}
+.wb-lib-body{padding:10px;overflow-y:auto;overscroll-behavior:contain}
+.wb-lib-sub{font-size:10.5px;font-weight:800;color:var(--ink3);line-height:1.55;margin:0 2px 9px}
+.wb-lib-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.lib-item{
+  display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:7px 7px 5px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card2);cursor:pointer;font-family:inherit;color:var(--ink2);
+  transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease;
+}
+.lib-item:hover{transform:translateY(-1px);border-color:#c9d5d2;box-shadow:0 6px 14px -10px rgba(20,40,50,.6)}
+.lib-item:active{transform:scale(.98)}
+.lib-item canvas{width:100%;height:52px;display:block}
+.lib-item .nm{font-size:10.5px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------------- 글자 편집기 ---------------- */
+.wb-texted{
+  position:absolute;z-index:40;display:none;margin:0;padding:2px 3px;border:1.5px solid #4c8df6;
+  border-radius:4px;background:transparent;color:#1e1e1e;resize:none;overflow:hidden;
+  font-family:'SeoulNamsan',-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.25;outline:none;box-shadow:0 0 0 3px rgba(76,141,246,.16);white-space:pre-wrap;word-break:break-word;
+}
+.wb-texted.on{display:block}
+.wb-drop{
+  position:absolute;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
+  background:rgba(76,141,246,.10);border:3px dashed #4c8df6;color:#1d4ed8;font-size:16px;font-weight:900;
+  pointer-events:none;
+}
+.wb-drop.on{display:flex}
+.wb-hint{
+  position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:20;padding:7px 14px;border-radius:999px;
+  background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--ink2);
+  font-size:11.5px;font-weight:900;white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;
+  transition:opacity .3s ease;
+}
+.wb-hint.gone{opacity:0;pointer-events:none}
+
+/* ---------------- 모달 ---------------- */
+.wb-modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:rgba(15,25,30,.42);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.wb-modal[hidden]{display:none !important}
+.wbm-card{
+  width:100%;max-width:470px;max-height:90vh;overflow:auto;background:var(--card);border-radius:18px;
+  box-shadow:var(--shadow-lg);padding:20px 20px 16px;border:1px solid var(--line);
+}
+.wbm-card h2{margin:0 0 4px;font-size:17px;font-weight:900;letter-spacing:-.4px;display:flex;align-items:center;gap:7px}
+.wbm-card .sub{margin:0 0 14px;font-size:12px;font-weight:800;color:var(--ink2);line-height:1.6;word-break:keep-all}
+.wbm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wbm-grid button{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 13px;border-radius:11px;
+  border:1px solid var(--line);background:var(--card2);color:var(--ink);font-family:inherit;font-size:13px;
+  font-weight:900;cursor:pointer;text-align:left;transition:background .14s ease,border-color .14s ease;
+}
+.wbm-grid button:hover{background:var(--soft);border-color:#c9d5d2}
+.wbm-grid button small{font-size:10.5px;font-weight:800;color:var(--ink3)}
+.wbm-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 0}
+.wbm-list button{
+  display:flex;align-items:center;gap:9px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--card2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;text-align:left;
+}
+.wbm-list button:hover{background:var(--soft)}
+.wbm-list button.danger{color:#dc2626}
+.wbm-list button .r{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--ink3)}
+.wbm-check{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;color:var(--ink2);margin:0 0 12px;cursor:pointer}
+.wbm-check input{width:16px;height:16px;accent-color:var(--brand)}
+.wbm-acts{display:flex;gap:8px;margin-top:14px}
+.wbm-acts button{flex:1 1 auto;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink2);font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer}
+.wbm-acts button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.wbm-acts button:hover{filter:brightness(1.03)}
+.wbm-sec{margin:14px 0 2px;font-size:10.5px;font-weight:900;color:var(--ink3);letter-spacing:.3px}
+.help-table{width:100%;border-collapse:collapse;font-size:12px}
+.help-table td{padding:6px 4px;border-bottom:1px solid var(--line2);vertical-align:top;line-height:1.5}
+.help-table td:first-child{white-space:nowrap;width:44%;font-weight:900;color:var(--ink)}
+.help-table td:last-child{color:var(--ink2);font-weight:800}
+.help-table kbd{display:inline-block;padding:1px 6px;border-radius:5px;background:var(--soft);border:1px solid var(--line);
+  font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:900}
+.help-note{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);
+  font-size:10.5px;font-weight:800;color:var(--ink3);line-height:1.7;word-break:keep-all}
+.wbm-stat{margin-top:10px;font-size:10.5px;font-weight:800;color:var(--ink3);line-height:1.6}
+
+/* ---------------- 반응형 ---------------- */
+@media (max-width:1080px){
+  .wb-toolbar{max-width:calc(100% - 24px)}
+  .wb-props{top:64px}
+}
+@media (max-width:760px){
+  body.wb-body .wt-bar{padding:9px 10px;gap:6px}
+  body.wb-body .wt-name{font-size:14px}
+  body.wb-body .wt-name .wt-site{display:none}
+  body.wb-body .wt-pill{padding:7px 10px;font-size:12px}
+  body.wb-body .wt-pill .lbl{display:none}
+  .wb-boardbar{padding:6px 8px;gap:6px;min-height:42px}
+  .wb-abtn span{display:none}
+  .wb-abtn{padding:7px 9px}
+  .wb-tab{max-width:140px;padding:6px 9px;font-size:12px}
+  .wb-toolbar{top:6px;max-width:calc(100% - 12px);padding:4px;gap:1px;flex-wrap:wrap;justify-content:center;overflow:visible}
+  .tb{width:34px;height:34px}
+  .tb .g{font-size:17px}
+  .wb-props{
+    top:auto;left:6px;right:6px;bottom:6px;width:auto;max-height:56%;
+    transform:translateY(calc(100% + 12px));border-radius:16px;
+  }
+  .wb-props.closed{transform:translateY(calc(100% + 12px));opacity:1}
+  .wb-props.open{transform:none}
+  .wb-lib{top:104px;right:6px;bottom:54px;width:min(300px,86vw)}
+  .wb-zoom{bottom:8px;left:8px;padding:3px}
+  .wb-zoom .zb{width:28px;height:28px}
+  .wb-status{display:none}
+  .wb-hint{bottom:52px;font-size:10.5px;padding:6px 11px}
+  .wbm-grid{grid-template-columns:1fr}
+}
+@media (max-width:400px){
+  .tb{width:31px;height:31px}
+  .tb .g{font-size:16px}
+  .tb .k{display:none}
+}
+@media print{
+  body.wb-body{position:static;height:auto;overflow:visible}
+  .wt-bar,.wb-boardbar,.wb-toolbar,.wb-props,.wb-zoom,.wb-status,.wb-lib,.wb-hint,#canvas,.wb-modal{display:none !important}
+}
+</style>
+</head>
+<body class="wt wb-body">
+
+<header class="wt-bar">
+  <a class="wt-brand" href="../work.html">
+    <span class="wt-logo">⚡</span>
+    <span class="wt-name"><span class="wt-site">Science Virtual LAB <span class="wt-sep">·</span> </span><b>화이트보드</b></span>
+  </a>
+  <div class="wt-acts">
+    <a class="wt-pill" id="navWork" href="../work.html"><span aria-hidden="true">←</span> <span class="lbl">업무</span></a>
+    <a class="wt-pill" id="navHome" href="../index.html"><span aria-hidden="true">🏠</span> <span class="lbl">메인</span></a>
+    <button class="wt-pill" id="lockBtn" type="button"><span aria-hidden="true">🔒</span> <span class="lbl">잠금</span></button>
+    <div class="top-right-bar"><div class="tr-util">
+      <button class="wt-pill" id="feedback-btn" type="button" aria-haspopup="dialog" aria-controls="feedback-overlay" aria-label="제안하기" title="제안하기"><span class="fb-open-icon" aria-hidden="true">💡</span> <span class="lbl fb-open-label" data-i18n="fb_lbl">제안하기</span></button>
+      <button class="wt-pill" id="themeToggle" type="button" aria-label="주간/야간 모드 전환" title="주간/야간 모드 전환"><span id="themeGlyph">🌙</span></button>
+    </div></div>
+  </div>
+</header>
+
+<div class="wb-boardbar">
+  <div class="wb-tabs" id="boardTabs" role="tablist" aria-label="보드 목록"></div>
+  <button class="wb-tabnew" id="newBoardBtn" type="button" title="새 보드 만들기" aria-label="새 보드 만들기">＋</button>
+  <div class="wb-bbar-acts">
+    <button class="wb-abtn" id="openBtn" type="button" title=".excalidraw 파일 불러오기">📂 <span>불러오기</span></button>
+    <button class="wb-abtn" id="exportBtn" type="button" title="PNG·SVG·.excalidraw 내보내기">⬇ <span>내보내기</span></button>
+    <button class="wb-abtn" id="menuBtn" type="button" title="메뉴·도움말" aria-label="메뉴">☰</button>
+  </div>
+</div>
+
+<main class="wb-stage" id="stage" data-tool="select">
+  <canvas id="canvas" aria-label="화이트보드 캔버스"></canvas>
+
+  <!-- ================= 도구 모음 ================= -->
+  <div class="wb-toolbar" id="toolbar" role="toolbar" aria-label="그리기 도구">
+    <button class="tb on" type="button" data-tool="select" title="선택 (V)"><span class="g">↖</span><span class="k">V</span></button>
+    <button class="tb" type="button" data-tool="hand" title="손바닥 · 화면 이동 (H)"><span class="g">✋</span><span class="k">H</span></button>
+    <button class="tb" type="button" data-tool="rectangle" title="사각형 (R)"><span class="g">▭</span><span class="k">R</span></button>
+    <button class="tb" type="button" data-tool="diamond" title="마름모 (D)"><span class="g">◇</span><span class="k">D</span></button>
+    <button class="tb" type="button" data-tool="ellipse" title="원·타원 (O)"><span class="g">◯</span><span class="k">O</span></button>
+    <button class="tb" type="button" data-tool="arrow" title="화살표 (A)"><span class="g">→</span><span class="k">A</span></button>
+    <button class="tb" type="button" data-tool="line" title="선 (L)"><span class="g">╱</span><span class="k">L</span></button>
+    <button class="tb" type="button" data-tool="draw" title="자유 그리기 (P)"><span class="g">✏️</span><span class="k">P</span></button>
+    <button class="tb" type="button" data-tool="text" title="글자 (T)"><span class="g">T</span><span class="k">T</span></button>
+    <button class="tb" type="button" data-tool="image" title="이미지 넣기 (0)"><span class="g">🖼️</span><span class="k">0</span></button>
+    <button class="tb" type="button" data-tool="eraser" title="지우개 (E)"><span class="g">🧽</span><span class="k">E</span></button>
+    <button class="tb" type="button" data-tool="laser" title="레이저 포인터 (K)"><span class="g">✨</span><span class="k">K</span></button>
+    <i class="tb-sep" aria-hidden="true"></i>
+    <button class="tb small" id="lockToolBtn" type="button" title="도구 잠금 · 계속 이 도구로 그리기 (Q)" aria-pressed="false"><span class="g" id="lockToolGlyph">🔓</span></button>
+    <button class="tb small" id="libToggle" type="button" title="과학 스탬프 (S)" aria-pressed="false"><span class="g">🧪</span></button>
+    <button class="tb small" id="propsToggle" type="button" title="스타일 패널" aria-pressed="false"><span class="g">🎨</span></button>
+  </div>
+
+  <!-- ================= 스타일 패널 ================= -->
+  <aside class="wb-props" id="propsPanel" aria-label="그리기 스타일">
+    <div class="wb-props-head">
+      <span class="t" id="propsTitle">새로 그릴 스타일</span>
+      <button class="x" id="propsClose" type="button" title="패널 접기" aria-label="패널 접기">×</button>
+    </div>
+    <div class="wb-props-body" id="propsBody">
+
+      <div class="ps" data-sec="stroke">
+        <h3>선 색</h3>
+        <div class="sw" id="strokeSwatches"></div>
+        <label class="custom"><input type="color" id="strokeCustom" value="#1e1e1e"><span>직접 고르기</span></label>
+      </div>
+
+      <div class="ps" data-sec="fill">
+        <h3>배경 색</h3>
+        <div class="sw" id="bgSwatches"></div>
+        <label class="custom"><input type="color" id="bgCustom" value="#a5d8ff"><span>직접 고르기</span></label>
+        <div class="lab">채우기 방식</div>
+        <div class="row seg" id="fillBtns">
+          <button type="button" data-fillstyle="hachure" title="빗금">///</button>
+          <button type="button" data-fillstyle="cross-hatch" title="격자">###</button>
+          <button type="button" data-fillstyle="solid" title="단색">█</button>
+        </div>
+      </div>
+
+      <div class="ps" data-sec="strokeStyle">
+        <h3>선 굵기</h3>
+        <div class="row seg" id="widthBtns">
+          <button type="button" data-width="1" title="얇게"><span style="display:block;width:20px;height:1px;background:currentColor"></span></button>
+          <button type="button" data-width="2" title="보통"><span style="display:block;width:20px;height:2px;background:currentColor"></span></button>
+          <button type="button" data-width="4" title="굵게"><span style="display:block;width:20px;height:4px;background:currentColor"></span></button>
+        </div>
+        <div class="lab">선 모양</div>
+        <div class="row seg" id="styleBtns">
+          <button type="button" data-sstyle="solid" title="실선"><span style="display:block;width:20px;border-top:1.5px solid currentColor"></span></button>
+          <button type="button" data-sstyle="dashed" title="파선"><span style="display:block;width:20px;border-top:1.5px dashed currentColor"></span></button>
+          <button type="button" data-sstyle="dotted" title="점선"><span style="display:block;width:20px;border-top:2px dotted currentColor"></span></button>
+        </div>
+      </div>
+
+      <div class="ps" data-sec="rough">
+        <h3>손그림 정도</h3>
+        <div class="row seg" id="roughBtns">
+          <button type="button" data-rough="0" title="깔끔하게">깔끔</button>
+          <button type="button" data-rough="1" title="손그림">손그림</button>
+          <button type="button" data-rough="2" title="아주 거침">거침</button>
+        </div>
+      </div>
+
+      <div class="ps" data-sec="edges">
+        <h3>모서리</h3>
+        <div class="row seg" id="edgeBtns">
+          <button type="button" data-edge="sharp" title="각지게">각지게</button>
+          <button type="button" data-edge="round" title="둥글게">둥글게</button>
+        </div>
+      </div>
+
+      <div class="ps" data-sec="arrow">
+        <h3>화살표 끝</h3>
+        <div class="two">
+          <div><div class="lab">시작</div>
+            <select id="arrowStart" aria-label="시작 화살표">
+              <option value="none">없음</option>
+              <option value="arrow">화살표</option>
+              <option value="triangle">삼각형</option>
+              <option value="bar">막대</option>
+              <option value="dot">점</option>
+            </select></div>
+          <div><div class="lab">끝</div>
+            <select id="arrowEnd" aria-label="끝 화살표">
+              <option value="none">없음</option>
+              <option value="arrow" selected>화살표</option>
+              <option value="triangle">삼각형</option>
+              <option value="bar">막대</option>
+              <option value="dot">점</option>
+            </select></div>
+        </div>
+      </div>
+
+      <div class="ps" data-sec="text">
+        <h3>글자</h3>
+        <div class="row seg" id="fsizeBtns">
+          <button type="button" data-fsize="16">S</button>
+          <button type="button" data-fsize="20">M</button>
+          <button type="button" data-fsize="28">L</button>
+          <button type="button" data-fsize="36">XL</button>
+        </div>
+        <div class="lab">글꼴</div>
+        <select id="fontFamily" aria-label="글꼴">
+          <option value="1">손글씨 느낌</option>
+          <option value="2">기본 고딕</option>
+          <option value="3">고정폭</option>
+        </select>
+        <div class="lab">정렬</div>
+        <div class="row seg" id="alignBtns">
+          <button type="button" data-align="left" title="왼쪽">⬅</button>
+          <button type="button" data-align="center" title="가운데">↔</button>
+          <button type="button" data-align="right" title="오른쪽">➡</button>
+        </div>
+      </div>
+
+      <div class="ps" data-sec="opacity">
+        <h3>투명도 <span class="v" id="opacityVal">100%</span></h3>
+        <div class="range"><input type="range" id="opacityRange" min="10" max="100" step="5" value="100" aria-label="투명도"></div>
+      </div>
+
+      <div class="ps" data-sec="layer">
+        <h3>순서 · 정리</h3>
+        <div class="row btns sq" id="layerBtns">
+          <button type="button" data-layer="back" title="맨 뒤로 (Ctrl+Shift+[)">⤓</button>
+          <button type="button" data-layer="backward" title="뒤로 (Ctrl+[)">↓</button>
+          <button type="button" data-layer="forward" title="앞으로 (Ctrl+])">↑</button>
+          <button type="button" data-layer="front" title="맨 앞으로 (Ctrl+Shift+])">⤒</button>
+        </div>
+        <div class="row btns" style="margin-top:6px">
+          <button type="button" id="lockSelBtn" title="선택한 요소 잠그기">🔒 잠금</button>
+          <button type="button" id="dupSelBtn" title="복제 (Ctrl+D)">⧉ 복제</button>
+          <button type="button" id="delSelBtn" title="삭제 (Delete)">🗑 삭제</button>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ================= 줌·화면 ================= -->
+  <div class="wb-zoom" id="zoomBar" role="toolbar" aria-label="화면">
+    <button class="zb" id="undoBtn" type="button" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">↶</button>
+    <button class="zb" id="redoBtn" type="button" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
+    <i class="zsep" aria-hidden="true"></i>
+    <button class="zb" id="zoomOutBtn" type="button" title="축소 (Ctrl+-)" aria-label="축소">−</button>
+    <button class="zlab" id="zoomLabel" type="button" title="100%로 (Ctrl+0)">100%</button>
+    <button class="zb" id="zoomInBtn" type="button" title="확대 (Ctrl+=)" aria-label="확대">＋</button>
+    <button class="zb" id="zoomFitBtn" type="button" title="전체 화면에 맞추기 (Shift+1)" aria-label="전체 맞춤">⤢</button>
+    <i class="zsep" aria-hidden="true"></i>
+    <button class="zb on" id="gridBtn" type="button" title="격자 표시" aria-pressed="true">⊞</button>
+    <button class="zb" id="snapBtn" type="button" title="격자에 맞춰 그리기" aria-pressed="false">🧲</button>
+    <button class="zb" id="canvasThemeBtn" type="button" title="캔버스 다크/라이트" aria-label="캔버스 테마">🌗</button>
+  </div>
+
+  <div class="wb-status">
+    <span class="pill hint" id="stHint">선택: 클릭해 고르고 드래그해 옮기기</span>
+    <span class="pill" id="stInfo">요소 0 · 100%</span>
+  </div>
+
+  <!-- ================= 과학 스탬프 ================= -->
+  <aside class="wb-lib" id="libPanel" aria-label="과학 스탬프">
+    <div class="wb-lib-head">
+      <span class="t">🧪 과학 스탬프</span>
+      <button class="x" id="libClose" type="button" aria-label="닫기">×</button>
+    </div>
+    <div class="wb-lib-body">
+      <p class="wb-lib-sub">누르면 캔버스 가운데에 추가됩니다. 넣은 뒤 크기·색을 바꾸거나 글자를 붙일 수 있어요.</p>
+      <div class="wb-lib-grid" id="libItems"></div>
+    </div>
+  </aside>
+
+  <div class="wb-hint" id="canvasHint">✏️ 자유롭게 그려 보세요 · 도형 단축키 R · D · O · 글자 T · 스탬프 🧪</div>
+
+  <textarea class="wb-texted" id="textEditor" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="글자 입력"></textarea>
+  <div class="wb-drop" id="dropOverlay">이미지를 여기에 놓으세요</div>
+  <input type="file" id="imgInput" accept="image/*" multiple hidden>
+  <input type="file" id="openInput" accept=".excalidraw,application/json" hidden>
+</main>
+
+<!-- ================= 내보내기 ================= -->
+<div class="wb-modal" id="exportModal" hidden>
+  <div class="wbm-card" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <h2 id="exportTitle">⬇ 내보내기</h2>
+    <p class="sub">현재 보드를 이미지나 파일로 저장합니다. 형식을 고르세요.</p>
+    <label class="wbm-check"><input type="checkbox" id="exportSel"> 선택한 요소만 내보내기</label>
+    <div class="wbm-grid">
+      <button type="button" id="exPng">🖼️ PNG <small>배경 포함</small></button>
+      <button type="button" id="exPngT">🫥 PNG <small>배경 투명</small></button>
+      <button type="button" id="exSvg">📐 SVG <small>벡터</small></button>
+      <button type="button" id="exJson">🗂️ .excalidraw <small>다시 열기</small></button>
+      <button type="button" id="exClip">📋 클립보드 <small>PNG 복사</small></button>
+      <button type="button" id="exCopyJson">📋 JSON 복사 <small>다른 앱에 붙여넣기</small></button>
+    </div>
+    <div class="wbm-stat" id="exportStat"></div>
+    <div class="wbm-acts"><button type="button" id="exClose">닫기</button></div>
+  </div>
+</div>
+
+<!-- ================= 메뉴 ================= -->
+<div class="wb-modal" id="menuModal" hidden>
+  <div class="wbm-card" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <h2 id="menuTitle">☰ 메뉴</h2>
+    <p class="sub">보드와 화면을 관리합니다.</p>
+    <div class="wbm-sec">화면</div>
+    <div class="wbm-list">
+      <button type="button" id="mmGrid"><span>⊞</span> 격자 보이기 <span class="r" id="mmGridR">켜짐</span></button>
+      <button type="button" id="mmSnap"><span>🧲</span> 격자에 맞추기 <span class="r" id="mmSnapR">꺼짐</span></button>
+      <button type="button" id="mmDark"><span>🌗</span> 캔버스 어둡게 <span class="r" id="mmDarkR">꺼짐</span></button>
+    </div>
+    <div class="wbm-sec">보드</div>
+    <div class="wbm-list">
+      <button type="button" id="mmRename"><span>✏️</span> 보드 이름 바꾸기</button>
+      <button type="button" id="mmDup"><span>⧉</span> 보드 복제</button>
+      <button type="button" id="mmUnlock"><span>🔓</span> 잠긴 요소 모두 풀기</button>
+      <button type="button" class="danger" id="mmClear"><span>🗑</span> 이 보드 모두 지우기</button>
+    </div>
+    <div class="wbm-sec">도움말</div>
+    <div class="wbm-list">
+      <button type="button" id="mmHelp"><span>⌨</span> 단축키 보기</button>
+    </div>
+    <div class="wbm-stat" id="mmStats"></div>
+    <div class="wbm-acts"><button type="button" id="mmClose">닫기</button></div>
+  </div>
+</div>
+
+<!-- ================= 단축키 ================= -->
+<div class="wb-modal" id="helpModal" hidden>
+  <div class="wbm-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">⌨ 단축키</h2>
+    <p class="sub">Excalidraw와 비슷하게 맞췄습니다. 한글 입력 상태에서는 단축키 대신 아래 버튼을 쓰세요.</p>
+    <table class="help-table">
+      <tr><td><kbd>1</kbd>~<kbd>9</kbd>, <kbd>0</kbd></td><td>선택·손바닥·도형·화살표·펜·글자·이미지 순서</td></tr>
+      <tr><td><kbd>V</kbd> <kbd>H</kbd> <kbd>R</kbd> <kbd>D</kbd> <kbd>O</kbd></td><td>선택 · 손바닥 · 사각형 · 마름모 · 원</td></tr>
+      <tr><td><kbd>A</kbd> <kbd>L</kbd> <kbd>P</kbd> <kbd>T</kbd> <kbd>E</kbd> <kbd>K</kbd></td><td>화살표 · 선 · 펜 · 글자 · 지우개 · 레이저</td></tr>
+      <tr><td><kbd>Q</kbd></td><td>도구 잠금 (그린 뒤에도 같은 도구 유지)</td></tr>
+      <tr><td><kbd>Space</kbd>+드래그</td><td>화면 이동 (어느 도구에서나)</td></tr>
+      <tr><td>휠 · <kbd>Ctrl</kbd>+휠</td><td>위아래/좌우 이동 · 확대·축소</td></tr>
+      <tr><td><kbd>Shift</kbd>+드래그</td><td>정사각형·정원 · 15° 각도 유지</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>되돌리기 / 다시 실행</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>V</kbd> <kbd>X</kbd> <kbd>D</kbd></td><td>복사 · 붙여넣기 · 잘라내기 · 복제</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>그룹 / 그룹 해제</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>]</kbd> <kbd>[</kbd></td><td>앞으로 / 뒤로 (Shift를 더하면 맨 앞·맨 뒤)</td></tr>
+      <tr><td><kbd>Delete</kbd></td><td>선택한 요소 삭제</td></tr>
+      <tr><td>더블클릭</td><td>글자·도형 라벨 편집</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>1</kbd> · <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>전체 맞춤 · 100%</td></tr>
+    </table>
+    <p class="help-note">보드는 이 브라우저(localStorage)에 자동 저장됩니다. 다른 기기로 옮기려면 <b>⬇ 내보내기 → .excalidraw</b>로 저장한 뒤 그 기기에서 <b>📂 불러오기</b>로 여세요.</p>
+    <div class="wbm-acts"><button type="button" id="helpClose">닫기</button></div>
+  </div>
+</div>
+
+<div class="wt-toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="../labs/common/work-tool.js?v=20261207"></script>
+<script src="../labs/common/feedback.js" defer></script>
+<script src="/labs/common/analytics.js" defer></script>
+<script src="whiteboard.js?v=20261207"></script>
+</body>
+</html>
