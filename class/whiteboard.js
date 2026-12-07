@@ -2003,6 +2003,8 @@
                 }
                 el.points = el.points.map(function (p) { return { x: +p.x || 0, y: +p.y || 0 }; });
                 if (el.type === 'freedraw') el.roundness = null;
+                /* Excalidraw는 x,y를 첫 점으로 두므로, 우리 좌표(좌상단 기준)로 정규화한다 */
+                normLine(el);
             }
             if (el.type === 'arrow') {
                 if (!el.startArrowhead) el.startArrowhead = 'none';
