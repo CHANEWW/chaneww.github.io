@@ -26,9 +26,12 @@
 
     var MAX_TEXT = 4000;
     var MAX_FILE = 15 * 1024 * 1024;
+    var DEFAULT_MAX_ITEMS = 120;
+    var KV_FREE_BYTES = 1024 * 1024 * 1024;
     var PIN_LEN = 4;
 
-    var state = { ttl: 86400, items: [], pinBuf: '', busy: false, uploading: false, refreshTimer: null, toastTimer: null,
+    var state = { ttl: 86400, items: [], maxItems: DEFAULT_MAX_ITEMS, maxFile: MAX_FILE,
+        pinBuf: '', busy: false, uploading: false, refreshTimer: null, toastTimer: null,
         pending: {}, pendingAt: {}, deleted: {} };
 
     /* ---------------- 작은 도구들 ---------------- */
@@ -296,6 +299,10 @@
         try {
             var r = await api('/items');
             if (!r.res.ok) { showBanner(errorText(r.data, r.res)); return; }
+            if (r.data) {
+                if (Number(r.data.max) > 0) state.maxItems = Number(r.data.max);
+                if (r.data.limits && Number(r.data.limits.maxFile) > 0) state.maxFile = Number(r.data.limits.maxFile);
+            }
             state.items = mergeItems((r.data && r.data.items) || []);
             hideBanner();
             renderList();
@@ -305,12 +312,47 @@
         }
     }
 
+    function calcUsedBytes(items) {
+        var total = 0;
+        var enc = (typeof TextEncoder !== 'undefined') ? new TextEncoder() : null;
+        for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            if (!it) continue;
+            if (it.kind === 'file') total += Number(it.size) || 0;
+            else if (it.text) total += enc ? enc.encode(String(it.text)).length : String(it.text).length * 2;
+        }
+        return total;
+    }
+
+    function fmtCapacity(bytes) {
+        bytes = Number(bytes) || 0;
+        if (bytes >= 1024 * 1024 * 1024) return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+        return fmtSize(bytes);
+    }
+
+    function renderQuota(items) {
+        var main = $('#quotaMain');
+        var sub = $('#quotaSub');
+        var fill = $('#quotaFill');
+        if (!main || !sub || !fill) return;
+        var used = calcUsedBytes(items);
+        var maxItems = state.maxItems || DEFAULT_MAX_ITEMS;
+        var remainItems = Math.max(0, maxItems - items.length);
+        var kvRemain = Math.max(0, KV_FREE_BYTES - used);
+        main.textContent = '사용 중 ' + fmtCapacity(used) + ' · ' + items.length + ' / ' + maxItems + '개 (' + remainItems + '개 남음)';
+        sub.textContent = '남은 공간 약 ' + fmtCapacity(kvRemain) + ' (무료 KV 1 GB · 파일 1개 ' + fmtSize(state.maxFile) + '까지)';
+        var pct = Math.max(items.length ? 2 : 0, Math.min(100, Math.max((items.length / maxItems) * 100, (used / KV_FREE_BYTES) * 100)));
+        fill.style.width = pct.toFixed(1) + '%';
+        fill.className = 'quota-fill' + (pct >= 90 ? ' full' : (pct >= 70 ? ' warn' : ''));
+    }
+
     function renderList() {
         var list = $('#list');
         list.textContent = '';
         var items = state.items || [];
         $('#count').textContent = items.length ? '(' + items.length + ')' : '';
         $('#empty').hidden = items.length > 0;
+        renderQuota(items);
         for (var i = 0; i < items.length; i++) list.appendChild(buildCard(items[i]));
         tickRemain();
     }

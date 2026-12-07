@@ -2,7 +2,7 @@
    · Network-First: 온라인일 때는 항상 새 파일을 먼저 받는다.
    · 오프라인일 때만 캐시로 연다. Worker(전송함 서버) 응답은 캐시하지 않는다.
    · /drop/ 범위에서만 동작한다. */
-var CACHE_NAME = 'svl-drop-v1';
+var CACHE_NAME = 'svl-drop-v2';
 var SHELL = [
     './',
     './index.html',
