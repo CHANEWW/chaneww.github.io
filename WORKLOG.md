@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 14:48 · 29ace53 · 박찬우
+대시보드: 시간표를 「지금 우리 학교는」 주간 양식(지금 교시·다음 수업, 크기·높이 조절)으로 교체, 오늘의 과학사 한 주제만, 교육뉴스 헤드라인 크고 진하게
+- `dashboard/index.html`
+
 ### 2026-12-07 11:00 · aca3fee · CHANEWW
 결석계 누가기록: PIN AES-GCM 암호화 동기화(/absence)·삭제 표시 병합·대시보드 연동
 - `class/absence_form.html`
@@ -327,13 +331,6 @@ start Worker: 나이스 Accept 헤더 제거(500 오류 수정)·공휴일 무�
 
 ### 2026-12-05 15:11 · b02751f · 박찬우
 시작화면: 유리(글래스) 카드·흔들림 편집 모드·FLIP 이동 애니메이션, 제목 START로 정리
-- `start/index.html`
-- `start/manifest.webmanifest`
-- `start/sw.js`
-
-### 2026-12-05 14:50 · 81225d0 · 박찬우
-시작화면: 카드 편집·추가 위젯·Cloudflare 동기화(start_sync_worker) 추가, 제목 변경
-- `docs/start_sync_worker.js`
 - `start/index.html`
 - `start/manifest.webmanifest`
 - `start/sw.js`
