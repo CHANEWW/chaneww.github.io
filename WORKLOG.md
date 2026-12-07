@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 15:46 · faeba31 · CHANEWW
+Add Excalidraw-style whiteboard page to the work tab
+- `class/whiteboard.html`
+- `class/whiteboard.js`
+- `class/whiteboard.webmanifest`
+- `work.html`
+
 ### 2026-12-07 15:42 · d3e87d7 · 박찬우
 대시보드: 서버 동기화 상태를 상단 캡슐로 표시·업무탭 PIN 자동 연결·이름·테마도 서버 저장, start Worker v3(시간표 학교·교사·설정값 보존)
 - `dashboard/index.html`
@@ -328,10 +335,5 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 
 ### 2026-12-05 15:33 · 132c47a · 박찬우
 시작화면: 세로 칸 조절·내용 스크롤 되돌림(가로 조절 방식 복원), 달력 칸 간격·크기 축소 (학사일정 연동은 유지)
-- `docs/start_sync_worker.js`
-- `start/index.html`
-
-### 2026-12-05 15:31 · 4e7ddd0 · 박찬우
-시작화면: 위젯 가로·세로 자유 조절(칸 단위 4×8), 모서리 핸들 2방향 드래그, 내용 넘침은 카드 안 스크롤
 - `docs/start_sync_worker.js`
 - `start/index.html`
