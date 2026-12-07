@@ -77,6 +77,31 @@
   .hw-t th,.hw-t td,.hw-t th{font-size:12pt}
   .hw-cb{font-size:11pt}
 }
+/* ===== 누가기록 ===== */
+.ab-ledger{grid-column:1/-1}
+.lg-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.lg-top .ab-sel{width:auto;min-width:150px;height:40px;font-size:14px}
+.lg-top .sp{flex:1}
+.lg-hint{font-size:12.5px;color:#5c6b78;line-height:1.6;margin:0 0 12px}
+.lg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lg-item{display:flex;align-items:center;gap:10px;border:1px solid #e4e9e7;border-radius:12px;padding:10px 12px;background:#fafcfb}
+.lg-item.cur{border-color:#2c7be5;background:#f3f8ff}
+.lg-pg{flex:0 0 auto;min-width:34px;text-align:center;font-weight:900;font-size:12px;color:#2c3e50;background:#eef3f6;border-radius:8px;padding:4px 6px}
+.lg-b{flex:1;min-width:0}
+.lg-b .t{font-weight:900;font-size:14px;color:#1c1c1e;word-break:keep-all}
+.lg-b .m{font-size:12.5px;color:#5c6b78;margin-top:2px;word-break:keep-all;overflow-wrap:anywhere}
+.lg-item button{flex:0 0 auto;border:1px solid #d9dee3;background:#fff;border-radius:9px;padding:6px 10px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.lg-item button.del{color:#ef4444}
+.lg-empty{color:#7a8892;font-size:13px;font-weight:800;text-align:center;padding:22px 8px;line-height:1.7}
+#batch{display:none}
+@media print{
+  body.ab-batch > *:not(#batch){display:none !important}
+  body.ab-batch #batch{display:block}
+  body.ab-batch #batch, body.ab-batch #batch *{visibility:visible !important}
+  body.ab-batch #batch .bp{width:210mm;height:296.6mm;overflow:hidden;break-after:page;page-break-after:always}
+  body.ab-batch #batch .bp:last-child{break-after:auto;page-break-after:auto}
+  body.ab-batch #batch svg{display:block;width:210mm;height:296.6mm;background:#fff}
+}
 </style>
 </head>
 <body class="wt">
@@ -223,14 +248,28 @@
       <div class="wt-out-bar">
         <span class="t">📄 결석신고서 양식</span>
         <div class="ab-out-tools">
+          <button class="wt-btn primary" id="btnLog" type="button">➕ 누가기록에 추가</button>
           <button class="wt-btn primary" id="btnHwpx" type="button">⬇ HWPX 저장</button>
           <button class="wt-btn primary" id="btnPrint" type="button">🖨️ A4 인쇄</button>
         </div>
       </div>
       <div class="wt-paper" id="paper"></div>
     </section>
+
+    <section class="wt-card ab-ledger" id="ledger">
+      <h2><span class="num">📚</span> 누가기록 <span class="card-note" id="lgCount" style="font-weight:800;color:#5c6b78;font-size:13px"></span></h2>
+      <p class="lg-hint">위 양식(학교 지정 결석신고서)을 채우고 <b>➕ 누가기록에 추가</b>를 누르면 이 기기에 한 쪽씩 쌓입니다. 결석 학생이 늘수록 뒤에 쪽이 붙고, <b>월말에 한 번에 인쇄</b>하거나 학생별 HWPX 묶음으로 받을 수 있어요. 학생 이름은 이 기기에만 저장되고 서버로 보내지 않습니다. 대시보드 「우리 반 출결」에서 보낸 결석계도 여기에 쌓입니다.</p>
+      <div class="lg-top">
+        <select class="ab-sel" id="lgMonth" aria-label="월 선택"></select>
+        <span class="sp"></span>
+        <button class="wt-btn primary" id="btnPrintAll" type="button">🖨️ 이 달 전체 인쇄</button>
+        <button class="wt-btn ghost" id="btnZipAll" type="button">📦 학생별 HWPX 묶음(.zip)</button>
+      </div>
+      <ul class="lg-list" id="lgList"></ul>
+    </section>
   </div>
 </main>
+<div id="batch" aria-hidden="true"></div>
 
 <script src="../labs/common/work-tool.js?v=20261201"></script>
 <script src="../labs/common/feedback.js" defer></script>
@@ -394,8 +433,9 @@
             x += adv;
         });
     }
-    function renderSvg(s, d) {
-        var q = function (id) { return document.getElementById('slot-' + id); };
+    function renderSvg(s, d, root) {
+        root = root || $('#paper svg');
+        var q = function (id) { return root.querySelector('#slot-' + id); };
         fillSlot(q('NAME'), s.name); fillSlot(q('CLASS'), d.classText); fillSlot(q('PHONE'), s.phone);
         fillSlot(q('REASON'), s.reason); fillSlot(q('PERIOD'), d.periodLine);
         fillSlot(q('DATE_A'), d.subA); fillSlot(q('GUARDIAN'), d.guardianLine);
@@ -584,6 +624,118 @@
         var el = $('#aiStatus'); el.textContent = msg; el.className = 'ab-status ' + (isErr ? 'err' : 'ok');
     }
 
+    /* ---------- 누가기록 (이 기기 localStorage, 학생 이름은 서버로 보내지 않음) ---------- */
+    var LEDGER_KEY = 'svl_absence_ledger';
+    var curId = null, lgMonth = null;
+    function loadLedger() {
+        try { var a = JSON.parse(localStorage.getItem(LEDGER_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function saveLedger(a) { try { localStorage.setItem(LEDGER_KEY, JSON.stringify(a)); } catch (e) { WTtoast('저장 공간이 부족해요'); } }
+    var WTtoast = function (m) { if (window.SVLWorkTool && SVLWorkTool.toast) SVLWorkTool.toast(m); };
+    function monthOf(it) { return (it.start || '').slice(0, 7); }
+    function sortItems(a) {
+        return a.slice().sort(function (x, y) { return (x.start || '').localeCompare(y.start || '') || (x.at || 0) - (y.at || 0); });
+    }
+    function monthItems() {
+        var a = loadLedger();
+        if (lgMonth !== 'all') a = a.filter(function (it) { return monthOf(it) === lgMonth; });
+        return sortItems(a);
+    }
+    function renderLedger() {
+        var all = loadLedger(), months = {};
+        all.forEach(function (it) { if (monthOf(it)) months[monthOf(it)] = 1; });
+        var keys = Object.keys(months).sort().reverse();
+        var nowM = todayYMD().slice(0, 7);
+        if (lgMonth == null) lgMonth = months[nowM] ? nowM : (keys[0] || nowM);
+        if (lgMonth !== 'all' && !months[lgMonth]) { if (keys.length) lgMonth = keys[0]; }
+        var sel = $('#lgMonth');
+        sel.innerHTML = keys.map(function (k) {
+            var n = all.filter(function (it) { return monthOf(it) === k; }).length;
+            return '<option value="' + k + '">' + k.slice(0, 4) + '년 ' + parseInt(k.slice(5), 10) + '월 (' + n + '건)</option>';
+        }).join('') + '<option value="all">전체 (' + all.length + '건)</option>';
+        if (!keys.length) sel.innerHTML = '<option value="' + lgMonth + '">' + lgMonth.slice(0, 4) + '년 ' + parseInt(lgMonth.slice(5), 10) + '월 (0건)</option><option value="all">전체 (0건)</option>';
+        sel.value = lgMonth;
+        var items = monthItems();
+        $('#lgCount').textContent = '· 이 달 ' + items.length + '쪽';
+        $('#btnPrintAll').textContent = '🖨️ ' + (lgMonth === 'all' ? '전체' : '이 달') + ' ' + items.length + '쪽 한 번에 인쇄';
+        $('#btnPrintAll').disabled = !items.length; $('#btnZipAll').disabled = !items.length;
+        $('#lgList').innerHTML = items.length ? items.map(function (it, i) {
+            var d = derive(it);
+            var meta = [it.type, it.reason, d.periodLine.replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · ');
+            return '<li class="lg-item' + (it.id === curId ? ' cur' : '') + '" data-id="' + esc(it.id) + '">' +
+                '<span class="lg-pg">' + (i + 1) + '쪽</span>' +
+                '<div class="lg-b"><div class="t">' + esc(it.name || '(이름 없음)') + ' <span style="font-weight:700;color:#5c6b78">' +
+                esc((it.grade ? it.grade + '학년 ' : '') + (it.cls ? it.cls + '반 ' : '') + (it.num ? it.num + '번' : '')) + '</span></div>' +
+                '<div class="m">' + esc(meta) + '</div></div>' +
+                '<button type="button" data-a="load">불러오기·수정</button><button type="button" class="del" data-a="del" aria-label="삭제">삭제</button></li>';
+        }).join('') : '<li class="lg-empty">아직 누가기록이 없어요.<br>양식을 채우고 「➕ 누가기록에 추가」를 눌러 보세요.</li>';
+    }
+    function setForm(s) {
+        $('#iGrade').value = s.grade || ''; $('#iClass').value = s.cls || ''; $('#iNum').value = s.num || '';
+        $('#iName').value = s.name || ''; $('#iGuardian').value = s.guardian || ''; $('#iPhone').value = s.phone || '';
+        $('#iStart').value = s.start || ''; $('#iEnd').value = s.end || s.start || '';
+        $('#iPeriod').value = s.period || '';
+        setChip('#typeChips', s.type || ''); $('#iReason').value = s.reason || ''; $('#iNote').value = s.note || '';
+        setChip('#evidChips', s.evid || ''); $('#iSubmit').value = s.submit || '';
+        $('#iTo').value = s.to || '문산중학교장';
+        if (s.teacher) $('#iTeacher').value = s.teacher;
+        render();
+    }
+    function addToLedger() {
+        var s = readForm();
+        if (!s.name) { setStatus('성명을 입력해 주세요.', true); $('#iName').focus(); return; }
+        if (!s.start) { setStatus('시작일을 입력해 주세요.', true); return; }
+        if (!s.end) s.end = s.start;
+        var a = loadLedger(), edit = false;
+        if (curId) a.forEach(function (it, i) { if (it.id === curId) { s.id = it.id; s.at = it.at; s.src = it.src; a[i] = s; edit = true; } });
+        if (!edit) { s.id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); s.at = Date.now(); a.push(s); }
+        saveLedger(a);
+        lgMonth = monthOf(s);
+        setStatus((edit ? '수정했어요' : '누가기록에 추가했어요') + ' · ' + s.name + ' (' + a.filter(function (it) { return monthOf(it) === lgMonth; }).length + '쪽째)', false);
+        curId = null;
+        resetForm(); $('#btnLog').textContent = '➕ 누가기록에 추가';
+        renderLedger();
+    }
+    function itemById(id) { var r = null; loadLedger().forEach(function (it) { if (it.id === id) r = it; }); return r; }
+    function printAll() {
+        var items = monthItems();
+        if (!items.length) return;
+        if (!paperReady) { WTtoast('양식(SVG)을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요'); return; }
+        var b = $('#batch'); b.innerHTML = '';
+        var teacher = $('#iTeacher').value.trim();
+        items.forEach(function (it) {
+            var pg = document.createElement('div'); pg.className = 'bp'; pg.innerHTML = PAPER; b.appendChild(pg);
+            var s = Object.assign({}, it); if (!s.teacher) s.teacher = teacher;
+            renderSvg(s, derive(s), pg.querySelector('svg'));
+        });
+        var done = function () { document.body.classList.remove('ab-batch'); b.innerHTML = ''; window.removeEventListener('afterprint', done); };
+        window.addEventListener('afterprint', done);
+        document.body.classList.add('ab-batch');
+        setTimeout(function () { window.print(); }, 60);
+    }
+    function zipAll() {
+        var items = monthItems(); if (!items.length) return;
+        var teacher = $('#iTeacher').value.trim();
+        setStatus('HWPX 묶음을 만드는 중…', false);
+        var zip = new JSZip(), used = {};
+        items.reduce(function (p, it, i) {
+            return p.then(function () {
+                var s = Object.assign({}, it); if (!s.teacher) s.teacher = teacher;
+                return buildHwpx(s).then(function (blob) {
+                    var base = String(i + 1).padStart(2, '0') + '_결석신고서_' + (clean(s.name) || '이름없음') + '_' + s.start, n = base;
+                    for (var k = 2; used[n]; k++) n = base + '_' + k;
+                    used[n] = 1; zip.file(n + '.hwpx', blob);
+                });
+            });
+        }, Promise.resolve()).then(function () { return zip.generateAsync({ type: 'blob' }); }).then(function (blob) {
+            var url = URL.createObjectURL(blob), a = document.createElement('a');
+            a.href = url; a.download = '결석신고서_' + (lgMonth === 'all' ? '전체' : lgMonth) + '.zip'; a.style.display = 'none';
+            document.body.appendChild(a); a.click();
+            setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 4000);
+            setStatus('학생별 HWPX ' + items.length + '개를 묶어 저장했습니다.', false);
+        }).catch(function (e) { setStatus('묶음 생성 실패: ' + (e && e.message || e), true); });
+    }
+
     /* ---------- 초기화 · 이벤트 ---------- */
     function resetForm() {
         $('#f').reset();
@@ -622,10 +774,33 @@
             });
         });
 
+        $('#btnLog').addEventListener('click', addToLedger);
+        $('#btnPrintAll').addEventListener('click', printAll);
+        $('#btnZipAll').addEventListener('click', zipAll);
+        $('#lgMonth').addEventListener('change', function () { lgMonth = this.value; renderLedger(); });
+        $('#lgList').addEventListener('click', function (ev) {
+            var b = ev.target.closest('button[data-a]'), li = ev.target.closest('.lg-item');
+            if (!b || !li) return;
+            var id = li.getAttribute('data-id'), it = itemById(id);
+            if (!it) return;
+            if (b.dataset.a === 'load') {
+                curId = id; setForm(it);
+                $('#btnLog').textContent = '💾 수정 저장';
+                setStatus('「' + (it.name || '') + '」 결석계를 불러왔어요. 고친 뒤 「수정 저장」을 누르세요.', false);
+                renderLedger(); window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (confirm((it.name || '이 학생') + ' 결석계를 누가기록에서 삭제할까요?')) {
+                saveLedger(loadLedger().filter(function (x) { return x.id !== id; }));
+                if (curId === id) { curId = null; $('#btnLog').textContent = '➕ 누가기록에 추가'; }
+                renderLedger();
+            }
+        });
+        renderLedger();
+        if (location.hash === '#ledger') setTimeout(function () { $('#ledger').scrollIntoView(); }, 200);
         $('#btnAi').addEventListener('click', aiFill);
         $('#btnHwpx').addEventListener('click', downloadHwpx);
         $('#btnPrint').addEventListener('click', function () { WT.print(); });
         $('#btnReset').addEventListener('click', function () {
+            curId = null; $('#btnLog').textContent = '➕ 누가기록에 추가'; renderLedger();
             resetForm();
             $('#iName').focus();
             WT.toast('초기화했습니다');
