@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-07 09:17 · ad642f8 · CHANEWW
+Dashboard: class attendance records with absence certificate download, calendar size presets, dense grid packing
+- `dashboard/index.html`
+- `dashboard/sw.js`
+- `docs/start_sync_worker.js`
+
 ### 2026-12-06 22:27 · 755ff0e · 박찬우
 가상실험: 열팽창·발열 반응과 흡열 반응 3D 추가(허브·3D 허브·탐구학습지·README·5개국어 등록)
 - `README.md`
@@ -327,7 +333,3 @@ Drop box: keep freshly sent items visible during KV list lag
 시작페이지: 홈 화면 앱 설치용 서비스 워커 추가와 보조 글자 대비 조정
 - `start/index.html`
 - `start/sw.js`
-
-### 2026-12-04 23:53 · 1efc104 · CHANEWW
-시작페이지: 메모 카드 클래스 충돌로 카드 여백이 줄던 문제 수정
-- `start/index.html`
