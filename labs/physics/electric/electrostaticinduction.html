@@ -217,11 +217,16 @@
             transition: all 0.2s ease;
         }
         .toggle-btn.active-neg {
+            background: #007aff;
+            color: white;
+            border-color: #007aff;
+        }
+        .toggle-btn.active-pos {
             background: #ff3b30;
             color: white;
             border-color: #ff3b30;
         }
-        .toggle-btn.active-pos {
+        .toggle-btn.active-on {
             background: #007aff;
             color: white;
             border-color: #007aff;
@@ -597,11 +602,16 @@ img, canvas { max-width: 100%; }
             transition: all 0.2s ease;
         }
         .toggle-btn.active-neg {
+            background: #007aff;
+            color: white;
+            border-color: #007aff;
+        }
+        .toggle-btn.active-pos {
             background: #ff3b30;
             color: white;
             border-color: #ff3b30;
         }
-        .toggle-btn.active-pos {
+        .toggle-btn.active-on {
             background: #007aff;
             color: white;
             border-color: #007aff;
@@ -1075,7 +1085,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
     <div class="glass-panel data-card">
             <div class="data-item">
                 <span class="data-label">대전체 극성</span>
-                <span class="data-value" id="val-rod-type" style="color:#ff3b30;">음전하 (-)</span>
+                <span class="data-value" id="val-rod-type" style="color:#007aff;">음전하 (-)</span>
             </div>
             <div class="data-item">
                 <span class="data-label">대전체 거리</span>
@@ -1087,7 +1097,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             </div>
             <div class="data-item">
                 <span class="data-label">대전체 전하</span>
-                <span class="data-value" id="val-rod-charge" style="color:#ff3b30;">22개 (보유)</span>
+                <span class="data-value" id="val-rod-charge" style="color:#007aff;">22개 (보유)</span>
             </div>
             <div class="data-item">
                 <span class="data-label">전하 비율 (+:-)</span>
@@ -1126,7 +1136,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         <div class="control-row">
             <span>전하 입자 시각화</span>
             <div class="btn-group">
-                <button class="toggle-btn active-pos" id="btn-toggle-particles">표시함</button>
+                <button class="toggle-btn active-on" id="btn-toggle-particles">표시함</button>
             </div>
         </div>
     </div>
@@ -1327,13 +1337,13 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const rodBodyGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.7, 24);
         rodBodyGeo.rotateZ(Math.PI / 2);
 
-        let rodMat = new THREE.MeshPhysicalMaterial({ color: 0xff3b30, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });   // 매끈한 대전 막대
+        let rodMat = new THREE.MeshPhysicalMaterial({ color: 0x3a2e2a, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });   // 매끈한 대전 막대
         SVLReal.useEnv(rodMat, 0.8);
         const chargedRodMesh = new THREE.Mesh(rodBodyGeo, rodMat);
         chargedRodMesh.castShadow = true;
         chargedRodGroup.add(chargedRodMesh);
 
-        chargedRodGroup.position.set(1.0, 0.68, 0);
+        chargedRodGroup.position.set(1.5, 0.68, 0);
         scene.add(chargedRodGroup);
 
         // --- 원형 전하 스프라이트 생성 함수 (파란색 원형 -, 빨간색 원형 +) ---
@@ -1453,6 +1463,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 basePos: nBase.clone(),
                 currentPos: nBase.clone(),
                 region: posRegions[i],
+                rank: i,
+                mig: 0,
+                lastTarget: null,
+                removed: false,
                 vx: (Math.random() - 0.5) * 0.002,
                 vy: (Math.random() - 0.5) * 0.002,
                 vz: (Math.random() - 0.5) * 0.002
@@ -1463,6 +1477,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         chargedRodGroup.add(rodChargeGroup);
 
         let rodRemainingRatio = 1.0;
+        let rodStrength = 1.0;   // 대전체에 남은 전하 비율 (유도 세기에 곱함)
 
         function updateRodParticles(polarity, remainingRatio = 1.0) {
             rodRemainingRatio = Math.max(0, Math.min(1.0, remainingRatio));
@@ -1496,13 +1511,15 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 colIndex++;
             }
 
+            const shownCount = Math.round(22 * rodRemainingRatio);
+            rodStrength = shownCount / 22;
             const valRodCharge = document.getElementById('val-rod-charge');
             if (valRodCharge) {
-                if (activeCount === 22) {
+                if (shownCount === 22) {
                     valRodCharge.innerText = `22개 (보유)`;
-                    valRodCharge.style.color = polarity === 'neg' ? '#ff3b30' : '#007aff';
+                    valRodCharge.style.color = polarity === 'neg' ? '#007aff' : '#ff3b30';
                 } else {
-                    valRodCharge.innerText = `${activeCount}개 (이동 후 잔여)`;
+                    valRodCharge.innerText = `${shownCount}개 (이동 후 잔여)`;
                     valRodCharge.style.color = '#ff9500';
                 }
             }
@@ -1554,47 +1571,69 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const groundParticlesGroup = new THREE.Group();
         scene.add(groundParticlesGroup);
 
-        function startGroundDischargeAnimation() {
-            while (groundParticlesGroup.children.length > 0) groundParticlesGroup.remove(groundParticlesGroup.children[0]);
-            activeGroundParticles = [];
+        /* ---- 검전기 속 전자 수 관리: 화면에 보이는 (-) 입자 수 = 30 - netCharge ---- */
+        function removeElectron() {
+            // 이동해 온 여분 전자부터, 없으면 금속박 → 막대 → 금속판 순으로 원래 전자를 뺀다
+            for (let i = extraNegParticles.length - 1; i >= 0; i--) {
+                const e = extraNegParticles[i];
+                particlesGroup.remove(e.group);
+                extraNegParticles.splice(i, 1);
+                const k = negParticles.indexOf(e);
+                if (k !== -1) negParticles.splice(k, 1);
+                return true;
+            }
+            const order = ['leaf', 'rod', 'disc'];
+            for (let r = 0; r < order.length; r++) {
+                for (let i = negParticles.length - 1; i >= 0; i--) {
+                    const np = negParticles[i];
+                    if (!np.isExtra && np.region === order[r] && !np.removed) {
+                        np.removed = true;
+                        np.group.visible = false;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        function addElectron(pos) {
+            for (let i = 0; i < negParticles.length; i++) {
+                if (negParticles[i].removed) {
+                    negParticles[i].removed = false;
+                    negParticles[i].group.visible = true;
+                    return;
+                }
+            }
+            createNegParticle(pos);
+        }
+        function restoreRemovedElectrons() {
+            negParticles.forEach(np => {
+                if (np.removed) { np.removed = false; np.group.visible = true; }
+            });
+        }
 
-            const count = (extraNegParticles.length > 0) ? extraNegParticles.length : (netCharge < 0 ? 14 : 4);
+        /* ---- 손가락 접지: 전자 한 개가 검전기 ↔ 손 ↔ 대지로 오가는 흐름 ---- */
+        function spawnGroundFlow(dir) {
+            // dir 'out': 검전기 → 손 → 대지 / 'in': 대지 → 손 → 검전기
             const geo = new THREE.SphereGeometry(0.018, 12, 12);
             const mat = new THREE.MeshBasicMaterial({ color: 0x007aff });
             const glowGeo = new THREE.SphereGeometry(0.026, 8, 8);
             const glowMat = new THREE.MeshBasicMaterial({ color: 0x64d2ff, transparent: true, opacity: 0.6 });
+            const pGroup = new THREE.Group();
+            pGroup.add(new THREE.Mesh(geo, mat));
+            pGroup.add(new THREE.Mesh(glowGeo, glowMat));
+            pGroup.add(createTextSprite('-', 0.038));
+            groundParticlesGroup.add(pGroup);
 
-            // 검전기 하단에 대전되어 있던 여분의 음전하(-)들을 순차적으로 대지로 방전
-            for (let i = 0; i < count; i++) {
-                const pGroup = new THREE.Group();
-                pGroup.add(new THREE.Mesh(geo, mat));
-                pGroup.add(new THREE.Mesh(glowGeo, glowMat));
-                pGroup.add(createTextSprite('-', 0.038));
-                groundParticlesGroup.add(pGroup);
-
-                // 출발점: 검전기 하단 금속박 위치에서 시작
-                let startPos;
-                if (extraNegParticles[i]) {
-                    startPos = extraNegParticles[i].group.position.clone();
-                    extraNegParticles[i].group.visible = false; // 방전 파티클로 인계
-                } else {
-                    const side = (i % 2 === 0) ? -1 : 1;
-                    const y = -0.25 - ((i % 7) / 6.0) * 0.13;
-                    const leafHeightRatio = (-0.22 - y) / 0.2;
-                    const spreadX = side * (0.015 + Math.sin(currentLeafAngle) * leafHeightRatio * 0.18);
-                    startPos = new THREE.Vector3(spreadX, y, 0);
-                }
-
-                activeGroundParticles.push({
-                    group: pGroup,
-                    from: startPos,
-                    delay: i * 0.055,
-                    duration: 1.30,
-                    elapsed: 0,
-                    done: false,
-                    index: i
-                });
-            }
+            const n = activeGroundParticles.length;
+            const side = (n % 2 === 0) ? -1 : 1;
+            const y = -0.25 - ((n % 7) / 6.0) * 0.13;
+            const leafHeightRatio = (-0.22 - y) / 0.2;
+            const spreadX = side * (0.015 + Math.sin(currentLeafAngle) * leafHeightRatio * 0.18);
+            activeGroundParticles.push({
+                group: pGroup,
+                from: new THREE.Vector3(spreadX, y, 0),
+                elapsed: 0, duration: 1.1, done: false, dir: dir, index: n
+            });
         }
 
         function updateGroundParticles(dt) {
@@ -1612,83 +1651,69 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 if (gp.done) continue;
                 allDone = false;
                 gp.elapsed += dt;
+                const progress = Math.min(1.0, gp.elapsed / gp.duration);
+                // 'in' 은 같은 길을 거꾸로 (대지 → 손 → 금속판 → 막대 → 금속박)
+                const pp = gp.dir === 'in' ? 1 - progress : progress;
 
-                if (gp.elapsed < gp.delay) {
-                    gp.group.visible = false;
-                    continue;
-                }
-                gp.group.visible = true;
-                const progress = Math.min(1.0, (gp.elapsed - gp.delay) / gp.duration);
-
-                // 4단계 방전 경로:
-                // 1) p < 0.25: 검전기 하단 금속박 -> 중앙 막대 하단 분기점(0, -0.22, 0)으로 모여듦
-                // 2) 0.25 <= p < 0.55: 중심 금속 막대를 타고 거슬러 올라감 (-0.22 -> 0.55)
-                // 3) 0.55 <= p < 0.75: 금속판 표면을 타고 손가락 끝(fingerTip)으로 이동
-                // 4) 0.75 <= p <= 1.0: 손가락 끝 -> 손등(handPalm) -> 손목/소매 바깥 대지(handSleeve)로 방전 소멸
                 let curPos;
-                if (progress < 0.25) {
-                    const s = progress / 0.25;
-                    curPos = new THREE.Vector3().lerpVectors(gp.from, rodBottomWorld, s);
-                } else if (progress < 0.55) {
-                    const s = (progress - 0.25) / 0.30;
+                if (pp < 0.25) {
+                    curPos = new THREE.Vector3().lerpVectors(gp.from, rodBottomWorld, pp / 0.25);
+                } else if (pp < 0.55) {
+                    const s = (pp - 0.25) / 0.30;
                     curPos = new THREE.Vector3(
                         Math.sin(s * 10 + gp.index * 1.5) * 0.006,
                         THREE.MathUtils.lerp(rodBottomWorld.y, discCenterWorld.y, s),
                         Math.cos(s * 10 + gp.index * 1.5) * 0.006
                     );
-                } else if (progress < 0.75) {
-                    const s = (progress - 0.55) / 0.20;
+                } else if (pp < 0.75) {
+                    const s = (pp - 0.55) / 0.20;
                     curPos = new THREE.Vector3().lerpVectors(discCenterWorld, fingerTip, s);
                     curPos.y += Math.sin(s * Math.PI) * 0.02;
-                    if (s >= 0.85) sparkMat.opacity = 0.8;
                 } else {
-                    const s = (progress - 0.75) / 0.25;
-                    if (s < 0.5) {
-                        curPos = new THREE.Vector3().lerpVectors(fingerTip, handPalm, s / 0.5);
-                    } else {
-                        curPos = new THREE.Vector3().lerpVectors(handPalm, handSleeve, (s - 0.5) / 0.5);
-                    }
+                    const s = (pp - 0.75) / 0.25;
+                    if (s < 0.5) curPos = new THREE.Vector3().lerpVectors(fingerTip, handPalm, s / 0.5);
+                    else curPos = new THREE.Vector3().lerpVectors(handPalm, handSleeve, (s - 0.5) / 0.5);
                     curPos.y += Math.sin(s * Math.PI) * 0.03;
                 }
-
                 gp.group.position.copy(curPos);
 
-                // 손을 타고 빠져나갈 때 스케일 감소 및 소멸
-                if (progress >= 0.75) {
-                    const s = (progress - 0.75) / 0.25;
+                if (pp >= 0.75) {
+                    const s = (pp - 0.75) / 0.25;
                     const scale = Math.max(0.1, (1.0 - s * 0.85));
                     gp.group.scale.set(scale, scale, scale);
-                }
-
-                // 방전 진행에 따라 잔류 전하량 점진 감소 (금속박이 서서히 닫힘)
-                if (progress >= 0.45 && netCharge < 0) {
-                    const remainingExtra = Math.max(0, Math.round(14 * (1.0 - (gp.index + 1) / activeGroundParticles.length)));
-                    netCharge = -remainingExtra;
+                } else {
+                    gp.group.scale.set(1, 1, 1);
                 }
 
                 if (progress >= 1.0) {
                     gp.done = true;
                     gp.group.visible = false;
+                    if (gp.dir === 'in') addElectron(gp.from);   // 대지에서 올라온 전자가 금속박에 자리잡음
                 }
             }
 
             if (allDone) {
                 while (groundParticlesGroup.children.length > 0) groundParticlesGroup.remove(groundParticlesGroup.children[0]);
                 activeGroundParticles = [];
-                clearExtraNegParticles();
-                netCharge = 0;
             }
         }
 
-        function startElectronTransferAnimation(direction) {
-            // direction: 'rod-to-disc' (음전하 대전체 접촉) 또는 'disc-to-rod' (양전하 대전체 접촉)
+        let transferDir = 'rod-to-disc';
+        let transferMoved = 14;
+        let transferTargetNet = 0;
+
+        function startElectronTransferAnimation(direction, moved) {
+            // direction: 'rod-to-disc' (전자가 대전체 → 검전기) / 'disc-to-rod' (전자가 검전기 → 대전체)
             while (transferParticlesGroup.children.length > 0) transferParticlesGroup.remove(transferParticlesGroup.children[0]);
             activeTransferParticles = [];
             isTransferring = true;
+            transferDir = direction;
+            transferMoved = moved;
+            transferTargetNet = netCharge + (direction === 'rod-to-disc' ? -moved : moved);
 
-            const count = 14; // 14개 전자가 대전체에서 금속판 표면 -> 중앙 금속막대 -> 하단 금속박으로 연속 유입 (30:44 일치)
+            const count = moved;
             const geo = new THREE.SphereGeometry(0.018, 12, 12);
-            const mat = new THREE.MeshBasicMaterial({ color: 0x007aff }); // 전자는 선명한 파란색 (-)
+            const mat = new THREE.MeshBasicMaterial({ color: 0x007aff }); // 전자는 파란색 (-)
             const glowGeo = new THREE.SphereGeometry(0.026, 8, 8);
             const glowMat = new THREE.MeshBasicMaterial({ color: 0x64d2ff, transparent: true, opacity: 0.55 });
 
@@ -1703,15 +1728,11 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 pGroup.add(new THREE.Mesh(geo, mat));
                 pGroup.add(new THREE.Mesh(glowGeo, glowMat));
                 pGroup.add(createTextSprite('-', 0.038));
-
+                pGroup.visible = false;
                 transferParticlesGroup.add(pGroup);
 
-                const delay = i * 0.075; // 75ms 간격 순차 출발 (~1.05초 연속 스트림)
-                const duration = 1.25;   // 전체 이동 시간 (대전체 -> 금속판 표면 -> 금속막대 하강 -> 금속박 안착)
-
-                // 금속박 안착 목표 위치: 좌우 금속박에 교대로 균등 배치
                 const side = (i % 2 === 0) ? -1 : 1;
-                const targetY = -0.25 - (Math.floor(i / 2) / 6.0) * 0.13; // -0.25 ~ -0.38
+                const targetY = -0.25 - (Math.floor(i / 2) / 6.0) * 0.13;
                 const targetZ = ((i % 3) - 1) * 0.008;
                 const targetX = side * (0.022 + (i / 14) * 0.018);
 
@@ -1721,11 +1742,13 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                     discContactPos: discContactWorld.clone(),
                     leafTargetPos: new THREE.Vector3(targetX, targetY, targetZ),
                     side: side,
-                    delay: delay,
-                    duration: duration,
+                    delay: i * 0.075,
+                    duration: 1.25,
                     elapsed: 0,
                     arcHeight: 0.06 + Math.random() * 0.06,
                     arcZ: (Math.random() - 0.5) * 0.04,
+                    rev: direction === 'disc-to-rod',
+                    started: false,
                     chargeDeducted: false,
                     landed: false,
                     done: false,
@@ -1752,46 +1775,43 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 allDone = false;
                 tp.elapsed += dt;
 
-                if (tp.elapsed < tp.delay) {
-                    tp.group.visible = false;
-                    continue;
-                }
+                if (tp.elapsed < tp.delay) continue;
 
+                // 대전체에서 전자가 빠져나가는 쪽은 검전기가 전자를 얻는 순간, 검전기에서 전자가 떠나는 순간에 센다
+                if (tp.rev && !tp.started) {
+                    tp.started = true;
+                    removeElectron();
+                    netCharge += 1;     // 전자를 잃으면 (+) 쪽으로
+                }
                 tp.group.visible = true;
                 const progress = Math.min(1.0, (tp.elapsed - tp.delay) / tp.duration);
+                // 되돌아가는 방향(검전기 → 대전체)은 같은 길을 거꾸로 지난다
+                const pp = tp.rev ? 1 - progress : progress;
 
-                // 4단계 연속 이동 경로:
-                // 1) p < 0.28: 대전체 팁 -> 금속판 가장자리 접촉점 (포물선 비행 아크)
-                // 2) 0.28 <= p < 0.48: 금속판 표면을 타고 중심축(0, 0.55, 0)으로 이동
-                // 3) 0.48 <= p < 0.78: 중심 금속 막대 내부를 따라 하강 (0.55 -> -0.22)
-                // 4) 0.78 <= p <= 1.0: 금속박 분기점을 지나 좌우 금속박으로 퍼져 안착
                 let curX, curY, curZ;
-
-                if (progress < 0.28) {
-                    const s = progress / 0.28;
+                if (pp < 0.28) {
+                    const s = pp / 0.28;
                     curX = THREE.MathUtils.lerp(curRodTipWorld.x, discContactWorld.x, s);
                     curY = THREE.MathUtils.lerp(curRodTipWorld.y, discContactWorld.y, s) + Math.sin(s * Math.PI) * tp.arcHeight;
                     curZ = THREE.MathUtils.lerp(curRodTipWorld.z, discContactWorld.z, s) + Math.sin(s * Math.PI) * tp.arcZ;
-
-                    // 비행 중 대전체 전하 차감 반영 (대전체에서 전자가 점진적으로 사라짐)
-                    if (s >= 0.45 && !tp.chargeDeducted) {
+                    if (!tp.chargeDeducted && ((!tp.rev && s >= 0.45) || (tp.rev && s <= 0.55))) {
                         tp.chargeDeducted = true;
                         sparkMat.opacity = 1.0;
-                        const remainingRatio = 1.0 - ((14 / 22) * ((tp.index + 1) / activeTransferParticles.length));
+                        const remainingRatio = 1.0 - ((transferMoved / 22) * ((tp.index + 1) / activeTransferParticles.length));
                         updateRodParticles(currentPolarity, remainingRatio);
                     }
-                } else if (progress < 0.48) {
-                    const s = (progress - 0.28) / 0.20;
+                } else if (pp < 0.48) {
+                    const s = (pp - 0.28) / 0.20;
                     curX = THREE.MathUtils.lerp(discContactWorld.x, discCenterWorld.x, s);
                     curZ = THREE.MathUtils.lerp(discContactWorld.z, discCenterWorld.z, s);
                     curY = 0.55 + Math.sin(s * Math.PI) * 0.015;
-                } else if (progress < 0.78) {
-                    const s = (progress - 0.48) / 0.30;
+                } else if (pp < 0.78) {
+                    const s = (pp - 0.48) / 0.30;
                     curX = Math.sin(s * 10 + tp.index * 1.5) * 0.006;
                     curZ = Math.cos(s * 10 + tp.index * 1.5) * 0.006;
                     curY = THREE.MathUtils.lerp(discCenterWorld.y, rodBottomWorld.y, s);
                 } else {
-                    const s = (progress - 0.78) / 0.22;
+                    const s = (pp - 0.78) / 0.22;
                     curY = THREE.MathUtils.lerp(rodBottomWorld.y, tp.leafTargetPos.y, s);
                     const leafHeightRatio = (-0.22 - curY) / 0.2;
                     const spreadX = tp.side * (0.015 + Math.sin(currentLeafAngle) * leafHeightRatio * 0.18);
@@ -1800,8 +1820,6 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 }
 
                 tp.group.position.set(curX, curY, curZ);
-
-                // 이동 중 크기 펄스 효과
                 const scale = 0.95 + Math.sin(progress * Math.PI) * 0.35;
                 tp.group.scale.set(scale, scale, scale);
 
@@ -1809,10 +1827,10 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                     tp.landed = true;
                     tp.done = true;
                     tp.group.visible = false;
-
-                    // 검전기 내부 실제 음전하(-) 파티클로 전환 안착
-                    createNegParticle(tp.leafTargetPos);
-                    netCharge = -extraNegParticles.length;
+                    if (!tp.rev) {
+                        addElectron(tp.leafTargetPos);   // 검전기 안의 실제 (-) 입자로 전환
+                        netCharge -= 1;                  // 전자를 얻으면 (-) 쪽으로
+                    }
                 }
             }
 
@@ -1820,7 +1838,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                 isTransferring = false;
                 while (transferParticlesGroup.children.length > 0) transferParticlesGroup.remove(transferParticlesGroup.children[0]);
                 activeTransferParticles = [];
-                netCharge = -14;
+                netCharge = transferTargetNet;
             }
         }
 
@@ -1891,8 +1909,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
                         if (!isHandGrounded) {
                             isHandGrounded = true;
                             sparkMat.opacity = 1.0;
-                            startGroundDischargeAnimation();
-                            showTooltip('🖐️ 손가락 직접 접지: 손가락이 금속판에 닿아 여분의 전자가 금속 막대를 타고 올라와 손을 통해 대지로 방전됩니다! (30:30 중성 복원)');
+                            showTooltip(groundMsg());
                             const btnGround = document.getElementById('btn-ground-hand');
                             if (btnGround) btnGround.classList.add('active');
                             const btnSubGround = document.getElementById('btn-sub-ground');
@@ -1945,28 +1962,64 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         function applyContactCharging() {
             if (isRodContact || rodDischarged) return;
             isRodContact = true;
+            const neg = currentPolarity === 'neg';
+            // 접촉하면 전자 14개 정도(모형 값)가 오간다. 이미 같은 쪽으로 가득 대전돼 있으면 더 옮길 전자가 없다.
+            const newNet = neg ? Math.max(-14, netCharge - 14) : Math.min(14, netCharge + 14);
+            const moved = Math.abs(newNet - netCharge);
+            if (moved === 0) {
+                showTooltip('⚡ 이미 같은 종류의 전하로 충분히 대전되어 있어서 더 옮겨 갈 전자가 없어요.');
+                return;
+            }
             rodDischarged = true;
             sparkMat.opacity = 1.0;
-
-            if (currentPolarity === 'neg') {
-                showTooltip('⚡ 대전체 접촉: 대전체 표면의 전자(-)들이 금속 막대를 타고 검전기 내부로 연속 유입됩니다! (대전체 전하 22개 ➔ 8개, 검전기 30:44 음전하 대전)');
-                startElectronTransferAnimation('rod-to-disc');
+            if (neg) {
+                showTooltip(netCharge > 0
+                    ? '⚡ 대전체(-)의 전자가 검전기로 이동해 검전기의 (+)전하를 중화시켜요. ※ 숫자는 이해를 돕는 모형 값이에요.'
+                    : '⚡ 대전체 표면의 전자(-)가 금속 막대를 타고 검전기로 이동해, 검전기가 (-)전하로 대전돼요. ※ 숫자는 이해를 돕는 모형 값이에요.');
+                startElectronTransferAnimation('rod-to-disc', moved);
             } else {
-                netCharge = 14;
-                showTooltip('⚡ 대전체 접촉: 금속판의 전자(-)들이 대전체로 이동하여 대전체의 양전하를 일부 중화시키고, 검전기는 양전하로 대전되었습니다!');
-                startElectronTransferAnimation('disc-to-rod');
+                showTooltip(netCharge < 0
+                    ? '⚡ 검전기의 여분 전자(-)가 (+)대전체로 이동해 서로 중화돼요. ※ 숫자는 이해를 돕는 모형 값이에요.'
+                    : '⚡ (+)대전체가 검전기의 전자(-)를 끌어당겨요. 전자가 빠져나간 검전기는 (+)전하로 대전돼요. ※ 숫자는 이해를 돕는 모형 값이에요.');
+                startElectronTransferAnimation('disc-to-rod', moved);
             }
         }
 
+        /* 위치를 바꾼 직후 행렬도 갱신해야 물리 계산이 옛 위치를 쓰지 않는다 */
+        function placeRod(x, y) {
+            chargedRodGroup.position.set(x, y, 0);
+            chargedRodGroup.updateMatrixWorld(true);
+        }
+
         function triggerContactRod() {
-            chargedRodGroup.position.set(0.32, 0.68, 0);
+            placeRod(0.32, 0.68);
             applyContactCharging();
+        }
+
+        function chargeText() {
+            if (netCharge < 0) return '(-)전하로 대전';
+            if (netCharge > 0) return '(+)전하로 대전';
+            return '중성';
         }
 
         function triggerSeparateRod() {
             isRodContact = false;
-            chargedRodGroup.position.set(1.10, 0.68, 0);
-            showTooltip('↔ 대전체 분리: 대전체를 멀리 치워도 이미 이동한 전하 때문에 검전기는 대전 상태(30:44)를 유지하여 금속박이 벌어져 있습니다.');
+            placeRod(1.5, 0.68);
+            showTooltip('↔ 대전체를 멀리 치워도 이미 이동한 전하는 그대로예요. 검전기는 ' + chargeText() + ' 상태를 유지해요.');
+        }
+
+        let lastInduction = 0;   // 가장 최근 유도 세기(0~1, 대전체의 남은 전하 반영)
+
+        function groundMsg() {
+            const amt = lastInduction;
+            if (amt > 0.05) {
+                return currentPolarity === 'neg'
+                    ? '🖐️ 접지: (-)대전체에 밀려난 전자가 손을 통해 대지로 빠져나가요. 금속박은 오므라들고, 검전기는 (+)쪽 전하만 남아요.'
+                    : '🖐️ 접지: 대지의 전자(-)가 손을 통해 올라와 (+)대전체 쪽으로 모여요. 금속박은 오므라들고, 검전기는 (-)쪽 전하가 남아요.';
+            }
+            if (netCharge < 0) return '🖐️ 접지: 여분의 전자(-)가 손을 통해 대지로 빠져나가 검전기가 중성이 돼요.';
+            if (netCharge > 0) return '🖐️ 접지: 대지의 전자(-)가 올라와 부족한 전자를 채워 검전기가 중성이 돼요.';
+            return '🖐️ 접지: 이미 중성이라서 오갈 전하가 없어요. 대전체를 가까이 한 채로 접지해 보세요.';
         }
 
         function triggerGroundHand() {
@@ -1977,23 +2030,42 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             if (btnSubGround) btnSubGround.classList.toggle('active', isHandGrounded);
 
             if (isHandGrounded) {
-                sparkMat.opacity = 1.0;
-                startGroundDischargeAnimation();
-                showTooltip('🖐️ 손가락 접지: 여분의 전자가 금속 막대를 타고 올라와 손을 통해 대지로 방전됩니다! (30:30 중성 복원)');
+                showTooltip(groundMsg());
             } else {
-                showTooltip('🖐️ 손가락 접지 해제: 중성 상태를 유지합니다.');
+                showTooltip(netCharge === 0
+                    ? '🖐️ 접지 해제: 검전기는 중성이에요.'
+                    : '🖐️ 접지 해제: 검전기가 ' + chargeText() + ' 상태로 남았어요. 대전체를 멀리 치워 금속박이 벌어지는지 보세요. (유도 대전)');
             }
         }
 
-        function updatePhysics() {
+        let groundTimer = 0;
+        function groundTick(dt) {
+            if (!isHandGrounded) { groundTimer = 0; return; }
+            // 접지하면 검전기는 대지와 같은 전위가 돼요. 대전체가 가까울수록 반대 부호의 전하가 남아요.
+            let target = 0;
+            if (lastInduction > 0.02) target = (currentPolarity === 'neg' ? 1 : -1) * Math.round(14 * lastInduction);
+            if (netCharge === target) { groundTimer = 0; return; }
+            groundTimer += dt;
+            if (groundTimer < 0.09) return;
+            groundTimer = 0;
+            if (netCharge < target) {          // 전자가 남아돔 → 대지로
+                netCharge += 1;
+                removeElectron();
+                spawnGroundFlow('out');
+            } else {                           // 전자가 모자람 → 대지에서 올라옴
+                netCharge -= 1;
+                spawnGroundFlow('in');
+            }
+            sparkMat.opacity = 0.8;
+        }
+
+        function updatePhysics(dt) {
             const rodTipLocal = new THREE.Vector3(-0.35, 0, 0);
             const rodTipWorld = rodTipLocal.applyMatrix4(chargedRodGroup.matrixWorld);
             const r_tip = Math.hypot(rodTipWorld.x, rodTipWorld.z);
             const dy_tip = Math.abs(rodTipWorld.y - 0.65);
-            // 금속판 원판(반지름 0.30, y=0.65) 가장자리 포함 접촉 거리 계산
             const distToDiscRim = Math.hypot(Math.max(0, r_tip - 0.30), Math.max(0, dy_tip - 0.05));
 
-            // 대전체가 금속판 가장자리든 어디든 닿으면 즉시 접촉 대전 감지
             if (distToDiscRim < 0.12 && !isRodContact) {
                 applyContactCharging();
             } else if (distToDiscRim >= 0.25 && isRodContact) {
@@ -2003,36 +2075,44 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             const discTopPos = new THREE.Vector3(0, 0.65, 0);
             const distance = Math.min(chargedRodGroup.position.distanceTo(discTopPos), rodTipWorld.distanceTo(discTopPos));
 
-            let inductionFactor = Math.max(0, Math.min(1, (1.3 - distance) / 1.1));
-            inductionFactor = Math.pow(inductionFactor, 1.8);
+            // 유도 세기: 가까울수록 커지고, 대전체가 전하를 많이 잃었으면 약해진다
+            let inductionFactor = Math.max(0, Math.min(1, (0.95 - distance) / 0.75));
+            inductionFactor = Math.pow(inductionFactor, 1.8) * rodStrength;
+            lastInduction = inductionFactor;
 
-            // 금속박 각도 계산: 잔류 전하량과 정전기 유도 효과의 물리적 중첩
+            groundTick(dt || 0.016);
+
+            // 금속박 각도: 잔류 전하와 정전기 유도 효과의 중첩 (한 장 기준, 최대 30°)
             const residualFactor = Math.abs(netCharge) / 14.0;
-            let totalSpread = residualFactor * (Math.PI / 4.2);
+            let totalSpread = residualFactor * (Math.PI / 7.9);
             if (netCharge !== 0) {
                 const samePolarity = (netCharge < 0 && currentPolarity === 'neg') || (netCharge > 0 && currentPolarity === 'pos');
                 if (samePolarity) {
-                    totalSpread += inductionFactor * (Math.PI / 5.0);
+                    totalSpread += inductionFactor * (Math.PI / 9.4);
                 } else {
-                    totalSpread = Math.max(0.02, totalSpread - inductionFactor * (Math.PI / 5.2));
+                    totalSpread = Math.max(0.02, totalSpread - inductionFactor * (Math.PI / 9.75));
                 }
             } else {
-                totalSpread += inductionFactor * (Math.PI / 4.0);
+                totalSpread += inductionFactor * (Math.PI / 7.5);
             }
+            // 손가락으로 접지하면 검전기가 대지와 연결되어 금속박이 닫힌다
+            if (isHandGrounded) totalSpread = 0;
 
-            targetLeafAngle = Math.min(Math.PI / 3.2, totalSpread);
+            targetLeafAngle = Math.min(Math.PI / 6, totalSpread);
             currentLeafAngle += (targetLeafAngle - currentLeafAngle) * 0.1;
 
             leafGroupLeft.rotation.z = -currentLeafAngle;
             leafGroupRight.rotation.z = currentLeafAngle;
 
-            // 전하 이동 편향 (migrationShift)
             const migrationShift = (currentPolarity === 'neg' ? -1 : 1) * inductionFactor * 0.52;
+            const rodSide = rodTipWorld.x >= 0 ? 1 : -1;     // 대전체가 있는 쪽
+            const discMigX = (currentPolarity === 'neg' ? -1 : 1) * rodSide * inductionFactor * 0.12;
 
-            /* 금속판 위 전하는 아래로 내려가지 않고 대전체 반대쪽으로 밀려난다(측면 이동) */
-            const discMigX = (currentPolarity === 'neg' ? -1 : 1) * inductionFactor * 0.12;
+            // 유도: (-)대전체는 금속판의 전자를 금속박으로 밀어내고, (+)대전체는 금속박의 전자를 금속판으로 끌어올린다
+            const polNeg = currentPolarity === 'neg';
+            const discLeaveN = polNeg ? Math.round(inductionFactor * 9) : 0;
+            const leafRiseN = polNeg ? 0 : Math.round(inductionFactor * 7);
 
-            // 손가락 접지 애니메이션 보간 (직접 마우스/터치 드래그 중이 아닐 때만 자동 이동)
             if (!isDraggingHand) {
                 const targetHandX = isHandGrounded ? -0.44 : -0.88;
                 handGroup.position.x += (targetHandX - handGroup.position.x) * 0.15;
@@ -2040,6 +2120,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             if (sparkMat.opacity > 0) sparkMat.opacity = Math.max(0, sparkMat.opacity - 0.04);
 
             negParticles.forEach((np) => {
+                if (np.removed) return;
                 np.vx += (Math.random() - 0.5) * 0.0004;
                 np.vy += (Math.random() - 0.5) * 0.0004;
                 np.vx *= 0.92;
@@ -2047,45 +2128,52 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
 
                 let targetY = np.basePos.y + (np.region === 'disc' ? 0 : migrationShift) + np.vy;
                 targetY = Math.max(-0.42, Math.min(0.56, targetY));
-
                 np.currentPos.y += (targetY - np.currentPos.y) * 0.08;
-                np.group.position.y = np.currentPos.y;
 
-                // --- 금속 도체 내부로만 전하 이동 범위 제약 (원판, 막대, 박 통로) ---
                 const y = np.currentPos.y;
-                let boundaryX = 0.015; // 기본 금속막대 통로 폭
+                let boundaryX = 0.015;
                 let boundaryZ = 0.015;
-
-                /* 어느 부위의 전하인지는 처음 만든 자리(region)로 정한다.
-                   유도로 조금 내려가도 금속판 위 전하가 막대 통로로 빨려 들어가 겹치지 않게 한다. */
                 const inDisc = np.region ? (np.region === 'disc') : (y > 0.49);
                 const inLeaf = np.region ? (np.region === 'leaf') : (y < -0.22);
 
+                let nx, nz;
                 if (inDisc) {
-                    // 상단 금속 원판 내부 범위
-                    const discRadius = 0.30;
-                    boundaryX = discRadius;
-                    boundaryZ = discRadius;
+                    boundaryX = 0.30; boundaryZ = 0.30;
+                    nx = Math.max(-boundaryX, Math.min(boundaryX, np.basePos.x + discMigX + np.vx));
+                    nz = Math.max(-boundaryZ, Math.min(boundaryZ, np.basePos.z + np.vz));
                 } else if (inLeaf) {
-                    // 하단 금속박 내부 범위
-                    const leafHeightRatio = (-0.22 - y) / 0.2;
+                    const leafHeightRatio = Math.max(0, (-0.22 - y) / 0.2);
                     const side = np.basePos.x < 0 ? -1 : 1;
-                    const spreadX = side * (0.015 + Math.sin(currentLeafAngle) * leafHeightRatio * 0.18);
-                    
-                    np.group.position.x = spreadX + np.vx * 0.5;
-                    np.group.position.z = Math.max(-0.01, Math.min(0.01, np.basePos.z + np.vz * 0.2));
-                    return;
+                    nx = side * (0.015 + Math.sin(currentLeafAngle) * leafHeightRatio * 0.18) + np.vx * 0.5;
+                    nz = Math.max(-0.01, Math.min(0.01, np.basePos.z + np.vz * 0.2));
+                } else {
+                    nx = Math.max(-boundaryX, Math.min(boundaryX, np.basePos.x + np.vx));
+                    nz = Math.max(-boundaryZ, Math.min(boundaryZ, np.basePos.z + np.vz));
                 }
 
-                // 금속막대 및 원판 내부 중심축 제한 연산
-                np.group.position.x = Math.max(-boundaryX, Math.min(boundaryX, np.basePos.x + (inDisc ? discMigX : 0) + np.vx));
-                np.group.position.z = Math.max(-boundaryZ, Math.min(boundaryZ, np.basePos.z + np.vz));
+                // 유도로 자리를 옮기는 원래 전자들
+                let tgt = null;
+                if (!np.isExtra && np.region === 'disc' && np.rank < discLeaveN) {
+                    tgt = { x: ((np.rank % 2) ? 1 : -1) * 0.02, y: -0.08 - (np.rank / 9) * 0.36, z: 0 };
+                } else if (!np.isExtra && np.region === 'leaf' && (np.rank - 22) < leafRiseN) {
+                    const k = np.rank - 22;
+                    tgt = { x: rodSide * (0.07 + 0.045 * (k % 4)), y: 0.55, z: ((k % 3) - 1) * 0.07 };
+                }
+                if (tgt) np.lastTarget = tgt;
+                np.mig += ((tgt ? 1 : 0) - np.mig) * 0.08;
+                let fy = y;
+                if (np.lastTarget && np.mig > 0.002) {
+                    nx = nx + (np.lastTarget.x - nx) * np.mig;
+                    nz = nz + (np.lastTarget.z - nz) * np.mig;
+                    fy = y + (np.lastTarget.y - y) * np.mig;
+                }
+                np.group.position.set(nx, fy, nz);
             });
 
             document.getElementById('val-distance').innerText = distance.toFixed(2) + ' m';
-            document.getElementById('val-leaf-angle').innerText = (currentLeafAngle * (180 / Math.PI)).toFixed(1) + '°';
+            // 금속박 두 장 사이의 벌어진 각도 (한 장 기준 각도의 2배)
+            document.getElementById('val-leaf-angle').innerText = (currentLeafAngle * 2 * (180 / Math.PI)).toFixed(1) + '°';
 
-            // 전하 비율 표시 업데이트
             const valRatio = document.getElementById('val-ratio');
             if (valRatio) {
                 if (netCharge < 0) {
@@ -2114,26 +2202,25 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
         const txtRodType = document.getElementById('val-rod-type');
 
         function setPolarity(pol) {
+            if (isTransferring || activeGroundParticles.length > 0) {
+                showTooltip('⏳ 전하가 움직이는 중이에요. 잠시 뒤에 대전체를 바꿔 주세요.');
+                return;
+            }
             currentPolarity = pol;
             rodDischarged = false;
-            clearExtraNegParticles();
-            while (transferParticlesGroup.children.length > 0) transferParticlesGroup.remove(transferParticlesGroup.children[0]);
-            activeTransferParticles = [];
-            while (groundParticlesGroup.children.length > 0) groundParticlesGroup.remove(groundParticlesGroup.children[0]);
-            activeGroundParticles = [];
-            netCharge = 0;
+            isRodContact = false;
             if (pol === 'neg') {
                 btnNeg.className = 'toggle-btn active-neg';
                 btnPos.className = 'toggle-btn';
                 txtRodType.innerText = '음전하 (-)';
-                txtRodType.style.color = '#ff3b30';
-                rodMat.color.setHex(0xff3b30);
+                txtRodType.style.color = '#007aff';
+                rodMat.color.setHex(0x3a2e2a);   // 에보나이트 막대
             } else {
                 btnNeg.className = 'toggle-btn';
                 btnPos.className = 'toggle-btn active-pos';
                 txtRodType.innerText = '양전하 (+)';
-                txtRodType.style.color = '#007aff';
-                rodMat.color.setHex(0x007aff);
+                txtRodType.style.color = '#ff3b30';
+                rodMat.color.setHex(0xd6ecf3);   // 유리 막대
             }
             updateRodParticles(pol, 1.0);
         }
@@ -2147,13 +2234,15 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             showParticles = !showParticles;
             particlesGroup.visible = showParticles;
             btnToggleParticles.innerText = showParticles ? '표시함' : '숨김';
-            btnToggleParticles.classList.toggle('active-pos', showParticles);
+            btnToggleParticles.classList.toggle('active-on', showParticles);
         });
 
         document.getElementById('btn-reset').addEventListener('click', () => {
-            chargedRodGroup.position.set(1.0, 0.68, 0);
+            placeRod(1.5, 0.68);
             handGroup.position.set(-0.88, 0.55, 0);
             clearExtraNegParticles();
+            restoreRemovedElectrons();
+            isTransferring = false;
             netCharge = 0;
             isHandGrounded = false;
             isRodContact = false;
@@ -2209,7 +2298,7 @@ body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
             const dt = Math.min(0.05, (now - lastTime) / 1000);
             lastTime = now;
 
-            updatePhysics();
+            updatePhysics(dt);
             updateTransferParticles(dt);
             updateGroundParticles(dt);
             controls.update();
