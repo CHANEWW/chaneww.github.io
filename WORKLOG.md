@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 04:26 · dfa1541 · Claude
+메인: 히어로 제목·설명 글자 125% 확대(모바일 값 유지)
+- `index.html`
+
 ### 2026-12-08 03:08 · f2c0017 · Claude
 가상실험 정전기 유도: (+)대전체 접촉 시 (+) 점은 유지하고 전자(-)가 막대에 도착해 쌓이도록 표현, '중화' 문구 제거
 - `labs/physics/electric/electrostaticinduction.html`
@@ -314,8 +318,4 @@ phasechange: dismissible guide, SeoulNamsan labels and capsule sizing
 
 ### 2026-12-05 23:27 · 88e900f · CHANEWW
 phasechange: keep state-info step after reveal-all
-- `labs/chemistry/state/phasechange.html`
-
-### 2026-12-05 23:23 · 3867830 · CHANEWW
-phasechange: two-step state/example reveal and 2x labels for classroom TV
 - `labs/chemistry/state/phasechange.html`
