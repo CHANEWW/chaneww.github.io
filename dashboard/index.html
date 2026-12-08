@@ -3977,14 +3977,39 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
       });
     });
   }
+  /* 업무 탭 PIN 입력창 — 가려서 입력하고, 맞으면 시간표·우리 반·서버 저장·서비스 상태를 한 번에 깨운다 */
   function twAskPin(el, w){
-    var pin = window.prompt('업무 탭 PIN을 입력하세요 (시간표 불러오기)');
-    if(!pin || !pin.trim()) return;
-    var school = twSchool(w);
-    twLoad(school, true, pin.trim()).then(function(res){
-      if(res === 'pin') window.alert('PIN이 맞지 않아요.');
-      renderTimetable(el, w);
+    openSheet('업무 탭 PIN',
+      '<div class="set-row"><span class="set-k">시간표·우리 반·서버 저장을 한 번에 열어요. 이 탭을 닫으면 다시 물어봐요.</span>'
+      + '<input class="tt-input" id="twPinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" aria-label="업무 탭 PIN">'
+      + '<span class="set-k" id="twPinMsg" role="status" aria-live="polite"></span></div>'
+      + '<div class="sheet-actions"><button class="btn primary" id="twPinGo" type="button">확인</button></div>',
+      { mode: 'twpin', id: w.id });
+    setTimeout(function(){ var i = document.getElementById('twPinInput'); if(i) i.focus(); }, 60);
+  }
+  function submitTwPin(){
+    var inp = document.getElementById('twPinInput'), msg = document.getElementById('twPinMsg');
+    if(!inp || !sheetCtx || sheetCtx.mode !== 'twpin') return;
+    var pin = inp.value.trim();
+    if(!pin){ msg.textContent = 'PIN을 입력해 주세요.'; return; }
+    var w = findItem(sheetCtx.id), school = twSchool(w || { cfg: {} });
+    msg.textContent = '확인하는 중…';
+    twLoad(school, true, pin).then(function(res){
+      if(res === 'pin'){ msg.textContent = 'PIN이 맞지 않아요.'; inp.select(); return; }
+      if(res !== true){ msg.textContent = '시간표를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+      closeSheet();
+      onPinOk();
     });
+  }
+  /* PIN이 맞으면: 시간표 다시 그리기 · 서버 저장 자동 연결 · 우리 반 · 서비스 상태 */
+  function onPinOk(){
+    Object.keys(nodes).forEach(function(id){
+      var it = findItem(id);
+      if(it && it.type === 'timetable') renderTimetable(nodes[id], it);
+    });
+    if(!sync.token){ autoConnect().then(function(ok){ if(ok) pullState(); }); }
+    if(oc && oc.err === 'pin'){ oc.err = ''; ocLoad(true); }
+    checkServices();
   }
   setInterval(function(){
     Object.keys(nodes).forEach(function(id){
@@ -4625,6 +4650,9 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
     openSheet(def.label, html, { mode: 'settings', id: id });
   }
 
+  sheetBody.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' && e.target && e.target.id === 'twPinInput'){ e.preventDefault(); submitTwPin(); }
+  });
   sheetBody.addEventListener('click', function(e){
     var t = e.target.closest('button');
     if(!t || !sheetCtx) return;
@@ -4640,6 +4668,8 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
           closeSheet();
         }
       }
+    }else if(sheetCtx.mode === 'twpin'){
+      if(t.id === 'twPinGo') submitTwPin();
     }else if(sheetCtx.mode === 'settings'){
       var id = sheetCtx.id;
       if(t.dataset.span){
