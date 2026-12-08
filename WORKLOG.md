@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 00:29 · 8cb9443 · Claude
+대시보드: 왼쪽 탭 7개(오늘·지금 우리 학교는·지금 우리 반은·수업·업무·읽을거리·운영) 도입, 학교·우리 반 고정 카드 추가
+- `dashboard/index.html`
+
 ### 2026-12-07 15:50 · 9880ccd · CHANEWW
 Normalize imported Excalidraw line coordinates
 - `class/whiteboard.js`
@@ -331,8 +335,4 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 ### 2026-12-05 16:06 · 6172339 · 박찬우
 시작화면: 날씨(위)·퀵워프(아래)를 달력과 같은 2칸 블록으로 배치, 배치 버전 2로 한 번 이전
 - `docs/start_sync_worker.js`
-- `start/index.html`
-
-### 2026-12-05 16:01 · 35bf235 · 박찬우
-시작화면: 카드 재배치 애니메이션을 웹 애니메이션 API로 바꿔 드래그 중 위 카드가 자연스럽게 내려오도록 보완
 - `start/index.html`
