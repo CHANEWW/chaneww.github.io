@@ -170,6 +170,9 @@
     body.dark-mode .control-tab-btn.on { background: #0a84ff; color: #fff; }
     .control-tab-btn .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7) inset; }
     .control-tab-btn.wide { width: 100%; }
+    #bar .control-tab-btn { white-space: nowrap; }
+    @media (max-width: 600px) { #bar .tx { display: none; } #bar .control-tab-btn { min-width: 38px; } }
+    .control-tab-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
     .ctrl-row { display: flex; flex-direction: column; gap: 3px; }
     .ctrl-row-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.2px; font-weight: 700; color: #6b7684; }
     body.dark-mode .ctrl-row-head { color: #9db0c9; }
@@ -719,12 +722,13 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
         <button class="control-tab-btn on" id="btn-ideal" type="button">✨ 이상</button>
         <button class="control-tab-btn" id="btn-fric" type="button">🌬️ 마찰</button>
     </div>
-    <button class="control-tab-btn wide on" id="btn-run" type="button">▶ 출발</button>
 </div>
 
 <div id="bar" class="glass-panel bottom-control-bar">
-    <button class="control-tab-btn" id="btn-reset" type="button">🔄 초기화</button>
-    <button class="control-tab-btn" id="btn-align" type="button">🎥 시점정렬</button>
+    <button class="control-tab-btn on" id="btn-run" type="button" aria-label="출발" title="출발"><span class="ic">▶</span><span class="tx"> 출발</span></button>
+    <button class="control-tab-btn" id="btn-pause" type="button" disabled aria-pressed="false" aria-label="일시정지" title="일시정지"><span class="ic">⏸</span><span class="tx"> 일시정지</span></button>
+    <button class="control-tab-btn" id="btn-reset" type="button" aria-label="초기화" title="초기화"><span class="ic">🔄</span><span class="tx"> 초기화</span></button>
+    <button class="control-tab-btn" id="btn-align" type="button" aria-label="시점정렬" title="시점정렬"><span class="ic">🎥</span><span class="tx"> 시점정렬</span></button>
 </div>
 
 <div class="bottom-right-bar">
@@ -1415,7 +1419,7 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
     /* ---------- 3. 물리 상태 ---------- */
     var st = {
         s: 0, v: 0, q: 0, running: false, done: false, topSeen: false,
-        topV: 0, topN: 0, detach: null, phase: 'ready'
+        topV: 0, topN: 0, detach: null, phase: 'ready', paused: false
     };
 
     function E0() { return MASS * G * P.h0 + 0.5 * MASS * V0 * V0; }
@@ -1423,7 +1427,8 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
     function resetCart() {
         buildPath();
         st.s = PATH.startS; st.v = 0; st.q = 0;
-        st.running = false; st.done = false; st.topSeen = false;
+        st.running = false; st.done = false; st.topSeen = false; st.paused = false;
+        syncPauseBtn();
         st.topV = 0; st.topN = 0; st.detach = null; st.phase = 'ready';
         var p = at(st.s);
         placeCart(p.x, p.y, p.ang);
@@ -1433,11 +1438,28 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
         updateEnergy();
     }
 
+    function syncPauseBtn() {
+        var b = $('btn-pause'); if (!b) return;
+        var active = st.running || st.paused;
+        b.disabled = !active;
+        b.innerHTML = st.paused ? '<span class="ic">▶</span><span class="tx"> 계속</span>' : '<span class="ic">⏸</span><span class="tx"> 일시정지</span>';
+        b.setAttribute('aria-label', st.paused ? '계속' : '일시정지'); b.title = st.paused ? '계속' : '일시정지';
+        b.classList.toggle('on', st.paused);
+        b.setAttribute('aria-pressed', st.paused ? 'true' : 'false');
+    }
+    function togglePause() {
+        if (!(st.running || st.detach || st.paused)) return;
+        st.paused = !st.paused;
+        syncPauseBtn();
+        S.toast(st.paused ? '일시정지했어요' : '다시 출발해요');
+    }
+
     function startRun() {
         resetCart();
         st.v = V0;
         st.running = true;
         st.phase = 'run';
+        syncPauseBtn();
         paintVerdict('주행 중', 'wait');
         S.toast('카트를 출발시켰어요 · ' + (P.friction ? '마찰 있음' : '이상 조건'));
     }
@@ -1638,6 +1660,7 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
 
     function update(dt, t) {
         if (needRebuild) { needRebuild = false; rebuild(); }
+        if (st.paused) { updateEnergy(); return; }
         if (st.detach) {
             var d = st.detach;
             d.t += dt;
@@ -1652,6 +1675,7 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
             placeCart(p.x, p.y, p.ang);
         }
         updateEnergy();
+        syncPauseBtn();
         if (st.running && st.topSeen) {
             $('lp-nmg').textContent = st.topN.toFixed(2);
         }
@@ -1688,6 +1712,7 @@ body.dark-mode .ebar .lp-bar::after { background: rgba(255, 255, 255, .34); }
             $('btn-ideal').addEventListener('click', function () { setFriction(false); });
             $('btn-fric').addEventListener('click', function () { setFriction(true); });
             $('btn-run').addEventListener('click', startRun);
+            $('btn-pause').addEventListener('click', togglePause);
 
             setTimeout(fitCamera, 380);
             window.addEventListener('resize', function () { setTimeout(fitCamera, 90); });
