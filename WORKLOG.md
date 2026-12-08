@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 03:08 · f2c0017 · Claude
+가상실험 정전기 유도: (+)대전체 접촉 시 (+) 점은 유지하고 전자(-)가 막대에 도착해 쌓이도록 표현, '중화' 문구 제거
+- `labs/physics/electric/electrostaticinduction.html`
+
 ### 2026-12-08 03:05 · 301f831 · Claude
 가상실험 정전기 유도: 극성·접촉·접지 버튼과 전하 기호를 서울남산체로 통일
 - `labs/physics/electric/electrostaticinduction.html`
@@ -315,7 +319,3 @@ phasechange: keep state-info step after reveal-all
 ### 2026-12-05 23:23 · 3867830 · CHANEWW
 phasechange: two-step state/example reveal and 2x labels for classroom TV
 - `labs/chemistry/state/phasechange.html`
-
-### 2026-12-05 23:02 · 7d03b9e · CHANEWW
-Density Tower: hide a sample from the tray while it sits in the beaker
-- `labs/chemistry/state/density_tower.html`
