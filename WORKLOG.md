@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 02:29 · 71a2ea0 · Claude
+가상실험 롤러코스터: 하단 바에 ▶출발·⏸일시정지(계속) 버튼 추가, 모바일은 아이콘만 표시
+- `labs/physics/mechanics/roller_coaster.html`
+
 ### 2026-12-08 02:20 · b41c413 · Claude
 메인: 히어로 설명 글자 15→17px 확대·색 진하게(깨져 보임 개선)
 - `index.html`
@@ -325,13 +329,3 @@ Density Tower: direct 3D click-to-pour and calmer bench lighting; remove Density
 - `labs/chemistry/state/density_tower_2.html`
 - `labs/chemistry/state/density_tower_2.webmanifest`
 - `labs/common/i18n.js`
-
-### 2026-12-05 22:43 · d71c9db · 박찬우
-가상실험: 시약 투입 스포이트 연출 공용 모듈(reagent-fx.js) 추가, 중화·적정·혈액형·CSI에 적용
-- `labs/biology/energy/blood_typing.html`
-- `labs/chemistry/reaction/csi_mystery_substances.html`
-- `labs/chemistry/reaction/neutralization.html`
-- `labs/chemistry/reaction/neutralization_titration.html`
-- `labs/common/i18n.js`
-- `labs/common/reagent-fx.js`
-- `sw.js`
