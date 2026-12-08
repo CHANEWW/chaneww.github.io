@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:19 · 41f1e84 · 박찬우
+대시보드: 왼쪽 탭 이름 「오늘」을 「메인」으로 변경
+- `dashboard/index.html`
+
 ### 2026-12-08 10:16 · 5683f79 · 박찬우
 대시보드: 퀵 워프에서 유튜브 바로가기 삭제
 - `dashboard/index.html`
@@ -329,8 +333,3 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 ### 2026-12-05 18:48 · 3fd0a33 · CHANEWW
 시작화면: 교육 뉴스 날짜를 한국 시간 12.01 형식으로 표시
 - `docs/start_sync_worker.js`
-
-### 2026-12-05 18:44 · 274d5b0 · CHANEWW
-시작화면: 뉴스·과학사·시간표·저장소 활동 엔드포인트 보완
-- `docs/start_sync_worker.js`
-- `start/index.html`
