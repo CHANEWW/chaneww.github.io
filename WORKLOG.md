@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:23 · 62be379 · 박찬우
+대시보드: 시간표 PIN을 가려서 입력하는 창으로 바꾸고, PIN이 맞으면 시간표·우리 반·서버 저장·서비스 상태를 한 번에 활성화
+- `dashboard/index.html`
+
 ### 2026-12-08 10:21 · 390b53f · CHANEWW
 사진 → QR 복습 퀴즈 삭제: class/photo_quiz.html·webmanifest 제거, 메인·업무·대시보드·i18n·문서 참조 정리
 - `CLAUDE.md`
@@ -336,8 +340,3 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 ### 2026-12-05 21:13 · e5fae59 · 박찬우
 시작화면: 달력 날짜 숫자 크기 확대
 - `start/index.html`
-
-### 2026-12-05 21:12 · 422d5a2 · 박찬우
-시작화면: 제목을 DASHBOARD로 변경 (페이지·앱 이름)
-- `start/index.html`
-- `start/manifest.webmanifest`
