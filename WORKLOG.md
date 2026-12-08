@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 02:55 · da468dd · Claude
+가상실험 정전기 유도: 양대전체 접촉 방향 오류·극성 변경 시 전하 소멸·접지 방향/결과·유도 대전(접지 후 분리) 구현, 금속판 (+)·금속박 (-) 유도 표현, 전하 색 통일, 금속박 각도(벌어진 각도·최대 60°) 현실화, 시작 시 대전체를 멀리 배치
+- `labs/physics/electric/electrostaticinduction.html`
+
 ### 2026-12-08 02:29 · 71a2ea0 · Claude
 가상실험 롤러코스터: 하단 바에 ▶출발·⏸일시정지(계속) 버튼 추가, 모바일은 아이콘만 표시
 - `labs/physics/mechanics/roller_coaster.html`
@@ -319,13 +323,3 @@ Density Tower: hide a sample from the tray while it sits in the beaker
 - `labs/chemistry/reaction/mass_conservation.html`
 - `labs/chemistry/reaction/sediment.html`
 - `labs/earthscience/geosphere/rock_cycle_minerals.html`
-
-### 2026-12-05 22:55 · c1d018d · CHANEWW
-Density Tower: direct 3D click-to-pour and calmer bench lighting; remove Density Tower 2 from catalogs
-- `README.md`
-- `index.html`
-- `index_3d.html`
-- `labs/chemistry/state/density_tower.html`
-- `labs/chemistry/state/density_tower_2.html`
-- `labs/chemistry/state/density_tower_2.webmanifest`
-- `labs/common/i18n.js`
