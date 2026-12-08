@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 02:20 · b41c413 · Claude
+메인: 히어로 설명 글자 15→17px 확대·색 진하게(깨져 보임 개선)
+- `index.html`
+
 ### 2026-12-08 10:24 · 5c8b04a · 박찬우
 대시보드: 한 줄에 나란한 카드들의 아래쪽 높이가 달력 때문에 어긋나던 것을 맞춤(달력 둘째 줄이 비면 한 줄로 취급)
 - `dashboard/index.html`
@@ -331,12 +335,3 @@ Density Tower: direct 3D click-to-pour and calmer bench lighting; remove Density
 - `labs/common/i18n.js`
 - `labs/common/reagent-fx.js`
 - `sw.js`
-
-### 2026-12-05 22:07 · 8bfb2e0 · CHANEWW
-Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
-- `README.md`
-- `index.html`
-- `index_3d.html`
-- `labs/chemistry/state/density_tower_2.html`
-- `labs/chemistry/state/density_tower_2.webmanifest`
-- `labs/common/i18n.js`
