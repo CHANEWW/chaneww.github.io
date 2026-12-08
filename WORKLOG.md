@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:24 · 5c8b04a · 박찬우
+대시보드: 한 줄에 나란한 카드들의 아래쪽 높이가 달력 때문에 어긋나던 것을 맞춤(달력 둘째 줄이 비면 한 줄로 취급)
+- `dashboard/index.html`
+
 ### 2026-12-08 10:23 · 62be379 · 박찬우
 대시보드: 시간표 PIN을 가려서 입력하는 창으로 바꾸고, PIN이 맞으면 시간표·우리 반·서버 저장·서비스 상태를 한 번에 활성화
 - `dashboard/index.html`
@@ -336,7 +340,3 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 - `labs/chemistry/state/density_tower_2.html`
 - `labs/chemistry/state/density_tower_2.webmanifest`
 - `labs/common/i18n.js`
-
-### 2026-12-05 21:13 · e5fae59 · 박찬우
-시작화면: 달력 날짜 숫자 크기 확대
-- `start/index.html`
