@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:14 · c4dced8 · 박찬우
+대시보드: 지금 우리 반은 5반·7반 캡슐을 누르면 바로 선택 표시가 옮겨 가도록 수정
+- `dashboard/index.html`
+
 ### 2026-12-08 10:04 · a585c9d · 박찬우
 대시보드: 탭 안 카드 겹침 간격 수정·시간표 제목 단순화·카드 이동(어디든 닿으면 밀기·맨 끝)·가로·세로 크기 조절·크기 한 번에 맞추기·날씨 글씨를 온도 위로 정리
 - `dashboard/index.html`
@@ -329,10 +333,5 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 
 ### 2026-12-05 17:42 · 4ad4636 · 박찬우
 시작화면: 오늘의 과학사(위키백과 On this day)·저장소 활동(주간 커밋) 위젯 추가, 날씨 카드에 시간별 예보 묶음
-- `docs/start_sync_worker.js`
-- `start/index.html`
-
-### 2026-12-05 17:39 · af00757 · 박찬우
-시작화면: 오늘의 시간표(나이스 misTimetable, 학년·반 설정)·교육 뉴스 위젯 추가, Worker 경유로 키 비공개
 - `docs/start_sync_worker.js`
 - `start/index.html`
