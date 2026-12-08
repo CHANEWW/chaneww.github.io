@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 04:44 · dba5004 · Claude
+가상실험 롤러코스터: 일시정지 버튼 내용을 매 프레임 다시 쓰던 문제 수정(누르는 중 클릭이 씹혀 출발 직후 정지 안 되던 버그)
+- `labs/physics/mechanics/roller_coaster.html`
+
 ### 2026-12-08 04:32 · 0be9210 · Claude
 가상실험 롤러코스터: 출발·일시정지를 트랙 설계 패널로 이동(하단은 초기화·시점정렬만), 공중 비행 중에도 일시정지 가능
 - `labs/physics/mechanics/roller_coaster.html`
@@ -315,7 +319,3 @@ Add IndexNow workflow for URL submission
 - `index.html`
 - `robots.txt`
 - `start/index.html`
-
-### 2026-12-05 23:50 · 1897d6a · CHANEWW
-phasechange: dismissible guide, SeoulNamsan labels and capsule sizing
-- `labs/chemistry/state/phasechange.html`
