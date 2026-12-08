@@ -115,6 +115,7 @@ function sanitizeState(s) {
     const span = Math.min(4, Math.max(1, parseInt(w.span, 10) || 1));
     const out = { id: str(w.id || w.type, 40), type: w.type, span, cfg: {} };
     if (w.type === 'calendar') out.rows = Math.min(2, Math.max(1, parseInt(w.rows, 10) || 2));
+    else { const hr = parseInt(w.rows, 10) || 0; if (hr >= 1 && hr <= 3) out.rows = hr; } // 카드 높이(1~3, 없으면 자동)
     if (w.type === 'attendance') out.cfg = sanitizeAttendance(w.cfg);
     if (w.type === 'note') out.cfg.text = str(w.cfg && w.cfg.text, 4000);
     if (w.type === 'timetable') {
