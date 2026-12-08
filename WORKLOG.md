@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:21 · 390b53f · CHANEWW
+사진 → QR 복습 퀴즈 삭제: class/photo_quiz.html·webmanifest 제거, 메인·업무·대시보드·i18n·문서 참조 정리
+- `CLAUDE.md`
+- `README.md`
+- `class/photo_quiz.html`
+- `class/photo_quiz.webmanifest`
+- `dashboard/index.html`
+- `docs/picture_box_deploy.md`
+- `docs/picture_box_worker.js`
+- `index.html`
+- … 외 3개 파일
+
 ### 2026-12-08 10:19 · 41f1e84 · 박찬우
 대시보드: 왼쪽 탭 이름 「오늘」을 「메인」으로 변경
 - `dashboard/index.html`
@@ -329,7 +341,3 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 시작화면: 제목을 DASHBOARD로 변경 (페이지·앱 이름)
 - `start/index.html`
 - `start/manifest.webmanifest`
-
-### 2026-12-05 18:48 · 3fd0a33 · CHANEWW
-시작화면: 교육 뉴스 날짜를 한국 시간 12.01 형식으로 표시
-- `docs/start_sync_worker.js`
