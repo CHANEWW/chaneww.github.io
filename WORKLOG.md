@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:16 · 5683f79 · 박찬우
+대시보드: 퀵 워프에서 유튜브 바로가기 삭제
+- `dashboard/index.html`
+
 ### 2026-12-08 10:14 · c4dced8 · 박찬우
 대시보드: 지금 우리 반은 5반·7반 캡슐을 누르면 바로 선택 표시가 옮겨 가도록 수정
 - `dashboard/index.html`
@@ -328,10 +332,5 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 
 ### 2026-12-05 18:44 · 274d5b0 · CHANEWW
 시작화면: 뉴스·과학사·시간표·저장소 활동 엔드포인트 보완
-- `docs/start_sync_worker.js`
-- `start/index.html`
-
-### 2026-12-05 17:42 · 4ad4636 · 박찬우
-시작화면: 오늘의 과학사(위키백과 On this day)·저장소 활동(주간 커밋) 위젯 추가, 날씨 카드에 시간별 예보 묶음
 - `docs/start_sync_worker.js`
 - `start/index.html`
