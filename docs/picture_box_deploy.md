@@ -1,6 +1,9 @@
-# 「그림 비밀번호 쪽지함 · 사진 QR 복습 퀴즈」 Worker 배포 안내 (svl-picture-box)
+# 「그림 비밀번호 쪽지함」 Worker 배포 안내 (svl-picture-box)
 
-두 교실 도구의 서버 쪽 Worker입니다. 이 문서에는 비밀 값이 없습니다.
+그림 비밀번호 쪽지함(`class/picture_note.html`)의 서버 쪽 Worker입니다. 이 문서에는 비밀 값이 없습니다.
+
+> 2026-12-08에 「사진 → QR 복습 퀴즈」(`class/photo_quiz.html`)를 사이트에서 삭제했습니다.
+> 아래 `/quiz/*` 경로와 `quiz:<CODE>` 저장 키는 그때 쓰던 레거시로, 배포본 코드에는 남아 있지만 지금은 어느 화면도 부르지 않으며 쪽지함 동작과 무관합니다.
 API 토큰은 배포할 때만 잠깐 만들고 **배포 직후 지웁니다.**
 
 - Worker 코드: `docs/picture_box_worker.js`
@@ -13,17 +16,16 @@ API 토큰은 배포할 때만 잠깐 만들고 **배포 직후 지웁니다.**
 | 도구 | 페이지 | Worker 가 하는 일 |
 |---|---|---|
 | 그림 비밀번호 쪽지함 | `class/picture_note.html` | 학습지 정의(KV) · 그림 비밀번호 확인/등록 · 쪽지 제출 · 제출 현황 |
-| 사진 → QR 복습 퀴즈 | `class/photo_quiz.html` | 퀴즈 정의(KV, 정답 포함) · 응답 채점 · 참여/정답률 집계 |
 
 ## 2. 저장 구조 — KV 와 Durable Object 를 나눠 씁니다
 
 - **KV (`BOX_KV`, 네임스페이스 `svl-picture-box-kv`, id `8d0f96fab86342eebbe45a4f8ae690af`)**
   - `room:<CODE>` — 학습지 제목·안내·인원·질문
-  - `quiz:<CODE>` — 퀴즈 제목·문항·정답·해설
+  - `quiz:<CODE>` — (레거시) 퀴즈 제목·문항·정답·해설
   - 정의는 선생님이 한 번 쓰고 학생 30명이 같이 읽는 자료라 KV가 알맞습니다(30일 뒤 자동 만료).
 - **Durable Object (`ROOMS`, 클래스 `BoxRoom`)**
   - `note:<CODE>` — 학생별 그림 비밀번호 해시(SHA-256)·제출 답안
-  - `quiz:<CODE>` — 응답·점수·문항별 정답 여부
+  - `quiz:<CODE>` — (레거시) 응답·점수·문항별 정답 여부
   - KV는 다른 지역에 퍼지는 데 최대 60초가 걸려 「실시간 제출 현황」에 쓰기 어렵습니다.
     그래서 동시에 쓰고 곧바로 읽어야 하는 자료는 방 하나 = DO 하나(SQLite)에 둡니다.
 
@@ -132,11 +134,11 @@ curl -X POST https://svl-picture-box.lovesyat.workers.dev/auth \
 | GET | `/note/state?code=&token=` | 토큰 | 제출 현황·쪽지 |
 | POST | `/note/reset` | 토큰 | `{code,no}` 그림 비밀번호 초기화 |
 | POST | `/note/open` | 토큰 | `{code,open}` 방 열기/닫기 |
-| POST | `/quiz/create` | PIN/토큰 | 퀴즈 저장(정답 포함, 학생에게는 벗겨서 제공) |
-| GET | `/quiz/get?code=` | — | 학생용 퀴즈(정답 제외) |
-| POST | `/quiz/submit` | — | `{code,name,no,answers,pid}` → 즉시 채점 결과 |
-| GET | `/quiz/stats?code=&token=` | 토큰 | 참여 인원·평균·문항별 정답률·점수표 |
-| POST | `/quiz/open` | 토큰 | 응답 받기/닫기 |
+| POST | `/quiz/create` | PIN/토큰 | (레거시) 퀴즈 저장(정답 포함, 학생에게는 벗겨서 제공) |
+| GET | `/quiz/get?code=` | — | (레거시) 학생용 퀴즈(정답 제외) |
+| POST | `/quiz/submit` | — | (레거시) `{code,name,no,answers,pid}` → 즉시 채점 결과 |
+| GET | `/quiz/stats?code=&token=` | 토큰 | (레거시) 참여 인원·평균·문항별 정답률·점수표 |
+| POST | `/quiz/open` | 토큰 | (레거시) 응답 받기/닫기 |
 
 `symbols`는 그림 3개의 번호 배열(0~23)입니다. 화면의 그림판은 4색 × 6그림 = 24칸입니다.
 
@@ -144,11 +146,11 @@ curl -X POST https://svl-picture-box.lovesyat.workers.dev/auth \
 
 - 교사 PIN은 **Secret**에만 있고 HTML/JS에 평문이 없습니다. 교사용 요청은 `SHA-256(PIN)` 토큰으로 확인합니다.
 - 그림 비밀번호는 `SHA-256('svl-note:'+코드+':'+번호+':'+그림)` 해시로만 저장합니다.
-- 학생은 **번호 + 그림**만 쓰고 실명을 서버에 저장하지 않습니다(퀴즈는 학생이 적은 이름/번호만 응답 기록에 남습니다).
+- 학생은 **번호 + 그림**만 쓰고 실명을 서버에 저장하지 않습니다.
 - KV 키는 30일 뒤 자동 만료되고, 교사 화면의 「이 방의 기록 모두 지우기」가 DO 기록을 지웁니다.
 
 ## 9. 알아 둘 것
 
 - 무료 플랜 요청 한도(하루 10만 회) 안에서 씁니다. 학생 30명이 2초마다 현황을 확인하는 교사 화면 1개를 더해도 하루 수업 몇 시간은 충분합니다.
-- 쪽지함의 실시간은 2.2초 폴링, 퀴즈는 2.6초 폴링입니다(교사 화면만).
+- 쪽지함의 실시간은 2.2초 폴링입니다(교사 화면만).
 - Worker가 없거나 끊기면 두 도구 모두 **이 기기에서만 연습하는 모드**로 안내 문구를 띄웁니다.
