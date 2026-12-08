@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 03:05 · 301f831 · Claude
+가상실험 정전기 유도: 극성·접촉·접지 버튼과 전하 기호를 서울남산체로 통일
+- `labs/physics/electric/electrostaticinduction.html`
+
 ### 2026-12-08 02:55 · da468dd · Claude
 가상실험 정전기 유도: 양대전체 접촉 방향 오류·극성 변경 시 전하 소멸·접지 방향/결과·유도 대전(접지 후 분리) 구현, 금속판 (+)·금속박 (-) 유도 표현, 전하 색 통일, 금속박 각도(벌어진 각도·최대 60°) 현실화, 시작 시 대전체를 멀리 배치
 - `labs/physics/electric/electrostaticinduction.html`
@@ -315,11 +319,3 @@ phasechange: two-step state/example reveal and 2x labels for classroom TV
 ### 2026-12-05 23:02 · 7d03b9e · CHANEWW
 Density Tower: hide a sample from the tray while it sits in the beaker
 - `labs/chemistry/state/density_tower.html`
-
-### 2026-12-05 22:57 · b2c72a1 · 박찬우
-가상실험: 시약 스포이트 연출을 침전·질량보존·현미경·소화·암석에 확대 적용
-- `labs/biology/energy/digestion.html`
-- `labs/biology/reproduction/microscope_cells.html`
-- `labs/chemistry/reaction/mass_conservation.html`
-- `labs/chemistry/reaction/sediment.html`
-- `labs/earthscience/geosphere/rock_cycle_minerals.html`
