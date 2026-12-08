@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-08 10:04 · a585c9d · 박찬우
+대시보드: 탭 안 카드 겹침 간격 수정·시간표 제목 단순화·카드 이동(어디든 닿으면 밀기·맨 끝)·가로·세로 크기 조절·크기 한 번에 맞추기·날씨 글씨를 온도 위로 정리
+- `dashboard/index.html`
+- `docs/start_sync_worker.js`
+
 ### 2026-12-08 00:29 · 8cb9443 · Claude
 대시보드: 왼쪽 탭 7개(오늘·지금 우리 학교는·지금 우리 반은·수업·업무·읽을거리·운영) 도입, 학교·우리 반 고정 카드 추가
 - `dashboard/index.html`
@@ -329,10 +334,5 @@ Add Density Tower 2 lab and register it in the 2D/3D catalogs, i18n and README
 
 ### 2026-12-05 17:39 · af00757 · 박찬우
 시작화면: 오늘의 시간표(나이스 misTimetable, 학년·반 설정)·교육 뉴스 위젯 추가, Worker 경유로 키 비공개
-- `docs/start_sync_worker.js`
-- `start/index.html`
-
-### 2026-12-05 16:06 · 6172339 · 박찬우
-시작화면: 날씨(위)·퀵워프(아래)를 달력과 같은 2칸 블록으로 배치, 배치 버전 2로 한 번 이전
 - `docs/start_sync_worker.js`
 - `start/index.html`
