@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-09 12:26 · 1dcbb0c · 박찬우
+메인: 오픈소스(MIT License) 안내 문구를 푸터에서 제작 정보 맨 아래로 옮기고 11px로 작게 표시
+- `index.html`
+
 ### 2026-12-08 04:44 · dba5004 · Claude
 가상실험 롤러코스터: 일시정지 버튼 내용을 매 프레임 다시 쓰던 문제 수정(누르는 중 클릭이 씹혀 출발 직후 정지 안 되던 버그)
 - `labs/physics/mechanics/roller_coaster.html`
@@ -313,9 +317,3 @@ Add IndexNow workflow for URL submission
 가상실험 공통: 모바일 조절 패널 접기(🎛 실험 조절) + 상단 제목 2줄 줄바꿈으로 잘림 방지
 - `labs/common/ui-layout.css`
 - `labs/common/ui-layout.js`
-
-### 2026-12-06 07:57 · 527e417 · 박찬우
-점검 P0-1·P1-1: start 공개 개인정보 제거(noindex·이름 설정화) + 카탈로그 교실도구 22·우주 카드 이동
-- `index.html`
-- `robots.txt`
-- `start/index.html`
