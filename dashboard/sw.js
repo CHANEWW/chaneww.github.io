@@ -1,7 +1,7 @@
 /* DASHBOARD(/dashboard/) 전용 서비스 워커 (2026-12-06 /start/ 에서 이사)
    - 페이지 껍데기만 캐시해 홈 화면 앱처럼 바로 열립니다(네트워크 우선, 실패 시 캐시).
    - 날씨·GitHub·Worker 요청은 캐시하지 않고 브라우저가 직접 처리합니다. */
-var CACHE = 'svl-dashboard-v5';
+var CACHE = 'svl-dashboard-v6';
 var SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function(e){

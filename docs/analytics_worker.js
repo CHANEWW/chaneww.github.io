@@ -18,10 +18,10 @@
  */
 
 const SERVICE = 'svl-analytics';
-const VERSION = 1;
+const VERSION = 2;
 const KST_OFFSET = 9 * 3600 * 1000;
-const KEEP_RECENT = 60;        // 하루 동안 보관하는 최근 접속 로그 수
-const RETURN_RECENT = 30;      // /stats 로 돌려주는 최근 접속 로그 수
+const KEEP_RECENT = 150;       // 하루 동안 보관하는 접속 로그 수
+const RETURN_RECENT = 30;      // 요약(/stats)으로 돌려주는 최근 접속 로그 수
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -184,15 +184,7 @@ async function handleHit(request, env, url) {
   return json({ ok: true, cc, device: dv });
 }
 
-async function handleStats(env) {
-  const now = Date.now();
-  const today = kstParts(now);
-  const yesterday = kstParts(now - 24 * 3600 * 1000);
-
-  const todayData = await readDay(env, today.date);
-  const yData = yesterday.date === today.date ? null : await readDay(env, yesterday.date);
-
-  // 누적: day: 키 목록을 읽어 합산 (최근 400일까지)
+async function listDayKeys(env) {
   let keys = [];
   let cursor;
   do {
@@ -202,6 +194,51 @@ async function handleStats(env) {
   } while (cursor && keys.length < 400);
   keys.sort();
   if (keys.length > 400) keys = keys.slice(-400);
+  return keys;
+}
+
+async function handleStats(env, dateParam) {
+  const now = Date.now();
+  const today = kstParts(now);
+  const pct = (v, base) => (base > 0 ? Math.round((v / base) * 1000) / 10 : 0);
+
+  const keys = await listDayKeys(env);
+  const days = keys.map((k) => k.slice(4));
+
+  if (dateParam) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      return json({ ok: false, error: 'invalid_date' }, 400);
+    }
+    const dayData = await readDay(env, dateParam);
+    const dayTotal = dayData.n || 0;
+    const countries = Object.entries(dayData.c)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cc, n]) => ({ code: cc, name: nameOf(cc), flag: flagOf(cc), count: n, pct: pct(n, dayTotal) }));
+    const pages = Object.entries(dayData.p)
+      .sort((a, b) => b[1] - a[1])
+      .map(([p, n]) => ({ path: p, title: dayData.pt[p] || '', count: n, pct: pct(n, dayTotal) }));
+    const recent = dayData.r.map((item) => ({ ...item, name: nameOf(item.cc), flag: flagOf(item.cc) }));
+    const devices = { mobile: 0, tablet: 0, desktop: 0 };
+    for (const [k, v] of Object.entries(dayData.t || {})) if (k in devices) devices[k] += Number(v) || 0;
+
+    return json({
+      ok: true,
+      service: SERVICE,
+      version: VERSION,
+      kst: today.label,
+      date: dateParam,
+      count: dayTotal,
+      countries,
+      pages,
+      devices,
+      recent,
+      days,
+    });
+  }
+
+  const yesterday = kstParts(now - 24 * 3600 * 1000);
+  const todayData = await readDay(env, today.date);
+  const yData = yesterday.date === today.date ? null : await readDay(env, yesterday.date);
 
   const totals = { n: 0, c: {}, p: {}, pt: {} };
   totals.c = { ...todayData.c };
@@ -226,15 +263,13 @@ async function handleStats(env) {
   const todayTotal = todayData.n || 0;
   const allTotal = totals.n || 0;
 
-  const pct = (v, base) => (base > 0 ? Math.round((v / base) * 1000) / 10 : 0);
-
   const todayCountries = Object.entries(todayData.c)
     .sort((a, b) => b[1] - a[1])
     .map(([cc, n]) => ({ code: cc, name: nameOf(cc), flag: flagOf(cc), count: n, pct: pct(n, todayTotal) }));
 
   const countries = Object.entries(totals.c)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 12)
+    .slice(0, 50)
     .map(([cc, n]) => ({ code: cc, name: nameOf(cc), flag: flagOf(cc), count: n, pct: pct(n, allTotal) }));
 
   const pages = Object.entries(totals.p)
@@ -264,6 +299,7 @@ async function handleStats(env) {
     kst: today.label,
     today: { count: todayTotal, countries: todayCountries, devices },
     total: { count: allTotal, days: keys.length },
+    days,
     countries,
     pages,
     recent,
@@ -287,7 +323,7 @@ export default {
         return await handleHit(request, env, url);
       }
       if (path === '/stats' && request.method === 'GET') {
-        return await handleStats(env);
+        return await handleStats(env, url.searchParams.get('date') || '');
       }
       if (path === '/admin/reset' && request.method === 'POST') {
         if (!env.ADMIN_KEY) return json({ ok: false, error: 'no_admin_key' }, 403);
