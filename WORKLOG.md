@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-10 13:29 · 6bb1bd4 · CHANEWW
+main: restore hero description font size to original 15px
+- `index.html`
+
 ### 2026-12-10 13:21 · f208cb9 · CHANEWW
 dashboard: add per-date full view and navigation for country analytics logs
 - `dashboard/index.html`
@@ -306,15 +310,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:04 · b09aa3b · 박찬우
 다국어: 밀도탑·상태변화 안내 문구 5개국어 사전 추가 + SVL_I18N.refresh() 추가
 - `labs/common/i18n.js`
-
-### 2026-12-06 08:03 · dff496d · 박찬우
-가상실험: getDelta 클램프(0.05s) 8종 — 프레임 드롭 시 물리 순간이동 방지
-- `labs/.DS_Store`
-- `labs/chemistry/state/hydrogenbond.html`
-- `labs/physics/.DS_Store`
-- `labs/physics/electric/faraday.html`
-- `labs/physics/electric/ohm.html`
-- `labs/physics/electric/planck.html`
-- `labs/physics/light/ropewaves.html`
-- `labs/physics/light/stadium_led_board.html`
-- … 외 2개 파일
