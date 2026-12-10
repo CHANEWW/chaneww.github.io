@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-10 15:24 · cc65c15 · CHANEWW
+main: restore hero title font size to original 42px
+- `index.html`
+
 ### 2026-12-10 13:29 · 6bb1bd4 · CHANEWW
 main: restore hero description font size to original 15px
 - `index.html`
@@ -306,7 +310,3 @@ Add IndexNow workflow for URL submission
 - `docs/pickle_desk_worker.js`
 - `scripts/update_sitemap.py`
 - `sitemap.xml`
-
-### 2026-12-06 08:04 · b09aa3b · 박찬우
-다국어: 밀도탑·상태변화 안내 문구 5개국어 사전 추가 + SVL_I18N.refresh() 추가
-- `labs/common/i18n.js`
