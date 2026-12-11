@@ -20,7 +20,7 @@ dashboard: add per-date full view and navigation for country analytics logs
 - `dashboard/sw.js`
 - `docs/analytics_worker.js`
 
-### 2026-12-09 12:26 · 1dcbb0c · 박찬우
+### 2026-12-09 12:26 · 1dcbb0c · CHANEWW
 메인: 오픈소스(MIT License) 안내 문구를 푸터에서 제작 정보 맨 아래로 옮기고 11px로 작게 표시
 - `index.html`
 
@@ -56,11 +56,11 @@ dashboard: add per-date full view and navigation for country analytics logs
 메인: 히어로 설명 글자 15→17px 확대·색 진하게(깨져 보임 개선)
 - `index.html`
 
-### 2026-12-08 10:24 · 5c8b04a · 박찬우
+### 2026-12-08 10:24 · 5c8b04a · CHANEWW
 대시보드: 한 줄에 나란한 카드들의 아래쪽 높이가 달력 때문에 어긋나던 것을 맞춤(달력 둘째 줄이 비면 한 줄로 취급)
 - `dashboard/index.html`
 
-### 2026-12-08 10:23 · 62be379 · 박찬우
+### 2026-12-08 10:23 · 62be379 · CHANEWW
 대시보드: 시간표 PIN을 가려서 입력하는 창으로 바꾸고, PIN이 맞으면 시간표·우리 반·서버 저장·서비스 상태를 한 번에 활성화
 - `dashboard/index.html`
 
@@ -76,19 +76,19 @@ dashboard: add per-date full view and navigation for country analytics logs
 - `index.html`
 - … 외 3개 파일
 
-### 2026-12-08 10:19 · 41f1e84 · 박찬우
+### 2026-12-08 10:19 · 41f1e84 · CHANEWW
 대시보드: 왼쪽 탭 이름 「오늘」을 「메인」으로 변경
 - `dashboard/index.html`
 
-### 2026-12-08 10:16 · 5683f79 · 박찬우
+### 2026-12-08 10:16 · 5683f79 · CHANEWW
 대시보드: 퀵 워프에서 유튜브 바로가기 삭제
 - `dashboard/index.html`
 
-### 2026-12-08 10:14 · c4dced8 · 박찬우
+### 2026-12-08 10:14 · c4dced8 · CHANEWW
 대시보드: 지금 우리 반은 5반·7반 캡슐을 누르면 바로 선택 표시가 옮겨 가도록 수정
 - `dashboard/index.html`
 
-### 2026-12-08 10:04 · a585c9d · 박찬우
+### 2026-12-08 10:04 · a585c9d · CHANEWW
 대시보드: 탭 안 카드 겹침 간격 수정·시간표 제목 단순화·카드 이동(어디든 닿으면 밀기·맨 끝)·가로·세로 크기 조절·크기 한 번에 맞추기·날씨 글씨를 온도 위로 정리
 - `dashboard/index.html`
 - `docs/start_sync_worker.js`
@@ -108,24 +108,24 @@ Add Excalidraw-style whiteboard page to the work tab
 - `class/whiteboard.webmanifest`
 - `work.html`
 
-### 2026-12-07 15:42 · d3e87d7 · 박찬우
+### 2026-12-07 15:42 · d3e87d7 · CHANEWW
 대시보드: 서버 동기화 상태를 상단 캡슐로 표시·업무탭 PIN 자동 연결·이름·테마도 서버 저장, start Worker v3(시간표 학교·교사·설정값 보존)
 - `dashboard/index.html`
 - `docs/start_sync_worker.js`
 
-### 2026-12-07 15:37 · 07816e4 · 박찬우
+### 2026-12-07 15:37 · 07816e4 · CHANEWW
 대시보드: visionOS 유리 다듬기 — 흐린 실내 배경·밝은 유리판·테두리 빛·색 원판 아이콘·흰 캡슐 선택·마우스 하이라이트
 - `dashboard/index.html`
 
-### 2026-12-07 15:09 · 8467e6b · 박찬우
+### 2026-12-07 15:09 · 8467e6b · CHANEWW
 대시보드: visionOS 그래파이트 유리 디자인(어두운 테마) 적용·기본값으로, 휴대폰 상단 제목·버튼 겹침 수정
 - `dashboard/index.html`
 
-### 2026-12-07 15:01 · 3abf830 · 박찬우
+### 2026-12-07 15:01 · 3abf830 · CHANEWW
 대시보드: 교육뉴스 최신 5개만 표시, 오늘의 과학사에 「더 알아보기」(새 창 검색) 버튼 추가
 - `dashboard/index.html`
 
-### 2026-12-07 14:57 · 069d9c5 · 박찬우
+### 2026-12-07 14:57 · 069d9c5 · CHANEWW
 대시보드: 오늘의 과학사를 쉬운 설명이 붙은 자체 목록으로 교체(위키 연동 제거), 시간표 세로 압축·다음 수업 안내 삭제
 - `dashboard/index.html`
 
@@ -137,7 +137,7 @@ Add capacity meter to drop/ and move lessons card first in work.html
 - `drop/sw.js`
 - `work.html`
 
-### 2026-12-07 14:48 · 29ace53 · 박찬우
+### 2026-12-07 14:48 · 29ace53 · CHANEWW
 대시보드: 시간표를 「지금 우리 학교는」 주간 양식(지금 교시·다음 수업, 크기·높이 조절)으로 교체, 오늘의 과학사 한 주제만, 교육뉴스 헤드라인 크고 진하게
 - `dashboard/index.html`
 
@@ -173,7 +173,7 @@ Dashboard: class attendance records with absence certificate download, calendar 
 - `dashboard/sw.js`
 - `docs/start_sync_worker.js`
 
-### 2026-12-06 22:27 · 755ff0e · 박찬우
+### 2026-12-06 22:27 · 755ff0e · CHANEWW
 가상실험: 열팽창·발열 반응과 흡열 반응 3D 추가(허브·3D 허브·탐구학습지·README·5개국어 등록)
 - `README.md`
 - `class/worksheet_archive.html`
@@ -194,7 +194,7 @@ Add IndexNow workflow for URL submission
 - `.github/scripts/indexnow.py`
 - `efc6ed8d1e738528c994da011fac59cb.txt`
 
-### 2026-12-06 21:42 · 32ae36f · 박찬우
+### 2026-12-06 21:42 · 32ae36f · CHANEWW
 리퀴드 글래스: 메인·업무·대시보드에 공용 유리 디자인(labs/common/liquid-glass.css·js) — 기기 성능 따라 high/mid/low 단계, 스크롤이 느리면 자동 강등, 크롬 빠른 기기는 가장자리 굴절
 - `dashboard/index.html`
 - `index.html`
@@ -226,13 +226,13 @@ Add IndexNow workflow for URL submission
 가상실험: 상태 변화 — 안내 캡슐 1줄, 라벨 15~25% 축소, 정답이 제자리에서 바로 표시
 - `labs/chemistry/state/phasechange.html`
 
-### 2026-12-06 08:59 · 51f32d8 · 박찬우
+### 2026-12-06 08:59 · 51f32d8 · CHANEWW
 가상실험: 조절 패널 폭 눌림(52px) 해소(i18n 글자맞춤 제외), 혼합물 분리 크로마토그래피 전개액 스포이트, index_3d 정적 고정 개수 문구 제거
 - `index_3d.html`
 - `labs/chemistry/state/mixture_separation_methods.html`
 - `labs/common/ui-layout.js`
 
-### 2026-12-06 08:38 · 7e076ac · 박찬우
+### 2026-12-06 08:38 · 7e076ac · CHANEWW
 가상실험: 단색 배경 20종을 위아래 그라데이션으로(SVLReal.applyBg 추가, 야간모드 호출 호환)
 - `labs/biology/energy/breathingexercise.html`
 - `labs/chemistry/state/boylecharles.html`
@@ -244,67 +244,67 @@ Add IndexNow workflow for URL submission
 - `labs/physics/electric/electromagneticforce.html`
 - … 외 13개 파일
 
-### 2026-12-06 08:35 · e0b6664 · 박찬우
+### 2026-12-06 08:35 · e0b6664 · CHANEWW
 가상실험 공통: 안내 캡슐 자동 숨김(+? 다시 보기) · 교실 TV 모드(📺 글자 확대) 추가
 - `labs/common/ui-layout.css`
 - `labs/common/ui-layout.js`
 
-### 2026-12-06 08:32 · f1ea322 · 박찬우
+### 2026-12-06 08:32 · f1ea322 · CHANEWW
 가상실험: 용해도 — 시작 시 조건 패널만 열어 그래프 패널이 시료 칩을 가리던 겹침 해소
 - `labs/chemistry/reaction/solubility.html`
 
-### 2026-12-06 08:31 · a154a22 · 박찬우
+### 2026-12-06 08:31 · a154a22 · CHANEWW
 가상실험: 용해도 — 시료 선택 시 물 3방울 스포이트 연출(reagent-fx 적용)
 - `labs/chemistry/reaction/solubility.html`
 
-### 2026-12-06 08:29 · 6cec9b0 · 박찬우
+### 2026-12-06 08:29 · 6cec9b0 · CHANEWW
 가상실험: 크로마토그래피 — 전개액 스포이트 2방울 연출 후 전개 시작(reagent-fx 적용)
 - `labs/chemistry/reaction/chromatography.html`
 
-### 2026-12-06 08:27 · ba9cf98 · 박찬우
+### 2026-12-06 08:27 · ba9cf98 · CHANEWW
 가상실험: 혼합물 분리 방법 — 라벨 리더 라인·간격 조정, 유리 불투명도·외곽 강화
 - `labs/chemistry/state/mixture_separation_methods.html`
 
-### 2026-12-06 08:26 · e191d01 · 박찬우
+### 2026-12-06 08:26 · e191d01 · CHANEWW
 가상실험: 상태 변화 — 가열·냉각 버튼 추가(물 가열 곡선: 융해·끓음 구간 온도 평탄, 입자 운동 활발도·불꽃 연동), 사전 2건 추가
 - `labs/chemistry/state/phasechange.html`
 - `labs/common/i18n.js`
 
-### 2026-12-06 08:24 · b1ff01c · 박찬우
+### 2026-12-06 08:24 · b1ff01c · CHANEWW
 가상실험: 상태 변화 — 미공개 라벨을 원형 배지(❓·①~⑥)로 축소, 공개 후 라벨 겹침 해소(전환 종료 시 크기 재측정)
 - `labs/chemistry/state/phasechange.html`
 
-### 2026-12-06 08:18 · e132070 · 박찬우
+### 2026-12-06 08:18 · e132070 · CHANEWW
 가상실험: 생물다양성 — 저사양(LOW)에서 풀 3000·해상도 비율 1.25·하늘 분할 축소
 - `labs/biology/diversity/biodiversity.html`
 
-### 2026-12-06 08:16 · 49ab5a6 · 박찬우
+### 2026-12-06 08:16 · 49ab5a6 · CHANEWW
 가상실험: 주기율표 3D — 넓은 화면(≥1200px)에서 원자 모형을 표 아래 상시 패널로 고정(하단 공백 해소), 모바일은 기존 모달 유지
 - `labs/chemistry/composition/periodic_table_3d.html`
 
-### 2026-12-06 08:11 · d40e230 · 박찬우
+### 2026-12-06 08:11 · d40e230 · CHANEWW
 가상실험: 분별 깔때기 — 3D 콕 직접 클릭·손잡이 90도 회전 애니메이션(버튼과 상태 일치)
 - `labs/chemistry/state/mixture_separation.html`
 
-### 2026-12-06 08:09 · 6340676 · 박찬우
+### 2026-12-06 08:09 · 6340676 · CHANEWW
 가상실험: 열평형 — 시편을 직접 끌어 비커 위에 놓으면 투입(밖에서 놓으면 원위치)
 - `labs/physics/thermo/thermal_equilibrium.html`
 
-### 2026-12-06 08:08 · 7729769 · 박찬우
+### 2026-12-06 08:08 · 7729769 · CHANEWW
 가상실험: 볼록 렌즈 — 물체 화살표 직접 드래그로 물체 거리 a 변경(슬라이더·상 거리·배율 동기화)
 - `labs/physics/light/convexlens.html`
 
-### 2026-12-06 08:07 · 02f57ba · 박찬우
+### 2026-12-06 08:07 · 02f57ba · CHANEWW
 가상실험: 케플러 행성·달의 위상 달 직접 드래그 조작(궤도 위 위치·위상 실시간 갱신)
 - `labs/earthscience/space/kepler.html`
 - `labs/earthscience/space/moonphase.html`
 
-### 2026-12-06 08:06 · 59078c6 · 박찬우
+### 2026-12-06 08:06 · 59078c6 · CHANEWW
 가상실험: 계절 — 지구 직접 드래그로 공전 날짜 변경(절기 ±3° 스냅), index_3d 실험 개수 자동 계산
 - `index_3d.html`
 - `labs/earthscience/space/seasons.html`
 
-### 2026-12-06 08:05 · 220b2b1 · 박찬우
+### 2026-12-06 08:05 · 220b2b1 · CHANEWW
 문서: README 수업 슬라이드 수치 24파일/18덱 정정, Worker 주석 실명 제거, sitemap lastmod를 git 날짜로 갱신(scripts/update_sitemap.py 추가)
 - `README.md`
 - `docs/pickle_desk_worker.js`

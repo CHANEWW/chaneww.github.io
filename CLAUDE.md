@@ -1,6 +1,6 @@
 # Science Virtual LAB (`chaneww.github.io`) 제작 · 수정 규칙 (CLAUDE.md)
 
-이 문서는 박찬우 선생님의 무료·무광고·무가입·무추적 3D 과학 가상실험실(`https://chaneww.github.io`)의 모든 제작 규칙과 수정 기준을 정리한 문서입니다.
+이 문서는 이 저장소의 운영자가 만드는 무료·무광고·무가입·무추적 3D 과학 가상실험실(`https://chaneww.github.io`)의 모든 제작 규칙과 수정 기준을 정리한 문서입니다.
 **작업 전 반드시 `git pull`을 먼저 실행하고, 요청받은 범위만 정확히 수정하세요(임의 리디자인 금지).**
 
 ---
@@ -80,8 +80,9 @@
 
 ## 3. 허브 · 탐구학습지 · PWA 동기화
 
-- 실험을 추가하거나 경로/이름을 바꾸면 아래 4곳을 함께 최신화하세요:
-  - `index.html`, `index_3d.html`, `class/worksheet_archive.html`, `README.md`
+- 실험을 추가하거나 경로/이름을 바꾸면 아래 5곳을 함께 최신화하세요:
+  - `index.html`, `index_3d.html`, `class/worksheet_archive.html`, `README.md`, `sitemap.xml`
+  - `sitemap.xml`은 실험 URL을 알파벳 순서 자리에 `<lastmod>`와 함께 한 줄로 넣고(`<priority>0.8`), 기존 URL의 날짜는 `python3 scripts/update_sitemap.py`로 맞춥니다.
 - 탐구학습지는 전 실험 SVG QR 포함 **A4 1장** 규격을 유지합니다.
 - 각 페이지는 전용 `.webmanifest`를 연결하고, `sw.js` Network-First 정책을 유지합니다.
 

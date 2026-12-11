@@ -360,6 +360,16 @@ Object.assign(window.SVL_I18N_DICT, {
   "📁 내 파일": ["📁 My file", "📁 自分のファイル", "📁 我的文件", "📁 Mi archivo"],
   "📋 붙여넣기": ["📋 Paste", "📋 貼り付け", "📋 粘贴", "📋 Pegar"]
 });
+/* [점검 P1-2·3] 공용 UI 문구·장기 라벨 보충
+   · ui-layout.js 의 ❔ 안내 버튼과 교실 TV 모드 토글 문구(125개 페이지 공통)
+   · digestion.html 의 장기 라벨 '간' (SVL_I18N_SCOPE 에서 '간(기관)' 키로 보낸다) */
+Object.assign(window.SVL_I18N_DICT, {
+  "안내 다시 보기": ["Show tips again", "案内をもう一度見る", "重新查看提示", "Ver los consejos otra vez"],
+  "교실 TV 모드(글자 크게)": ["Classroom TV mode (larger text)", "教室TVモード（文字を大きく）", "教室电视模式（字体放大）", "Modo TV de aula (texto grande)"],
+  "교실 TV 모드": ["Classroom TV mode", "教室TVモード", "教室电视模式", "Modo TV de aula"],
+  "간(기관)": ["Liver", "肝臓", "肝脏", "Hígado"]
+});
+
 /* ============================================================================
    Science Virtual LAB — 공용 다국어 모듈 (labs/common/i18n.js)
    ----------------------------------------------------------------------------
@@ -413,7 +423,7 @@ Object.assign(window.SVL_I18N_DICT, {
         /* 파일별(과목보다 우선) */
         'solarsystem.html': { '수성': '수성 행성' },
         'timetable_swap.html': { '월': '월요일', '화': '화요일', '수': '수요일', '목': '목요일', '금': '금요일' },
-        'digestion.html': { '위': '위 기관' },
+        'digestion.html': { '위': '위 기관', '간': '간(기관)' },
         'school_today.html': { '눈': '눈(날씨)' },   /* 급식·학사일정·날씨 대시보드: 눈은 snow */
         'voxel_science_obby.html': { '수성': '수성 행성' }   /* 복셀 오비 퀴즈: 행성 Mercury */
     };

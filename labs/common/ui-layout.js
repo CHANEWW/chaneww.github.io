@@ -47,12 +47,46 @@
         try { l = localStorage.getItem('svlLang') || document.documentElement.lang || 'ko'; } catch (e) {}
         return LBL[l] || LBL.ko;
     }
+    /* [점검 P1-4] 모바일에서 처음부터 접어 둘 실험 전용 패널 (파일명 → [패널, 페이지 자신의 토글 버튼])
+       · 토글이 있으면 그 버튼을 한 번 눌러 페이지 상태까지 '닫힘'으로 맞춘다(두 번 눌러야 열리는 일이 없게).
+       · 토글이 없는 패널은 인라인으로 접고, 페이지가 class 로 스스로 열면 그때 놓아준다. */
+    var EXTRA_PANELS = {
+        'diurnalmotion.html': [['#obs-panel', '#btn-tab-obs']],
+        'stellaparallax.html': [['#obs-panel', '#btn-tab-obs']],
+        'annualmotion.html': [['#sky-panel', '#btn-tab-sky']],
+        'seismicwave.html': [['#panelSeismo', '#closeSeismo']],
+        'group.html': [['#config-panel', '#btn-toggle-config']],
+        'rgb.html': [['#bright-panel', '#tab-bright'], ['#cone-panel', '#tab-cone']],
+        'digestion.html': [['#nutri-panel', '#tab-nutri']],
+        'sar.html': [['#path-panel', '#tab-path']],
+        'cellstructure.html': [['#organelle-card', '#card-close']],
+        'plate.html': [['.seismo-panel', null], ['.info-panel', null]],
+        'parabola.html': [['.graph-panel', null]],
+        'planck.html': [['#physics-panel', null]],
+        'hydrogenbond.html': [['.temp-control-panel', null]],
+        'pedigree_blood_predictor.html': [['#prob-panel', null]],
+        'inclined_strobe.html': [['#leftPanel', null]]
+    };
+    function extraPanels() {
+        var file = '';
+        try { file = String(location.pathname).split('/').pop(); } catch (e) {}
+        var rows = EXTRA_PANELS[file] || [], out = [];
+        rows.forEach(function (r) {
+            var el = null;
+            try { el = document.querySelector(r[0]); } catch (e) {}
+            if (!el || out.some(function (o) { return o.el === el; })) return;
+            out.push({ el: el, tog: r[1] ? document.querySelector(r[1]) : null, tries: 0, released: false, ready: false });
+        });
+        return out;
+    }
     function setupCollapse() {
         var mq = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
         var list = panels();
-        if (!list.length || !document.body) return;
+        var extra = extraPanels();
+        if (!document.body) return;
         if (document.body.getAttribute('data-svl-panel') === 'manual') return;
         if (document.getElementById('panel-open-btn')) return;
+        if (!list.length && !extra.length) return;
         var btn = document.getElementById('svl-panel-btn');
         if (!btn) {
             btn = document.createElement('button');
@@ -62,6 +96,55 @@
             btn.addEventListener('click', function () { toggle(); });
         }
         list.forEach(function (p) { p.classList.add('svl-collapsible'); });
+        /* 전용 패널 접기/놓기 */
+        function hideExtra(r, hide) {
+            if (hide) { r.el.style.setProperty('display', 'none', 'important'); r.el.setAttribute('data-svl-phidden', '1'); }
+            else { r.el.style.removeProperty('display'); r.el.removeAttribute('data-svl-phidden'); }
+        }
+        function releaseExtra(r) { r.released = true; hideExtra(r, false); }
+        function forceHideExtra(r) {
+            if (r.released) return;
+            try { if (window.getComputedStyle(r.el).display === 'none') return; } catch (e) {}
+            hideExtra(r, true);
+            if (r.watch || !window.MutationObserver) return;
+            r.watch = true;
+            /* 페이지가 class 로 스스로 열면(예: 자기 토글 버튼) 우리가 접은 것을 놓아준다 */
+            var mo = new MutationObserver(function () {
+                if (!r.ready || r.released) return;
+                if (r.el.getAttribute('data-svl-phidden') === '1') releaseExtra(r);
+            });
+            try { mo.observe(r.el, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+            window.setTimeout(function () { r.ready = true; }, 800);
+        }
+        function closeExtra() {
+            var narrow = !mq || mq.matches;
+            extra.forEach(function (r) {
+                if (!narrow) { hideExtra(r, false); return; }
+                if (r.released) return;
+                if (r.tog) {
+                    try { if (window.getComputedStyle(r.el).display === 'none') return; } catch (e) {}
+                    if (r.tries >= 2) { forceHideExtra(r); return; }
+                    r.tries++;
+                    try { r.tog.click(); } catch (e) {}
+                    window.setTimeout(function () {
+                        if (r.released) return;
+                        try { if (window.getComputedStyle(r.el).display === 'none') return; } catch (e) {}
+                        closeExtra();
+                    }, 320);
+                    return;
+                }
+                forceHideExtra(r);
+            });
+        }
+        function openExtra() {
+            var changed = false;
+            extra.forEach(function (r) {
+                if (r.released || r.el.getAttribute('data-svl-phidden') !== '1') return;
+                hideExtra(r, false); changed = true;
+            });
+            /* 숨겨 둔 동안 크기를 재지 못한 패널 속 캔버스(지평선 뷰·그래프)를 다시 그리게 한다 */
+            if (changed) { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }
+        }
         function render() {
             var open = document.body.classList.contains('svl-panel-open');
             btn.textContent = open ? '✕ ' + panelLabel().replace('🎛 ', '') : panelLabel();
@@ -77,6 +160,7 @@
                 p.style.setProperty('width', 'auto', 'important');
                 p.style.setProperty('max-height', '38vh', 'important');
             });
+            if (narrow && open) openExtra(); else closeExtra();
         }
         function toggle(force) {
             var open = typeof force === 'boolean' ? force : !document.body.classList.contains('svl-panel-open');
@@ -97,6 +181,10 @@
             var onMq = function () { if (!mq.matches) document.body.classList.remove('svl-panel-open'); render(); schedule(); };
             if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
         }
+        /* 페이지 스크립트가 모두 붙은 뒤(load) 한 번 더: 첫 시도가 이르면 자기 토글을 다시 눌러 맞춘다 */
+        window.addEventListener('load', function () {
+            window.setTimeout(function () { if (mq && mq.matches) closeExtra(); }, 350);
+        });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupCollapse);
     else setupCollapse();
