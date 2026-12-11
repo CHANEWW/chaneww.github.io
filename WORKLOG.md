@@ -195,7 +195,7 @@ Dashboard: class attendance records with absence certificate download, calendar 
 - `labs/physics/thermo/thermal_expansion.html`
 - … 외 1개 파일
 
-### 2026-12-06 22:22 · 97a4987 · PARK
+### 2026-12-06 22:22 · 97a4987 · CHANEWW
 Add IndexNow workflow for URL submission
 - `.github/workflows/indexnow.yml`
 
