@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 19:19 · 12ddfef · CHANEWW
+sync: README bullet falls back to title/desc for new labs
+- `scripts/sync_labs.py`
+
 ### 2026-12-12 19:14 · a7f8fa8 · CHANEWW
 chore: order WORKLOG entries by time
 - `WORKLOG.md`
@@ -329,8 +333,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:27 · ba9cf98 · CHANEWW
 가상실험: 혼합물 분리 방법 — 라벨 리더 라인·간격 조정, 유리 불투명도·외곽 강화
 - `labs/chemistry/state/mixture_separation_methods.html`
-
-### 2026-12-06 08:26 · e191d01 · CHANEWW
-가상실험: 상태 변화 — 가열·냉각 버튼 추가(물 가열 곡선: 융해·끓음 구간 온도 평탄, 입자 운동 활발도·불꽃 연동), 사전 2건 추가
-- `labs/chemistry/state/phasechange.html`
-- `labs/common/i18n.js`
