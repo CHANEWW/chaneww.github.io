@@ -6,6 +6,16 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 14:00 · f79dcb0 · CHANEWW
+피클로드: 구름젤리(cloud)·찰떡젤리(ricecake) 담당·발신자·멘션 추가 (Worker v3)
+- `CLAUDE.md`
+- `desk/README.md`
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-11 21:57 · 135fbaa · CHANEWW
 chore: replace remaining author name with CHANEWW in WORKLOG
 - `WORKLOG.md`
@@ -307,8 +317,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:08 · 7729769 · CHANEWW
 가상실험: 볼록 렌즈 — 물체 화살표 직접 드래그로 물체 거리 a 변경(슬라이더·상 거리·배율 동기화)
 - `labs/physics/light/convexlens.html`
-
-### 2026-12-06 08:07 · 02f57ba · CHANEWW
-가상실험: 케플러 행성·달의 위상 달 직접 드래그 조작(궤도 위 위치·위상 실시간 갱신)
-- `labs/earthscience/space/kepler.html`
-- `labs/earthscience/space/moonphase.html`
