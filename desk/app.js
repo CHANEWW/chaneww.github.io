@@ -20,6 +20,8 @@
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', blocked: '막힘', done: '완료', failed: '실패' };
   var STALE_AFTER_MS = 30 * 60 * 1000; /* 30분 넘게 업데이트 없으면 미진전 표시 */
+  var AGE_TICK_MS = 20000;             /* 경과 시간·게이지를 20초마다 다시 계산 */
+  var UNDO_MS = 5000;                  /* 지운 작업을 되살릴 수 있는 시간 */
   var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
   var TARGET_EMOJI = { blue: '🔵', red: '🔴', claude: '🟠', cloud: '☁️', ricecake: '🍡' };
   var TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
@@ -261,7 +263,11 @@
     summaryLoading: false,
     chatFocusId: '',
     expandedTexts: new Set(),
-    pinnedOpen: true
+    pinnedOpen: true,
+    ageTimer: 0,
+    undo: null,
+    undoTimer: 0,
+    undoTick: 0
   };
 
   var el = {};
@@ -304,6 +310,11 @@
     el.listCount = $('#list-count');
     el.fab = $('#fab');
     el.toast = $('#toast');
+    el.undo = $('#undo');
+    el.undoText = $('#undo-text');
+    el.undoTime = $('#undo-time');
+    el.undoBtn = $('#undo-btn');
+    el.undoProgress = $('#undo-progress');
     el.dialog = $('#settings-dialog');
     el.apiInput = $('#api-input');
     el.autoToggle = $('#auto-toggle');
@@ -381,6 +392,7 @@
   function showLock(message, tone) {
     setView('lock');
     stopTimer();
+    stopAgeTicker();
     setLockMsg(message || '', tone);
     setTitle(0);
     window.setTimeout(function () { try { el.pin.focus(); } catch (e) { /* 무시 */ } }, 60);
@@ -395,6 +407,7 @@
     setView('app');
     setTab(initialTab(), true);
     startTimer();
+    startAgeTicker();
   }
 
   function initialTab() {
@@ -433,8 +446,9 @@
       window.scrollTo({ top: 0, behavior: 'auto' });
     } else if (tab === 'commits') {
       if (!silent || !S.commits.length) loadCommits();
-    } else if (!silent) {
-      refresh(true);
+    } else {
+      updateAges();
+      if (!silent) refresh(true);
     }
     hideFabIfNeeded();
     el.fab.hidden = !(window.scrollY > 420);
@@ -444,6 +458,110 @@
     if (S.tab === 'chat') refreshChat(!!force);
     else if (S.tab === 'commits') loadCommits();
     else refresh(!!force);
+  }
+
+  /* ── 경과 시간 · 30분 미진전 게이지 ──────────────────────
+     대기 작업은 등록 시각부터, 진행 중·막힘 작업은 시작(마지막 상태 변경)
+     시각부터 잽니다. 게이지 끝(100%)이 Worker v5 의 stale 기준 30분입니다. */
+  function ageBase(task) {
+    var created = dateOf(task.createdAt);
+    if (task.status === 'pending') return created;
+    var updated = dateOf(task.updatedAt);
+    if (updated && (!created || updated.getTime() > created.getTime())) return updated;
+    return created;
+  }
+
+  function ageSpan(ms) {
+    var mins = Math.floor(ms / 60000);
+    if (mins < 60) return mins + '분';
+    var hours = Math.floor(mins / 60);
+    var rest = mins % 60;
+    if (hours < 24) return hours + '시간' + (rest ? ' ' + rest + '분' : '');
+    return Math.floor(hours / 24) + '일 ' + (hours % 24) + '시간';
+  }
+
+  function ageText(kind, ms) {
+    var verb = kind === 'pending' ? '등록' : '시작';
+    if (ms < 60000) return '방금 ' + verb;
+    var body = verb + ' 후 ' + ageSpan(ms);
+    return ms >= STALE_AFTER_MS ? '⏰ ' + body + ' · 30분 초과' : '⏱ ' + body;
+  }
+
+  function ageState(ms) {
+    if (ms >= STALE_AFTER_MS) return 'over';
+    if (ms >= STALE_AFTER_MS * 0.6) return 'near';
+    return 'calm';
+  }
+
+  function writeAge(node, kind, ms) {
+    var state = ageState(ms);
+    node.dataset.ageState = state;
+    var label = node.querySelector('.age-label');
+    if (label) label.textContent = ageText(kind, ms);
+    var fill = node.querySelector('.age-fill');
+    if (fill) fill.style.width = Math.min(100, Math.round((ms / STALE_AFTER_MS) * 100)) + '%';
+    var limit = node.querySelector('.age-limit');
+    if (limit) limit.textContent = state === 'over' ? '초과' : '30분';
+    var track = node.querySelector('.age-track');
+    if (track) {
+      var mins = Math.max(0, Math.min(30, Math.floor(ms / 60000)));
+      track.setAttribute('aria-valuenow', String(mins));
+      track.setAttribute('aria-valuetext', ageText(kind, ms).replace(/^[⏱⏰]\s*/, ''));
+    }
+  }
+
+  function buildAge(task) {
+    var base = ageBase(task);
+    if (!base) return null;
+    var kind = task.status === 'pending' ? 'pending' : 'running';
+    var wrap = make('div', 'task-age');
+    wrap.dataset.ageBase = base.toISOString();
+    wrap.dataset.ageKind = kind;
+    var label = make('span', 'age-label');
+    var track = make('span', 'age-track');
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '30');
+    track.title = '30분이 지나도 그대로면 미진전으로 표시돼요';
+    var fill = make('span', 'age-fill');
+    track.appendChild(fill);
+    wrap.appendChild(label);
+    wrap.appendChild(track);
+    wrap.appendChild(make('span', 'age-limit', '30분'));
+    writeAge(wrap, kind, Math.max(0, Date.now() - base.getTime()));
+    return wrap;
+  }
+
+  function startAgeTicker() {
+    stopAgeTicker();
+    S.ageTimer = window.setInterval(function () {
+      if (document.visibilityState !== 'visible' || S.view !== 'app' || S.tab !== 'work') return;
+      updateAges();
+    }, AGE_TICK_MS);
+  }
+
+  function stopAgeTicker() {
+    if (S.ageTimer) window.clearInterval(S.ageTimer);
+    S.ageTimer = 0;
+  }
+
+  /* 화면을 다시 그리지 않고 경과 시간만 갱신합니다. 30분을 넘어서면
+     미진전 칩·필터 개수를 맞추기 위해 목록을 한 번 다시 그립니다. */
+  function updateAges() {
+    if (S.view !== 'app') return;
+    var crossed = false;
+    $$('#list .task-age').forEach(function (node) {
+      var base = Date.parse(node.dataset.ageBase || '');
+      if (!base) return;
+      var before = node.dataset.ageState;
+      writeAge(node, node.dataset.ageKind || 'pending', Math.max(0, Date.now() - base));
+      if (before !== 'over' && node.dataset.ageState === 'over') crossed = true;
+    });
+    if (crossed) {
+      renderConn();
+      renderFilters();
+      renderList();
+    }
   }
 
   function isStaleTask(task, now) {
@@ -631,6 +749,7 @@
     S.conn = 'idle';
     S.lastSync = null;
     S.pulse = {};
+    if (S.undo) { S.undo = null; hideUndo(); }
   }
 
   function requireReauth() {
@@ -640,6 +759,7 @@
   }
 
   function doLogout() {
+    if (S.undo) commitUndo(); /* 지우기 실행취소가 남아 있으면 서버에 반영하고 나갑니다 */
     clearPin();
     resetData();
     S.openResults = new Set();
@@ -678,6 +798,9 @@
   }
 
   function setTasks(tasks) {
+    /* 실행취소 대기 중인 작업은 서버에 아직 남아 있으므로 목록에서 빼 둡니다. */
+    var pendingUndoId = S.undo && S.undo.task ? S.undo.task.id : '';
+    if (pendingUndoId) tasks = tasks.filter(function (t) { return t.id !== pendingUndoId; });
     var fresh = new Map();
     if (S.prev.size) {
       tasks.forEach(function (t) {
@@ -758,25 +881,93 @@
     }
   }
 
-  async function deleteTask(id) {
-    var task = S.tasks.filter(function (t) { return t.id === id; })[0];
-    if (!task) return;
-    var ok = window.confirm('이 작업을 목록에서 지울까요?\n되돌릴 수 없어요.');
-    if (!ok) return;
+  /* ── 지우기 · 실행취소 (작업) ───────────────────────────
+     지운 카드는 곧바로 화면에서 빼되 서버에는 5초 뒤에 지웁니다.
+     그 사이 [실행취소](Ctrl/⌘+Z)를 누르면 서버를 건드리지 않고 되살아납니다. */
+  function hideUndo() {
+    window.clearTimeout(S.undoTimer);
+    window.clearInterval(S.undoTick);
+    S.undoTimer = 0;
+    S.undoTick = 0;
+    el.undo.hidden = true;
+  }
+
+  function updateUndoTick() {
+    if (!S.undo) return;
+    var left = Math.max(0, S.undo.until - Date.now());
+    el.undoTime.textContent = Math.ceil(left / 1000) + '초';
+    if (el.undoProgress) el.undoProgress.style.width = Math.round((left / UNDO_MS) * 100) + '%';
+  }
+
+  function startUndo(task) {
+    S.undo = { task: task, until: Date.now() + UNDO_MS };
+    el.undoText.textContent = '작업을 지웠어요';
+    el.undo.hidden = false;
+    updateUndoTick();
+    window.clearTimeout(S.undoTimer);
+    window.clearInterval(S.undoTick);
+    S.undoTimer = window.setTimeout(commitUndo, UNDO_MS);
+    S.undoTick = window.setInterval(updateUndoTick, 200);
+  }
+
+  function putBackTask(task) {
+    S.tasks = S.tasks.filter(function (t) { return t.id !== task.id; });
+    S.tasks.unshift(task);
+    S.prev.set(task.id, task);
+    S.fresh.set(task.id, Date.now() + 2600);
+  }
+
+  function undoDelete() {
+    if (!S.undo) return;
+    var task = S.undo.task;
+    S.undo = null;
+    hideUndo();
+    putBackTask(task);
+    renderAll();
+    toast('되살렸어요');
+  }
+
+  function commitUndo() {
+    if (!S.undo) return;
+    var task = S.undo.task;
+    S.undo = null;
+    hideUndo();
+    request('/tasks/' + encodeURIComponent(task.id), { method: 'DELETE' }).catch(function (err) {
+      if (err.status === 404) return;
+      if (err.status === 401) { requireReauth(); return; }
+      putBackTask(task);
+      renderAll();
+      toast('지우지 못했어요. 연결을 확인해 주세요.', true);
+    });
+  }
+
+  /* 창을 닫거나 다른 곳으로 나가면 남은 실행취소는 곧바로 서버에 반영합니다. */
+  function flushUndoOnExit() {
+    if (!S.undo) return;
+    var task = S.undo.task;
+    S.undo = null;
+    hideUndo();
     try {
-      await request('/tasks/' + encodeURIComponent(id), { method: 'DELETE' });
-    } catch (err) {
-      if (err.status !== 404) {
-        toast('지우지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
-        return;
-      }
-    }
+      var sent = fetch(S.api + '/tasks/' + encodeURIComponent(task.id), {
+        method: 'DELETE',
+        keepalive: true,
+        cache: 'no-store',
+        headers: S.pin ? { 'X-Desk-Pin': S.pin } : {}
+      });
+      if (sent && sent.catch) sent.catch(function () { /* 창을 닫으며 실패하면 작업은 서버에 그대로 남습니다 */ });
+    } catch (e) { /* 무시 */ }
+  }
+
+  function deleteTask(id) {
+    var task = S.tasks.filter(function (t) { return t.id === id; })[0];
+    if (!task || S.view !== 'app') return;
+    if (S.undo) commitUndo(); /* 앞서 지운 작업이 있으면 먼저 서버에 반영 */
     S.tasks = S.tasks.filter(function (t) { return t.id !== id; });
     S.prev.delete(id);
     S.fresh.delete(id);
     S.openResults.delete(id);
     renderAll();
-    toast('지웠어요');
+    startUndo(task);
   }
 
   async function copyTask(id, button) {
@@ -982,6 +1173,11 @@
     del.appendChild(svgIcon(['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'], 15));
     head.appendChild(del);
     card.appendChild(head);
+
+    if (task.status === 'pending' || task.status === 'running' || task.status === 'blocked') {
+      var age = buildAge(task);
+      if (age) card.appendChild(age);
+    }
 
     if (task.task) {
       var text = make('div', 'task-text');
@@ -1759,6 +1955,17 @@
         if (c) copyTask(c.dataset.id, copy);
       }
     });
+
+    if (el.undoBtn) el.undoBtn.addEventListener('click', undoDelete);
+    document.addEventListener('keydown', function (e) {
+      if (!S.undo || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if ((e.key || '').toLowerCase() !== 'z') return;
+      var node = e.target;
+      if (node && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.isContentEditable)) return;
+      e.preventDefault();
+      undoDelete();
+    });
+    window.addEventListener('pagehide', flushUndoOnExit);
 
     /* 대화방 */
     el.mentionRow.addEventListener('click', function (e) {
