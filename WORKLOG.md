@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
+ci: add scripts/smoke_test.py (static audit + Playwright sweep)
+- `scripts/smoke_test.py`
+
 ### 2026-12-12 18:46 · c1ad924 · CHANEWW
 data: single-source lab catalog in data/labs.json + sync_labs.py
 - `CLAUDE.md`
@@ -16,10 +20,6 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 - `index_3d.html`
 - `scripts/sync_labs.py`
 - `sitemap.xml`
-
-### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
-ci: add scripts/smoke_test.py (static audit + Playwright sweep)
-- `scripts/smoke_test.py`
 
 ### 2026-12-12 18:15 · cafe44e · PARK
 피클로드: pulse 보강(해시·미답 멘션)·blocked/30분 미진전·규약 고정/정정 연결 (Worker v5, sw v6)
