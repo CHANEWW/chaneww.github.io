@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
+ci: add scripts/smoke_test.py (static audit + Playwright sweep)
+- `scripts/smoke_test.py`
+
 ### 2026-12-12 18:15 · cafe44e · PARK
 피클로드: pulse 보강(해시·미답 멘션)·blocked/30분 미진전·규약 고정/정정 연결 (Worker v5, sw v6)
 - `desk/README.md`
@@ -323,7 +327,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:18 · e132070 · CHANEWW
 가상실험: 생물다양성 — 저사양(LOW)에서 풀 3000·해상도 비율 1.25·하늘 분할 축소
 - `labs/biology/diversity/biodiversity.html`
-
-### 2026-12-06 08:16 · 49ab5a6 · CHANEWW
-가상실험: 주기율표 3D — 넓은 화면(≥1200px)에서 원자 모형을 표 아래 상시 패널로 고정(하단 공백 해소), 모바일은 기존 모달 유지
-- `labs/chemistry/composition/periodic_table_3d.html`
