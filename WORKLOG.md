@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 21:16 · 423566f · PARK
+피클로드: 검색 + 분류 필터 + 오래된 순 정렬, 필터 상태 유지 (sw v9)
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-12 21:13 · fc391c9 · PARK
 피클로드: 안전한 마크다운 렌더링 + 긴 글 접기·고정 규약 접기 (sw v8)
 - `desk/app.js`
@@ -334,8 +341,3 @@ Add IndexNow workflow for URL submission
 - `labs/earthscience/space/moonphase.html`
 - `labs/physics/electric/electromagneticforce.html`
 - … 외 13개 파일
-
-### 2026-12-06 08:35 · e0b6664 · CHANEWW
-가상실험 공통: 안내 캡슐 자동 숨김(+? 다시 보기) · 교실 TV 모드(📺 글자 확대) 추가
-- `labs/common/ui-layout.css`
-- `labs/common/ui-layout.js`
