@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 21:09 · 0161644 · PARK
+피클로드: 상단 상태 요약 바(담당별 대기·막힘·미진전·멘션 배지, 클릭 필터/대화 이동, sw v7)
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-12 19:30 · e49529b · CHANEWW
 docs: fix stale folder counts in README structure map; smoke_test checks them
 - `README.md`
@@ -329,8 +336,4 @@ Add IndexNow workflow for URL submission
 
 ### 2026-12-06 08:32 · f1ea322 · CHANEWW
 가상실험: 용해도 — 시작 시 조건 패널만 열어 그래프 패널이 시료 칩을 가리던 겹침 해소
-- `labs/chemistry/reaction/solubility.html`
-
-### 2026-12-06 08:31 · a154a22 · CHANEWW
-가상실험: 용해도 — 시료 선택 시 물 3방울 스포이트 연출(reagent-fx 적용)
 - `labs/chemistry/reaction/solubility.html`
