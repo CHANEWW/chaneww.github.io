@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 00:00 · 890574c · CHANEWW
+피클로드: 담당별 최근 /pulse 생존 표시(초록·노랑·회색불) + Worker v6
+- `desk/README.md`
+- `desk/app.js`
+- `desk/styles.css`
+- `desk/sw.js`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-12 23:47 · 61cc17b · CHANEWW
 피클로드: PWA 배경·테마 색을 새 팔레트로
 - `desk/manifest.webmanifest`
@@ -327,7 +335,3 @@ Add IndexNow workflow for URL submission
 - `labs/common/liquid-glass.css`
 - `labs/common/liquid-glass.js`
 - `work.html`
-
-### 2026-12-06 18:14 · 3bd833e · CHANEWW
-접속 통계 위젯: 국가 막대 표시·모바일 1열 정리
-- `start/index.html`
