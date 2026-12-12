@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 21:13 · fc391c9 · PARK
+피클로드: 안전한 마크다운 렌더링 + 긴 글 접기·고정 규약 접기 (sw v8)
+- `desk/app.js`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-12 21:09 · 0161644 · PARK
 피클로드: 상단 상태 요약 바(담당별 대기·막힘·미진전·멘션 배지, 클릭 필터/대화 이동, sw v7)
 - `desk/app.js`
@@ -333,7 +339,3 @@ Add IndexNow workflow for URL submission
 가상실험 공통: 안내 캡슐 자동 숨김(+? 다시 보기) · 교실 TV 모드(📺 글자 확대) 추가
 - `labs/common/ui-layout.css`
 - `labs/common/ui-layout.js`
-
-### 2026-12-06 08:32 · f1ea322 · CHANEWW
-가상실험: 용해도 — 시작 시 조건 패널만 열어 그래프 패널이 시료 칩을 가리던 겹침 해소
-- `labs/chemistry/reaction/solubility.html`
