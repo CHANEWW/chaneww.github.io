@@ -121,6 +121,89 @@
     if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
   }
 
+  /* 안전한 마크다운 부분집합: 굵게·목록·코드 블록·링크만.
+     전부 createElement + textContent 로 조립하고, 링크는 http(s)만 허용한다. */
+  function appendInline(parent, text) {
+    var s = String(text == null ? '' : text);
+    var re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|https?:\/\/[^\s<>"')\]]+|@(클로드|레드젤리|블루젤리|구름젤리|찰떡젤리|찬우님)/g;
+    var last = 0; var m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
+      if (m[1] !== undefined) {
+        var a = document.createElement('a');
+        a.href = m[2]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        appendInline(a, m[1]); parent.appendChild(a);
+      } else if (m[3] !== undefined) {
+        var b = make('strong'); appendInline(b, m[3]); parent.appendChild(b);
+      } else if (m[4] !== undefined) {
+        parent.appendChild(make('code', 'md-code', m[4]));
+      } else if (m[0].charAt(0) === '@') {
+        parent.appendChild(make('span', 'mention-tag', m[0]));
+      } else {
+        var link = document.createElement('a');
+        link.href = m[0]; link.textContent = m[0];
+        link.target = '_blank'; link.rel = 'noopener noreferrer';
+        parent.appendChild(link);
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
+  }
+
+  function appendMarkdown(parent, text) {
+    var lines = String(text == null ? '' : text).split('\n');
+    var list = null; var listTag = '';
+    function closeList() { list = null; listTag = ''; }
+    for (var i = 0; i < lines.length; i += 1) {
+      var line = lines[i];
+      if (/^\s*```/.test(line)) {
+        closeList();
+        var codeLines = [];
+        i += 1;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { codeLines.push(lines[i]); i += 1; }
+        var pre = make('pre', 'md-pre');
+        pre.appendChild(make('code', null, codeLines.join('\n')));
+        parent.appendChild(pre);
+        continue;
+      }
+      var ul = /^\s*[-*·]\s+(.*)$/.exec(line);
+      var ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      if (ul || ol) {
+        var tag = ul ? 'ul' : 'ol';
+        if (!list || listTag !== tag) { list = make(tag, 'md-list'); listTag = tag; parent.appendChild(list); }
+        var li = make('li'); appendInline(li, (ul || ol)[1]); list.appendChild(li);
+        continue;
+      }
+      closeList();
+      if (!line.trim()) continue;
+      var head = /^\s{0,3}(#{1,3})\s+(.*)$/.exec(line);
+      var p = make(head ? 'p' : 'p', head ? 'md-head' : 'md-p');
+      appendInline(p, head ? head[2] : line);
+      parent.appendChild(p);
+    }
+  }
+
+  /* 1,000자 넘는 글은 5줄만 보여주고 펼치기/접기. 펼침 상태는 새로고침에도 유지. */
+  function appendTextBlock(parent, text, key) {
+    var body = make('div', 'md');
+    appendMarkdown(body, text);
+    parent.appendChild(body);
+    if (String(text || '').length <= 1000) return;
+    var open = S.expandedTexts.has(key);
+    body.classList.add('md-long');
+    if (!open) body.classList.add('md-collapsed');
+    var btn = make('button', 'md-toggle', open ? '접기' : '펼치기');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.addEventListener('click', function () {
+      var nowOpen = body.classList.toggle('md-collapsed') === false;
+      if (nowOpen) S.expandedTexts.add(key); else S.expandedTexts.delete(key);
+      btn.textContent = nowOpen ? '접기' : '펼치기';
+      btn.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    });
+    parent.appendChild(btn);
+  }
+
   /* ── 상태 ─────────────────────────────────────────────── */
   var S = {
     api: '',
@@ -159,7 +242,9 @@
     commitsAt: null,
     pulse: {},
     summaryLoading: false,
-    chatFocusId: ''
+    chatFocusId: '',
+    expandedTexts: new Set(),
+    pinnedOpen: true
   };
 
   var el = {};
@@ -854,15 +939,15 @@
     card.appendChild(head);
 
     if (task.task) {
-      var text = make('p', 'task-text');
-      appendRich(text, task.task);
+      var text = make('div', 'task-text');
+      appendTextBlock(text, task.task, 'task:' + task.id);
       card.appendChild(text);
     }
 
     var reply = (task.reply || '').trim();
     if (reply) {
       var bubble = make('div', 'reply' + (task.status === 'failed' ? ' failed' : task.status === 'blocked' ? ' blocked' : ''));
-      appendRich(bubble, reply);
+      appendTextBlock(bubble, reply, 'reply:' + task.id);
       card.appendChild(bubble);
     } else if (task.status === 'pending' || task.status === 'running' || task.status === 'blocked') {
       var wait = make('div', 'reply waiting');
@@ -897,7 +982,7 @@
       tools.appendChild(copy);
       body.appendChild(tools);
       var bodyText = make('div');
-      appendRich(bodyText, result);
+      appendTextBlock(bodyText, result, 'result:' + task.id);
       body.appendChild(bodyText);
       details.appendChild(body);
       details.addEventListener('toggle', function () {
@@ -1060,8 +1145,15 @@
     el.chatPinned.hidden = !pinned.length;
     el.chatPinned.textContent = '';
     if (!pinned.length) return;
-    el.chatPinned.appendChild(make('p', 'pinned-title', '📌 고정된 규약'));
-    pinned.slice().reverse().forEach(function (m) { el.chatPinned.appendChild(buildMessage(m)); });
+    var pinnedHead = make('div', 'pinned-head');
+    pinnedHead.appendChild(make('p', 'pinned-title', '📌 고정된 규약 (' + pinned.length + '개)'));
+    var pinnedToggle = make('button', 'md-toggle', S.pinnedOpen ? '접기' : '펼치기');
+    pinnedToggle.type = 'button';
+    pinnedToggle.setAttribute('aria-expanded', S.pinnedOpen ? 'true' : 'false');
+    pinnedToggle.addEventListener('click', function () { S.pinnedOpen = !S.pinnedOpen; renderPinned(); });
+    pinnedHead.appendChild(pinnedToggle);
+    el.chatPinned.appendChild(pinnedHead);
+    if (S.pinnedOpen) pinned.slice().reverse().forEach(function (m) { el.chatPinned.appendChild(buildMessage(m)); });
   }
 
   function renderChat() {
@@ -1124,7 +1216,7 @@
     head.appendChild(del);
 
     var text = make('div', 'msg-text');
-    appendRich(text, msg.text);
+    appendTextBlock(text, msg.text, 'msg:' + msg.id);
     body.appendChild(text);
     return row;
   }
