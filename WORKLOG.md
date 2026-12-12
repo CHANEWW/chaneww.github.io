@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 23:47 · 289f1b5 · CHANEWW
+피클로드: 작은 아이콘 버튼 터치 영역 확장
+- `desk/styles.css`
+
 ### 2026-12-12 23:43 · a78a150 · CHANEWW
 피클로드: 다크 배경 차콜 톤 정리, 보조 라벨 대비 보완
 - `desk/styles.css`
@@ -335,7 +339,3 @@ Add IndexNow workflow for URL submission
 - `class/hourglass.html`
 - `class/lab_safety_sim.html`
 - … 외 183개 파일
-
-### 2026-12-06 10:33 · 6764d92 · CHANEWW
-가상실험: 상태 변화 — 가로모드 라벨 글자 크기(13/12px) 유지, compact-mark 글자 크기는 화면별 규칙을 따르게
-- `labs/chemistry/state/phasechange.html`
