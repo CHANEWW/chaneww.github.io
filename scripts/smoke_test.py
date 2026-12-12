@@ -186,6 +186,24 @@ def check_catalog_files():
     return bad
 
 
+def check_readme_folders():
+    """README 저장소 구조 블록의 폴더별 파일 수가 실제와 같은지."""
+    text = open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
+    try:
+        block = text[text.index('## 📁 저장소 구조'):text.index('## 🛠 기술 스택')]
+    except ValueError:
+        return [('-', '저장소 구조 블록을 찾지 못함')]
+    bad = []
+    for m in re.finditer(r'^\s+([a-z_]+)/\s+.*?(\d+)\s*$', block, re.M):
+        folder, stated = m.group(1), int(m.group(2))
+        hits = glob.glob(os.path.join(ROOT, 'labs', '*', folder, '*.html'))
+        if not hits:
+            continue
+        if len(hits) != stated:
+            bad.append((folder + '/', 'README %d · 실제 %d' % (stated, len(hits))))
+    return bad
+
+
 def check_links():
     bad = []
     link_rx = re.compile(r'(?:href|src)="([^"#?]+)(?:\?[^"]*)?(?:"|#)')
@@ -414,6 +432,13 @@ def main():
         print('   ', b)
     if bad:
         failures.append(('catalog-files', bad))
+
+    bad = check_readme_folders()
+    print('%-28s %s (%d건)' % ('README 폴더별 개수', 'OK' if not bad else 'FAIL', len(bad)))
+    for b in bad[:args.max_report]:
+        print('   ', b)
+    if bad:
+        failures.append(('readme-folders', bad))
 
     ok, msg = check_i18n_dict()
     print('%-28s %s %s' % ('i18n 사전', 'OK' if ok else 'FAIL', msg))

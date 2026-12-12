@@ -286,13 +286,13 @@ labs/
     mechanics/          역학 15
     electric/           전기·자기 9
     light/              빛·파동 12
-    thermo/             열 2
+    thermo/             열 3
     modern/             현대물리 1
     atomic/             현대물리 1
   chemistry/
     composition/        물질의 구성 1
-    state/              물질의 상태 변화 7
-    reaction/           물질의 특성과 반응 11
+    state/              물질의 상태 변화 8
+    reaction/           물질의 특성과 반응 12
     kinetics/           반응 속도 1
   biology/
     energy/             동물과 식물의 에너지 7
