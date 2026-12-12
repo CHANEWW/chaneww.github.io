@@ -317,13 +317,15 @@
       S.chatUnread = 0;
       renderTabBadges();
       if (!silent) refreshChat(false);
-      window.setTimeout(maybeScrollChat, 60);
+      /* 최신 글이 위에 있으므로 방을 열면 맨 위에서 시작합니다. */
+      window.scrollTo({ top: 0, behavior: 'auto' });
     } else if (tab === 'commits') {
       if (!silent || !S.commits.length) loadCommits();
     } else if (!silent) {
       refresh(true);
     }
-    if (tab !== 'chat') hideFabIfNeeded();
+    hideFabIfNeeded();
+    el.fab.hidden = !(window.scrollY > 420);
   }
 
   function loadActiveTab(force) {
@@ -840,14 +842,22 @@
   }
 
   /* ── 공유 대화방 ──────────────────────────────────────── */
-  function isNearBottom() {
-    return (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 160);
+  /* 최신 글이 목록 맨 위에 쌓입니다. 위쪽(최신)이 보이는지만 보고,
+     아래로 내려 옛 글을 읽는 중에는 화면을 건드리지 않습니다. */
+  function topbarHeight() {
+    var bar = document.querySelector('.topbar');
+    return bar ? bar.getBoundingClientRect().height : 0;
   }
 
-  function maybeScrollChat(force) {
+  function chatTopVisible() {
+    var rect = el.chatList.getBoundingClientRect();
+    return rect.top >= topbarHeight() - 8 && rect.top < window.innerHeight - 120;
+  }
+
+  function scrollChatTop(smooth) {
     if (S.tab !== 'chat') return;
-    if (!force && !isNearBottom()) return;
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: force ? 'smooth' : 'auto' });
+    var y = el.chatList.getBoundingClientRect().top + window.scrollY - topbarHeight() - 10;
+    window.scrollTo({ top: Math.max(0, y), behavior: smooth ? 'smooth' : 'auto' });
   }
 
   async function refreshChat(silent) {
@@ -858,10 +868,9 @@
       renderChatState();
       if (!S.chat.length) renderChat();
     }
-    var stick = isNearBottom();
     try {
       var data = await request('/chat?limit=100');
-      setChat(Array.isArray(data.messages) ? data.messages : [], stick);
+      setChat(Array.isArray(data.messages) ? data.messages : []);
       S.chatState = 'online';
     } catch (err) {
       if (err.status === 401) { requireReauth(); return; }
@@ -870,11 +879,10 @@
       S.chatLoading = false;
       renderChatState();
       renderChat();
-      if (S.tab === 'chat' && (stick || !silent)) maybeScrollChat();
     }
   }
 
-  function setChat(messages, stick) {
+  function setChat(messages) {
     var newest = messages.length ? messages[messages.length - 1] : null;
     var newestId = newest ? newest.id : '';
     if (!S.chatSeenId) S.chatSeenId = newestId;
@@ -911,7 +919,8 @@
       return;
     }
     var frag = document.createDocumentFragment();
-    S.chat.forEach(function (msg) { frag.appendChild(buildMessage(msg)); });
+    /* 최신 글이 위: 서버는 오래된 순으로 주므로 뒤에서부터 그립니다. */
+    for (var i = S.chat.length - 1; i >= 0; i -= 1) frag.appendChild(buildMessage(S.chat[i]));
     el.chatList.textContent = '';
     el.chatList.appendChild(frag);
   }
@@ -1002,7 +1011,7 @@
       renderChatState();
       renderChat();
       renderTabBadges();
-      maybeScrollChat(true);
+      if (!chatTopVisible()) scrollChatTop(true);
     } catch (err) {
       if (err.status === 401) { requireReauth(); return; }
       toast(err.status === 0 ? '서버에 연결할 수 없어요.' : '메시지를 보내지 못했어요.', true);
@@ -1438,7 +1447,7 @@
     });
     window.addEventListener('scroll', function () {
       if (S.view !== 'app') return;
-      el.fab.hidden = !(S.tab !== 'chat' && window.scrollY > 420);
+      el.fab.hidden = !(window.scrollY > 420);
     }, { passive: true });
     el.fab.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: 'smooth' });
