@@ -6,6 +6,15 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 18:15 · cafe44e · PARK
+피클로드: pulse 보강(해시·미답 멘션)·blocked/30분 미진전·규약 고정/정정 연결 (Worker v5, sw v6)
+- `desk/README.md`
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-12 17:59 · 607bfa1 · CHANEWW
 피클로드: 공유 대화방을 최신 글 위로 정렬하고 입력창을 목록 위로 옮김 (sw v5)
 - `desk/README.md`
@@ -318,7 +327,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:16 · 49ab5a6 · CHANEWW
 가상실험: 주기율표 3D — 넓은 화면(≥1200px)에서 원자 모형을 표 아래 상시 패널로 고정(하단 공백 해소), 모바일은 기존 모달 유지
 - `labs/chemistry/composition/periodic_table_3d.html`
-
-### 2026-12-06 08:11 · d40e230 · CHANEWW
-가상실험: 분별 깔때기 — 3D 콕 직접 클릭·손잡이 90도 회전 애니메이션(버튼과 상태 일치)
-- `labs/chemistry/state/mixture_separation.html`
