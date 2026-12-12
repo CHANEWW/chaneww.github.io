@@ -15,7 +15,8 @@
     api: 'pickle-desk.api.v1',
     auto: 'pickle-desk.auto.v1',
     interval: 'pickle-desk.interval.v1',
-    tab: 'picklaude.tab.v1'
+    tab: 'picklaude.tab.v1',
+    filters: 'picklaude.filters.v1'
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', blocked: '막힘', done: '완료', failed: '실패' };
   var STALE_AFTER_MS = 30 * 60 * 1000; /* 30분 넘게 업데이트 없으면 미진전 표시 */
@@ -41,6 +42,19 @@
   function storageGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function storageSet(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* 사생활 모드 */ } }
   function storageDel(key) { try { localStorage.removeItem(key); } catch (e) { /* 무시 */ } }
+  function saveFilters() {
+    storageSet(KEY.filters, JSON.stringify({ ft: S.ft, fs: S.fs, fc: S.fc, query: S.query, sort: S.sort }));
+  }
+  function loadFilters() {
+    try {
+      var f = JSON.parse(storageGet(KEY.filters) || '{}') || {};
+      if (['all'].concat(TARGETS).indexOf(f.ft) >= 0) S.ft = f.ft;
+      if (['all', 'pending', 'running', 'blocked', 'stale', 'done', 'failed'].indexOf(f.fs) >= 0) S.fs = f.fs;
+      if (['all'].concat(CATEGORIES).indexOf(f.fc) >= 0) S.fc = f.fc;
+      if (typeof f.query === 'string') S.query = f.query.slice(0, 200);
+      if (f.sort === 'oldest' || f.sort === 'newest') S.sort = f.sort;
+    } catch (e) { /* 깨진 저장값은 무시 */ }
+  }
   function isDevHost() {
     var h = location.hostname;
     return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
@@ -215,6 +229,9 @@
     openResults: new Set(),
     ft: 'all',
     fs: 'all',
+    fc: 'all',
+    query: '',
+    sort: 'newest',
     target: 'blue',
     category: 'general',
     auto: true,
@@ -273,6 +290,9 @@
     el.send = $('#send');
     el.targetFilters = $('#target-filters');
     el.statusFilters = $('#status-filters');
+    el.categoryFilters = $('#category-filters');
+    el.taskSearch = $('#task-search');
+    el.taskSort = $('#task-sort');
     el.banner = $('#banner');
     el.bannerText = $('#banner-text');
     el.bannerRetry = $('#banner-retry');
@@ -534,6 +554,7 @@
     }
     S.ft = target;
     S.fs = kind;
+    saveFilters();
     setTab('work');
     renderFilters();
     renderList();
@@ -714,6 +735,10 @@
       }
       S.ft = 'all';
       S.fs = 'all';
+      S.fc = 'all';
+      S.query = '';
+      if (el.taskSearch) el.taskSearch.value = '';
+      saveFilters();
       S.conn = 'online';
       S.lastSync = new Date();
       renderAll();
@@ -844,15 +869,35 @@
       var n = c.status[btn.getAttribute('data-fs')] || 0;
       if (badge) badge.textContent = n ? String(n) : '';
     });
+    if (el.categoryFilters) $$('[data-fc]', el.categoryFilters).forEach(function (btn) {
+      var on = btn.getAttribute('data-fc') === S.fc;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
   function visibleTasks() {
-    return S.tasks.filter(function (t) {
+    var q = S.query.trim().toLowerCase();
+    var out = S.tasks.filter(function (t) {
       if (S.ft !== 'all' && t.target !== S.ft) return false;
       if (S.fs === 'stale') { if (!isStaleTask(t)) return false; }
       else if (S.fs !== 'all' && t.status !== S.fs) return false;
+      if (S.fc !== 'all' && t.category !== S.fc) return false;
+      if (q) {
+        var hay = [t.task, t.reply, t.result, TARGET_LABEL[t.target], CATEGORY_LABEL[t.category]]
+          .join('\n').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
       return true;
     });
+    out.sort(function (a, b) {
+      var diff = (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
+      return S.sort === 'oldest' ? diff : -diff;
+    });
+    return out;
+  }
+  function filtersActive() {
+    return S.ft !== 'all' || S.fs !== 'all' || S.fc !== 'all' || !!S.query.trim();
   }
 
   function renderList() {
@@ -868,8 +913,8 @@
       return;
     }
 
-    el.listCount.textContent = visible.length + '개 작업' + (S.ft !== 'all' || S.fs !== 'all' ? ' · 필터 적용' : '');
-    var isFiltered = S.ft !== 'all' || S.fs !== 'all';
+    el.listCount.textContent = visible.length + '개 작업' + (filtersActive() ? ' · 필터 적용' : '') + (S.sort === 'oldest' ? ' · 오래된 순' : '');
+    var isFiltered = filtersActive();
     var isEmpty = visible.length === 0;
     el.empty.hidden = !isEmpty;
     el.list.hidden = isEmpty;
@@ -1032,12 +1077,21 @@
 
   function setFilterTarget(value) {
     S.ft = ['all'].concat(TARGETS).indexOf(value) >= 0 ? value : 'all';
+    saveFilters();
     renderFilters();
     renderList();
   }
 
   function setFilterStatus(value) {
     S.fs = ['all', 'pending', 'running', 'blocked', 'stale', 'done', 'failed'].indexOf(value) >= 0 ? value : 'all';
+    saveFilters();
+    renderFilters();
+    renderList();
+  }
+
+  function setFilterCategory(value) {
+    S.fc = ['all'].concat(CATEGORIES).indexOf(value) >= 0 ? value : 'all';
+    saveFilters();
     renderFilters();
     renderList();
   }
@@ -1653,6 +1707,20 @@
       var btn = e.target.closest('[data-fs]');
       if (btn) setFilterStatus(btn.getAttribute('data-fs'));
     });
+    if (el.categoryFilters) el.categoryFilters.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-fc]');
+      if (btn) setFilterCategory(btn.getAttribute('data-fc'));
+    });
+    if (el.taskSearch) el.taskSearch.addEventListener('input', function () {
+      S.query = el.taskSearch.value.slice(0, 200);
+      saveFilters();
+      renderList();
+    });
+    if (el.taskSort) el.taskSort.addEventListener('change', function () {
+      S.sort = el.taskSort.value === 'oldest' ? 'oldest' : 'newest';
+      saveFilters();
+      renderList();
+    });
     el.targetSeg.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-target]');
       if (btn) setTarget(btn.getAttribute('data-target'));
@@ -1767,6 +1835,9 @@
     var savedInterval = parseInt(storageGet(KEY.interval), 10);
     S.interval = savedInterval >= 5000 && savedInterval <= 120000 ? savedInterval : 12000;
 
+    loadFilters();
+    if (el.taskSearch) el.taskSearch.value = S.query;
+    if (el.taskSort) el.taskSort.value = S.sort;
     bindEvents();
     setTarget('blue');
     setCategory('general');
