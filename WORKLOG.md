@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 19:30 · e49529b · CHANEWW
+docs: fix stale folder counts in README structure map; smoke_test checks them
+- `README.md`
+- `scripts/smoke_test.py`
+
 ### 2026-12-12 19:21 · de9755b · PARK
 ci: add smoke-test workflow (labs.json sync, static audit, Playwright sweep)
 - `.github/workflows/smoke-test.yml`
@@ -329,7 +334,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:31 · a154a22 · CHANEWW
 가상실험: 용해도 — 시료 선택 시 물 3방울 스포이트 연출(reagent-fx 적용)
 - `labs/chemistry/reaction/solubility.html`
-
-### 2026-12-06 08:29 · 6cec9b0 · CHANEWW
-가상실험: 크로마토그래피 — 전개액 스포이트 2방울 연출 후 전개 시작(reagent-fx 적용)
-- `labs/chemistry/reaction/chromatography.html`
