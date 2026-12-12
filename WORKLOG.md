@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 19:14 · a7f8fa8 · CHANEWW
+chore: order WORKLOG entries by time
+- `WORKLOG.md`
+
 ### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
 ci: add scripts/smoke_test.py (static audit + Playwright sweep)
 - `scripts/smoke_test.py`
@@ -330,7 +334,3 @@ Add IndexNow workflow for URL submission
 가상실험: 상태 변화 — 가열·냉각 버튼 추가(물 가열 곡선: 융해·끓음 구간 온도 평탄, 입자 운동 활발도·불꽃 연동), 사전 2건 추가
 - `labs/chemistry/state/phasechange.html`
 - `labs/common/i18n.js`
-
-### 2026-12-06 08:24 · b1ff01c · CHANEWW
-가상실험: 상태 변화 — 미공개 라벨을 원형 배지(❓·①~⑥)로 축소, 공개 후 라벨 겹침 해소(전환 종료 시 크기 재측정)
-- `labs/chemistry/state/phasechange.html`
