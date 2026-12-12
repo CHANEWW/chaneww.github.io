@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 15:07 · b388ee8 · CHANEWW
+피클로드: PIN 없이 개수·최신 멘션 ID만 보는 공개 GET /pulse 추가 (Worker v4)
+- `desk/README.md`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-12 14:00 · f79dcb0 · CHANEWW
 피클로드: 구름젤리(cloud)·찰떡젤리(ricecake) 담당·발신자·멘션 추가 (Worker v3)
 - `CLAUDE.md`
@@ -313,7 +318,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:09 · 6340676 · CHANEWW
 가상실험: 열평형 — 시편을 직접 끌어 비커 위에 놓으면 투입(밖에서 놓으면 원위치)
 - `labs/physics/thermo/thermal_equilibrium.html`
-
-### 2026-12-06 08:08 · 7729769 · CHANEWW
-가상실험: 볼록 렌즈 — 물체 화살표 직접 드래그로 물체 거리 a 변경(슬라이더·상 거리·배율 동기화)
-- `labs/physics/light/convexlens.html`
