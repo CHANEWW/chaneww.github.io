@@ -1,0 +1,45 @@
+name: smoke test
+
+# AI 토큰을 쓰지 않는 무료 자동 검사 — push / pull_request 마다 GitHub 러너에서 돈다.
+#   1) data/labs.json ↔ 5곳(index.html·index_3d.html·class/worksheet_archive.html·README.md·sitemap.xml) 동기화
+#   2) 정적 보안·품질(키·PIN 평문, 금지 폰트, 내부 링크, i18n 사전)
+#   3) Playwright(Chromium)로 전체 실험·교실 도구·수업 슬라이드 HTML 순회
+#      - 페이지 오류·콘솔 오류 0, 로컬 자산 4xx/5xx 0, 모바일(390×844) 가로 넘침 0
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright (Chromium)
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Static checks (labs.json sync · keys · fonts · links · i18n)
+        run: python3 scripts/smoke_test.py --static-only
+
+      - name: Browser smoke test (all experiment / class tool / slide pages)
+        run: python3 scripts/smoke_test.py --workers 4
