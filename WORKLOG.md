@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 21:44 · ddbe32b · CHANEWW
+피클로드: 경과 시간·30분 미진전 게이지, 삭제 실행취소(5초) 토스트 (sw v10)
+- `desk/README.md`
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-12 21:16 · 423566f · PARK
 피클로드: 검색 + 분류 필터 + 오래된 순 정렬, 필터 상태 유지 (sw v9)
 - `desk/app.js`
@@ -329,15 +337,3 @@ Add IndexNow workflow for URL submission
 - `index_3d.html`
 - `labs/chemistry/state/mixture_separation_methods.html`
 - `labs/common/ui-layout.js`
-
-### 2026-12-06 08:38 · 7e076ac · CHANEWW
-가상실험: 단색 배경 20종을 위아래 그라데이션으로(SVLReal.applyBg 추가, 야간모드 호출 호환)
-- `labs/biology/energy/breathingexercise.html`
-- `labs/chemistry/state/boylecharles.html`
-- `labs/chemistry/state/hydrogenbond.html`
-- `labs/chemistry/state/phasechange.html`
-- `labs/common/realism.js`
-- `labs/earthscience/space/eclipse.html`
-- `labs/earthscience/space/moonphase.html`
-- `labs/physics/electric/electromagneticforce.html`
-- … 외 13개 파일
