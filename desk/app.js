@@ -1147,7 +1147,10 @@
     if ((S.fresh.get(task.id) || 0) > Date.now()) card.classList.add('fresh');
 
     var head = make('div', 'task-head');
-    head.appendChild(make('span', 'who who-' + target, TARGET_EMOJI[target] + ' ' + TARGET_LABEL[target]));
+    var who = make('span', 'who who-' + target);
+    who.appendChild(make('i', 'ag'));
+    who.appendChild(document.createTextNode(TARGET_LABEL[target]));
+    head.appendChild(who);
 
     var badge = make('span', 'badge badge-' + (STATUS_LABEL[task.status] ? task.status : 'pending'));
     if (task.status === 'running') badge.appendChild(make('span', 'pulse'));
