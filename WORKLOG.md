@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 19:21 · de9755b · PARK
+ci: add smoke-test workflow (labs.json sync, static audit, Playwright sweep)
+- `.github/workflows/smoke-test.yml`
+
 ### 2026-12-12 19:19 · 12ddfef · CHANEWW
 sync: README bullet falls back to title/desc for new labs
 - `scripts/sync_labs.py`
@@ -329,7 +333,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:29 · 6cec9b0 · CHANEWW
 가상실험: 크로마토그래피 — 전개액 스포이트 2방울 연출 후 전개 시작(reagent-fx 적용)
 - `labs/chemistry/reaction/chromatography.html`
-
-### 2026-12-06 08:27 · ba9cf98 · CHANEWW
-가상실험: 혼합물 분리 방법 — 라벨 리더 라인·간격 조정, 유리 불투명도·외곽 강화
-- `labs/chemistry/state/mixture_separation_methods.html`
