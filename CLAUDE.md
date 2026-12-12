@@ -79,11 +79,18 @@
 
 ---
 
-## 3. 허브 · 탐구학습지 · PWA 동기화
+## 3. 허브 · 탐구학습지 · PWA 동기화 (`data/labs.json` 단일 소스)
 
-- 실험을 추가하거나 경로/이름을 바꾸면 아래 5곳을 함께 최신화하세요:
-  - `index.html`, `index_3d.html`, `class/worksheet_archive.html`, `README.md`, `sitemap.xml`
-  - `sitemap.xml`은 실험 URL을 알파벳 순서 자리에 `<lastmod>`와 함께 한 줄로 넣고(`<priority>0.8`), 기존 URL의 날짜는 `python3 scripts/update_sitemap.py`로 맞춥니다.
+- 실험·교실도구·게임·학습지 목록의 **단일 소스는 `data/labs.json`** 입니다. `index.html`·`index_3d.html`·`class/worksheet_archive.html`·`README.md`·`sitemap.xml` 의 목록은 이 파일에서 자동 생성되므로 **손으로 고치지 마세요**(다음 `sync_labs.py` 실행 때 되돌아갑니다).
+- 실험을 추가하거나 이름·경로·설명을 바꿀 때:
+  1. 실험 HTML을 만든다(`labs/영역/세부/이름.html`).
+  2. `data/labs.json` 을 고친다 — `labs` 에 항목(`href`·`icon`·`key`·`area`·`category`·`title`·`desc` 5개국어, `readmeName`·`readme`, 필요하면 `worksheet`·`sitemap`), 학습지는 `worksheets` 에 추가.
+  3. `python3 scripts/sync_labs.py` → 5곳이 한 번에 갱신된다.
+  4. `python3 scripts/sync_labs.py --check` 로 5곳이 모두 맞는지 확인한다.
+- `sync_labs.py` 는 파일마다 마커(`<!-- LABS:CATALOG -->`, `/* LABS:I18N */`, `/* LABS:RAW */`, `/* LABS:SUBS */`, `/* LABS:SHEETS */`, `<!-- LABS:BADGE -->`, `<!-- LABS:CATALOG -->`, `<!-- LABS:GAMES -->`, `<!-- LABS:URLS -->`) **사이만** 다시 채웁니다. 마커 밖의 CSS·JS·문구·레이아웃은 그대로이므로 페이지 디자인과 기능은 바뀌지 않습니다.
+- `sitemap.xml` 의 `<lastmod>` 는 파일에 적힌 값을 유지하고, 새 URL 만 오늘 날짜로 들어갑니다. 기존 URL 날짜를 실제 마지막 커밋일로 맞추려면 `python3 scripts/update_sitemap.py` 를 따로 실행합니다.
+- `data/labs.json` 은 2D 메인(`index.html`) 문구를 기준으로 합니다. 3D 허브(`index_3d.html`)의 `LABS_RAW` 순서는 `hubOrder` 목록을 따릅니다(새 실험은 목록 끝에 붙습니다).
+- 목록을 건드린 뒤에는 `python3 scripts/smoke_test.py` 로 로컬 스모크 테스트(콘솔 오류·자산 4xx/5xx·모바일 가로 넘침·i18n 키)를 돌립니다. `main` 에 푸시하면 GitHub Actions `.github/workflows/smoke-test.yml` 이 같은 검사를 자동으로 돌립니다.
 - 탐구학습지는 전 실험 SVG QR 포함 **A4 1장** 규격을 유지합니다.
 - 각 페이지는 전용 `.webmanifest`를 연결하고, `sw.js` Network-First 정책을 유지합니다.
 
