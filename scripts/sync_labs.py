@@ -315,8 +315,15 @@ def _readme_bullets(c, area):
         out.append('')
         out.append('#### %s (%d) — %s' % (cat['readmeLabel'], c.cat_count(cat), cat['readmeSuffix']))
         for lab in c.cat_labs(cat['id']):
-            out.append('- **%s**: %s' % (lab['readmeName'], lab['readme']))
+            out.append('- ' + _readme_line(lab))
     return out
+
+
+def _readme_line(lab):
+    """README 한 줄. readmeName·readme 가 없으면 제목·설명으로 채운다(새 실험 추가를 쉽게)."""
+    name = lab.get('readmeName') or (lab['title']['ko'] + (' 3D' if lab.get('href', '').startswith('labs/') else ''))
+    text = lab.get('readme') or lab['desc']['ko']
+    return '**%s**: %s' % (name, text)
 
 
 def gen_readme_catalog(c):
@@ -365,7 +372,7 @@ def gen_readme_games(c):
     area = c.area_by_id['games']
     out = ['', '### %s (%d) — %s' % (area['readmeLabel'], c.area_count(area), area['readmeSuffix']), '']
     for lab in c.cat_labs('play'):
-        out.append('- **%s**: %s' % (lab['readmeName'], lab['readme']))
+        out.append('- ' + _readme_line(lab))
     out.append('')
     return '\n'.join(out)
 
