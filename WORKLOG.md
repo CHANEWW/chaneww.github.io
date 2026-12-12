@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 23:43 · a78a150 · CHANEWW
+피클로드: 다크 배경 차콜 톤 정리, 보조 라벨 대비 보완
+- `desk/styles.css`
+
 ### 2026-12-12 23:40 · 7012fa8 · CHANEWW
 피클로드: 낮 애플 글래스·밤 리니어 다크 디자인 리뉴얼 (sw v11)
 - `desk/README.md`
@@ -334,8 +338,4 @@ Add IndexNow workflow for URL submission
 
 ### 2026-12-06 10:33 · 6764d92 · CHANEWW
 가상실험: 상태 변화 — 가로모드 라벨 글자 크기(13/12px) 유지, compact-mark 글자 크기는 화면별 규칙을 따르게
-- `labs/chemistry/state/phasechange.html`
-
-### 2026-12-06 10:19 · 230c9ca · CHANEWW
-가상실험: 상태 변화 — 안내 캡슐 1줄, 라벨 15~25% 축소, 정답이 제자리에서 바로 표시
 - `labs/chemistry/state/phasechange.html`
