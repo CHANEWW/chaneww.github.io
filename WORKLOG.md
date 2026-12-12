@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 17:59 · 607bfa1 · CHANEWW
+피클로드: 공유 대화방을 최신 글 위로 정렬하고 입력창을 목록 위로 옮김 (sw v5)
+- `desk/README.md`
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-12 15:07 · b388ee8 · CHANEWW
 피클로드: PIN 없이 개수·최신 멘션 ID만 보는 공개 GET /pulse 추가 (Worker v4)
 - `desk/README.md`
@@ -314,7 +322,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:11 · d40e230 · CHANEWW
 가상실험: 분별 깔때기 — 3D 콕 직접 클릭·손잡이 90도 회전 애니메이션(버튼과 상태 일치)
 - `labs/chemistry/state/mixture_separation.html`
-
-### 2026-12-06 08:09 · 6340676 · CHANEWW
-가상실험: 열평형 — 시편을 직접 끌어 비커 위에 놓으면 투입(밖에서 놓으면 원위치)
-- `labs/physics/thermo/thermal_equilibrium.html`
