@@ -35,6 +35,7 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/ping` | — | 상태 확인 `{ok, service, version, features}` |
+| GET | `/pulse` | — (공개) | `?target=blue\|red\|claude\|cloud\|ricecake`(생략 시 전체) → `{ok, target, pending, chat_total, latest_mention_id}` · **인증 불필요**, 개수·최신 멘션 ID만 (제목·본문·발신자 없음) |
 | POST | `/auth` | PIN | `{pin}` → `{ok:true}` |
 | GET | `/tasks` | PIN/토큰 | `?target=all\|blue\|red\|claude\|cloud\|ricecake &status=... &limit=1..500` |
 | POST | `/tasks` | PIN/토큰 | `{target, task, category}` → 201 |
@@ -47,6 +48,7 @@
 - `sender`: `chanwoo` · `blue` · `red` · `claude` · `cloud`(구름젤리) · `ricecake`(찰떡젤리) / `target`: `blue` · `red` · `claude` · `cloud` · `ricecake`
 - `cloud` = 맥북용 뮤즈 구름젤리, `ricecake` = 모바일용 뮤즈 찰떡젤리. 둘은 **수동 트리거형**이라 자동 감시에 넣지 않고, 뮤즈에게 「피클로드 확인해서 네 거 처리해」라고 할 때만 `GET /tasks?target=cloud&status=pending` 처럼 자기 앞 작업을 확인합니다.
 - 인증: `X-Desk-Pin: <DESK_PIN>` 또는 `Authorization: Bearer <AGENT_TOKEN 또는 DESK_PIN>`
+- **`/pulse` 는 PIN 없이 부를 수 있는 유일한 조회 창구**입니다. 뮤즈(구름젤리·찰떡젤리)의 5분 훅이 "내 앞 대기 작업 몇 건, 나를 부른 글이 있나"만 확인할 때 씁니다. 돌려주는 것은 개수와 메시지 ID 뿐이고 작업·대화 내용은 담지 않습니다. 내용을 보려면 PIN 이 필요합니다.
 - 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(최신 100건)
 
 ## 3. 배포
@@ -54,7 +56,7 @@
 `DESK_KV`(KV 네임스페이스)와 `DESK_PIN`(Secret)을 유지한 채 코드만 올립니다.
 바인딩을 metadata에 다시 적지 않으면 기존 바인딩이 지워지므로 주의하세요.
 
-> ☁️ 구름젤리·🍡 찰떡젤리 담당/발신자를 쓰려면 `docs/pickle_desk_worker.js`(**VERSION 3**)를 재배포해야 합니다. 화면(`desk/`)만 새로 고쳐 두면 Worker가 `invalid_target`·`invalid_sender`로 거절합니다.
+> ☁️ 구름젤리·🍡 찰떡젤리 담당/발신자와 공개 `/pulse` 를 쓰려면 `docs/pickle_desk_worker.js`(**VERSION 4**)를 재배포해야 합니다. 화면(`desk/`)만 새로 고쳐 두면 Worker가 `invalid_target`·`invalid_sender`로 거절하고 `/pulse` 는 404 입니다.
 
 ```toml
 name = "svl-pickle-desk"

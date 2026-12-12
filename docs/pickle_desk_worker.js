@@ -43,6 +43,8 @@
 
    ■ 엔드포인트
      GET    /ping                 인증 없음 · 상태 확인
+     GET    /pulse                인증 없음 · 새 작업/멘션 유무만 (개수·ID, 내용 없음)
+                                  ?target=blue|red|claude|cloud|ricecake (생략 시 전체)
      POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
      GET    /tasks                ?target=all|blue|red|claude|cloud|ricecake &status=all|pending|running|done|failed
                                   &limit=1..500 (기본 200) · 최신순 { ok:true, tasks:[...] }
@@ -96,7 +98,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
-const VERSION = 3;
+const VERSION = 4;
 const TASKS_KEY = 'tasks';
 const CHAT_KEY = 'chat';
 const STATE_VERSION = 1;
@@ -148,7 +150,7 @@ export default {
             ok: true,
             service: SERVICE,
             version: VERSION,
-            features: ['tasks', 'chat', 'claude-target', 'muse-targets'],
+            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse'],
             bindings: { kv: !!env.DESK_KV, pin: !!env.DESK_PIN, agentToken: !!env.AGENT_TOKEN },
           },
           200,
@@ -164,7 +166,7 @@ export default {
             service: SERVICE,
             version: VERSION,
             endpoints: [
-              'GET /ping', 'POST /auth',
+              'GET /ping', 'GET /pulse', 'POST /auth',
               'GET /tasks', 'POST /tasks', 'PATCH /tasks/:id', 'DELETE /tasks/:id',
               'GET /chat', 'POST /chat', 'DELETE /chat/:id',
             ],
@@ -173,6 +175,10 @@ export default {
           origin,
           allowedOrigin,
         );
+      }
+
+      if (path === '/pulse' && (request.method === 'GET' || request.method === 'HEAD')) {
+        return await handlePulse(env, origin, allowedOrigin, url);
       }
 
       if (path === '/auth' && request.method === 'POST') {
@@ -197,6 +203,47 @@ export default {
     }
   },
 };
+
+/* ── 공개 경량 확인 (PIN 없음) ────────────────────────────────────────────
+   뮤즈(구름젤리·찰떡젤리)의 5분 훅이 PIN 없이 "내 앞에 새 작업이 있나, 나를 부른
+   글이 있나"만 보도록 개수와 ID 만 돌려준다. 작업·대화의 제목·본문·발신자는
+   절대 담지 않는다 — 눈금만 내주고 내용은 PIN 을 가진 쪽만 본다.            */
+
+async function handlePulse(env, origin, allowedOrigin, url) {
+  if (!env.DESK_KV) throw new HttpError(500, 'kv_not_configured');
+
+  /* ?target= 이 비어 있으면 담당 구분 없이 전체를 센다(/tasks 와 같은 해석). */
+  const target = cleanText(url.searchParams.get('target') || '', 16);
+  if (target && !TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
+
+  const [tasks, chat] = await Promise.all([loadState(env), loadChat(env)]);
+
+  const pending = tasks.tasks.filter(
+    (t) => t.status === 'pending' && (!target || t.target === target),
+  ).length;
+
+  const newest = chat.messages.slice().sort(byNewest);
+  let latestMentionId = null;
+  if (target) {
+    const hit = newest.find((m) => Array.isArray(m.mentions) && m.mentions.includes(target));
+    latestMentionId = hit ? hit.id : null;
+  } else {
+    latestMentionId = newest.length ? newest[0].id : null;
+  }
+
+  return json(
+    {
+      ok: true,
+      target: target || null,
+      pending,
+      chat_total: chat.messages.length,
+      latest_mention_id: latestMentionId,
+    },
+    200,
+    origin,
+    allowedOrigin,
+  );
+}
 
 /* ── 라우팅 ─────────────────────────────────────────────────────────────── */
 
