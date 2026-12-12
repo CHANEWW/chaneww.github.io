@@ -156,7 +156,10 @@
     commitsLoading: false,
     commitsState: 'idle',
     commitsLabel: '',
-    commitsAt: null
+    commitsAt: null,
+    pulse: {},
+    summaryLoading: false,
+    chatFocusId: ''
   };
 
   var el = {};
@@ -175,6 +178,7 @@
     el.openSettings = $('#open-settings');
     el.logout = $('#logout');
     el.tabbar = $('#tabbar');
+    el.summaryBar = $('#summary-bar');
     el.viewWork = $('#view-work');
     el.viewChat = $('#view-chat');
     el.viewCommits = $('#view-commits');
@@ -337,6 +341,121 @@
     else refresh(!!force);
   }
 
+  function isStaleTask(task, now) {
+    if (task.stale === true) return true;
+    if (task.status !== 'pending' && task.status !== 'running' && task.status !== 'blocked') return false;
+    var at = dateOf(task.updatedAt || task.createdAt);
+    return !!at && ((now || Date.now()) - at.getTime() > STALE_AFTER_MS);
+  }
+
+  /* 상단 상태 요약 바: 담당별 대기·막힘·미진전·미확인 멘션을 상시 표시한다.
+     숫자는 /pulse(내용 없이 개수만) 기준이고, 아직 못 받았으면 지금 가진
+     작업·대화 데이터로 계산해 먼저 보여준다. */
+  function summaryCounts(target) {
+    var p = S.pulse[target];
+    if (p) {
+      return {
+        pending: p.pending || 0,
+        blocked: p.blocked || 0,
+        stale: p.stale || 0,
+        mention: p.unacked_mentions || 0
+      };
+    }
+    var out = { pending: 0, blocked: 0, stale: 0, mention: 0 };
+    S.tasks.forEach(function (t) {
+      if (t.target !== target) return;
+      if (t.status === 'pending') out.pending += 1;
+      if (t.status === 'blocked') out.blocked += 1;
+      if (isStaleTask(t)) out.stale += 1;
+    });
+    var lastMineAt = 0;
+    S.chat.forEach(function (m) {
+      if (m.sender === target) lastMineAt = Math.max(lastMineAt, Date.parse(m.createdAt) || 0);
+    });
+    S.chat.forEach(function (m) {
+      if (Array.isArray(m.mentions) && m.mentions.indexOf(target) >= 0
+        && (Date.parse(m.createdAt) || 0) > lastMineAt) out.mention += 1;
+    });
+    return out;
+  }
+
+  function renderSummary() {
+    if (!el.summaryBar) return;
+    var kinds = [
+      ['pending', '대기'], ['blocked', '막힘'], ['stale', '미진전'], ['mention', '멘션']
+    ];
+    var frag = document.createDocumentFragment();
+    TARGETS.forEach(function (target) {
+      var countsFor = summaryCounts(target);
+      var group = make('div', 'summary-group');
+      group.dataset.target = target;
+      var av = make('span', 'summary-av', TARGET_EMOJI[target]);
+      av.setAttribute('aria-hidden', 'true');
+      group.appendChild(av);
+      group.appendChild(make('span', 'summary-name', TARGET_LABEL[target]));
+      kinds.forEach(function (pair) {
+        var kind = pair[0];
+        var n = countsFor[kind] || 0;
+        var btn = make('button', 'summary-badge is-' + kind + (n ? '' : ' is-zero'), pair[1] + ' ' + n);
+        btn.type = 'button';
+        btn.dataset.summaryTarget = target;
+        btn.dataset.summaryKind = kind;
+        var label = TARGET_LABEL[target] + ' ' + pair[1] + ' ' + n + '개' + (kind === 'mention' ? ' 대화방에서 보기' : ' 작업만 보기');
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        group.appendChild(btn);
+      });
+      frag.appendChild(group);
+    });
+    el.summaryBar.textContent = '';
+    el.summaryBar.appendChild(frag);
+  }
+
+  async function refreshSummary() {
+    if (S.summaryLoading || S.view !== 'app') return;
+    S.summaryLoading = true;
+    try {
+      var results = await Promise.all(TARGETS.map(function (target) {
+        return request('/pulse?target=' + encodeURIComponent(target))
+          .then(function (data) { return [target, data]; })
+          .catch(function () { return [target, null]; });
+      }));
+      results.forEach(function (pair) {
+        if (pair[1]) S.pulse[pair[0]] = pair[1];
+      });
+      renderSummary();
+    } finally {
+      S.summaryLoading = false;
+    }
+  }
+
+  function focusChatMessage() {
+    if (!S.chatFocusId) return;
+    var node = document.querySelector('.msg[data-id="' + S.chatFocusId + '"]');
+    if (!node) return;
+    S.chatFocusId = '';
+    node.classList.add('focus-flash');
+    node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(function () { node.classList.remove('focus-flash'); }, 2600);
+  }
+
+  function openSummary(target, kind) {
+    if (kind === 'mention') {
+      var p = S.pulse[target];
+      S.chatFocusId = (p && p.latest_unacked_mention_id) || '';
+      setTab('chat');
+      refreshChat(false).then(focusChatMessage);
+      return;
+    }
+    S.ft = target;
+    S.fs = kind;
+    setTab('work');
+    renderFilters();
+    renderList();
+    var y = el.list.getBoundingClientRect().top + window.scrollY - topbarHeight() - 8;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }
+
   function renderTabBadges() {
     var pending = S.tasks.filter(function (t) { return t.status === 'pending'; }).length;
     var workBadge = $('[data-tab-count="work"]');
@@ -405,6 +524,7 @@
     S.chatSeenId = '';
     S.conn = 'idle';
     S.lastSync = null;
+    S.pulse = {};
   }
 
   function requireReauth() {
@@ -447,6 +567,7 @@
     } finally {
       S.loading = false;
       renderAll();
+      refreshSummary();
     }
   }
 
@@ -479,6 +600,7 @@
       if (document.visibilityState !== 'visible') return;
       if (S.tab === 'work') refresh(true);
       else if (S.tab === 'chat') refreshChat(true);
+      else refreshSummary();
     }, S.interval);
   }
 
@@ -583,6 +705,7 @@
     renderFilters();
     renderList();
     renderTabBadges();
+    renderSummary();
   }
 
   function renderConn() {
@@ -608,10 +731,11 @@
   }
 
   function counts() {
-    var byStatus = { all: S.tasks.length, pending: 0, running: 0, blocked: 0, done: 0, failed: 0 };
+    var byStatus = { all: S.tasks.length, pending: 0, running: 0, blocked: 0, stale: 0, done: 0, failed: 0 };
     var byTarget = { all: S.tasks.length, blue: 0, red: 0, claude: 0, cloud: 0, ricecake: 0 };
     S.tasks.forEach(function (t) {
       if (byStatus[t.status] != null) byStatus[t.status] += 1;
+      if (isStaleTask(t)) byStatus.stale += 1;
       if (byTarget[t.target] != null) byTarget[t.target] += 1;
     });
     return { status: byStatus, target: byTarget };
@@ -640,7 +764,8 @@
   function visibleTasks() {
     return S.tasks.filter(function (t) {
       if (S.ft !== 'all' && t.target !== S.ft) return false;
-      if (S.fs !== 'all' && t.status !== S.fs) return false;
+      if (S.fs === 'stale') { if (!isStaleTask(t)) return false; }
+      else if (S.fs !== 'all' && t.status !== S.fs) return false;
       return true;
     });
   }
@@ -708,10 +833,7 @@
     badge.appendChild(document.createTextNode(STATUS_LABEL[task.status] || task.status));
     head.appendChild(badge);
 
-    var staleAt = dateOf(task.updatedAt || task.createdAt);
-    var isStale = task.stale === true || (staleAt
-      && (task.status === 'pending' || task.status === 'running' || task.status === 'blocked')
-      && Date.now() - staleAt.getTime() > STALE_AFTER_MS);
+    var isStale = isStaleTask(task);
     if (isStale) head.appendChild(make('span', 'stale-chip', '⏰ 30분+ 미진전'));
 
     var cat = CATEGORY_LABEL[task.category] || task.category;
@@ -830,7 +952,7 @@
   }
 
   function setFilterStatus(value) {
-    S.fs = ['all', 'pending', 'running', 'blocked', 'done', 'failed'].indexOf(value) >= 0 ? value : 'all';
+    S.fs = ['all', 'pending', 'running', 'blocked', 'stale', 'done', 'failed'].indexOf(value) >= 0 ? value : 'all';
     renderFilters();
     renderList();
   }
@@ -889,6 +1011,7 @@
       S.chatLoading = false;
       renderChatState();
       renderChat();
+      refreshSummary();
     }
   }
 
@@ -956,6 +1079,7 @@
     for (var i = S.chat.length - 1; i >= 0; i -= 1) frag.appendChild(buildMessage(S.chat[i]));
     el.chatList.textContent = '';
     el.chatList.appendChild(frag);
+    focusChatMessage();
   }
 
   function buildMessage(msg) {
@@ -1407,6 +1531,10 @@
       if (next) next.focus();
     });
 
+    if (el.summaryBar) el.summaryBar.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-summary-kind]');
+      if (btn) openSummary(btn.dataset.summaryTarget, btn.dataset.summaryKind);
+    });
     el.refresh.addEventListener('click', function () {
       if (S.tab === 'chat') refreshChat(false);
       else if (S.tab === 'commits') loadCommits();
@@ -1553,6 +1681,7 @@
     updateSendButton();
     updateChatSend();
     renderChatState();
+    renderSummary();
     registerServiceWorker();
 
     var pin = storageGet(KEY.pin);
