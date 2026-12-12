@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 23:47 · 61cc17b · CHANEWW
+피클로드: PWA 배경·테마 색을 새 팔레트로
+- `desk/manifest.webmanifest`
+
 ### 2026-12-12 23:47 · 289f1b5 · CHANEWW
 피클로드: 작은 아이콘 버튼 터치 영역 확장
 - `desk/styles.css`
@@ -327,15 +331,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 18:14 · 3bd833e · CHANEWW
 접속 통계 위젯: 국가 막대 표시·모바일 1열 정리
 - `start/index.html`
-
-### 2026-12-06 18:11 · 8218877 · CHANEWW
-분석: Cloudflare Web Analytics + 국가별 접속 통계(Worker svl-analytics)·대시보드 위젯
-- `404.html`
-- `class/absence_form.html`
-- `class/classseat.html`
-- `class/finger_number_play.html`
-- `class/group.html`
-- `class/growth_log.html`
-- `class/hourglass.html`
-- `class/lab_safety_sim.html`
-- … 외 183개 파일
