@@ -166,6 +166,26 @@ def check_fonts():
     return bad
 
 
+def check_catalog_files():
+    """data/labs.json 의 href·학습지가 실제 파일을 가리키는지."""
+    data = json.load(open(os.path.join(ROOT, 'data', 'labs.json'), encoding='utf-8'))
+    bad = []
+    for lab in data['labs']:
+        href = lab.get('href')
+        if href and not os.path.exists(os.path.join(ROOT, href)):
+            bad.append((lab.get('key'), href))
+    ids = {w.get('id') for w in data.get('worksheets', [])}
+    for lab in data['labs']:
+        wid = lab.get('worksheet')
+        if wid and wid not in ids:
+            bad.append((lab.get('key'), '학습지 id %r 없음' % wid))
+    for sheet in data.get('worksheets', []):
+        p = sheet.get('path')
+        if p and not os.path.exists(os.path.join(ROOT, 'labs', p)):
+            bad.append((sheet.get('id'), 'labs/' + p))
+    return bad
+
+
 def check_links():
     bad = []
     link_rx = re.compile(r'(?:href|src)="([^"#?]+)(?:\?[^"]*)?(?:"|#)')
@@ -387,6 +407,13 @@ def main():
         print('   ', b)
     if bad:
         failures.append(('links', bad))
+
+    bad = check_catalog_files()
+    print('%-28s %s (%d건)' % ('labs.json 파일 존재', 'OK' if not bad else 'FAIL', len(bad)))
+    for b in bad[:args.max_report]:
+        print('   ', b)
+    if bad:
+        failures.append(('catalog-files', bad))
 
     ok, msg = check_i18n_dict()
     print('%-28s %s %s' % ('i18n 사전', 'OK' if ok else 'FAIL', msg))

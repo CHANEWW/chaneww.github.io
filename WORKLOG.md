@@ -6,6 +6,17 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-12 18:46 · c1ad924 · CHANEWW
+data: single-source lab catalog in data/labs.json + sync_labs.py
+- `CLAUDE.md`
+- `README.md`
+- `class/worksheet_archive.html`
+- `data/labs.json`
+- `index.html`
+- `index_3d.html`
+- `scripts/sync_labs.py`
+- `sitemap.xml`
+
 ### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
 ci: add scripts/smoke_test.py (static audit + Playwright sweep)
 - `scripts/smoke_test.py`
@@ -323,7 +334,3 @@ Add IndexNow workflow for URL submission
 ### 2026-12-06 08:24 · b1ff01c · CHANEWW
 가상실험: 상태 변화 — 미공개 라벨을 원형 배지(❓·①~⑥)로 축소, 공개 후 라벨 겹침 해소(전환 종료 시 크기 재측정)
 - `labs/chemistry/state/phasechange.html`
-
-### 2026-12-06 08:18 · e132070 · CHANEWW
-가상실험: 생물다양성 — 저사양(LOW)에서 풀 3000·해상도 비율 1.25·하늘 분할 축소
-- `labs/biology/diversity/biodiversity.html`
