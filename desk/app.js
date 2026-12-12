@@ -20,6 +20,8 @@
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', blocked: '막힘', done: '완료', failed: '실패' };
   var STALE_AFTER_MS = 30 * 60 * 1000; /* 30분 넘게 업데이트 없으면 미진전 표시 */
+  var PULSE_FRESH_MS = 10 * 60 * 1000; /* 최근 10분 안에 /pulse 를 부른 피클 = 초록불 */
+  var PULSE_WARM_MS = 30 * 60 * 1000;  /* 10~30분 = 노랑불, 그 뒤는 회색불 */
   var AGE_TICK_MS = 20000;             /* 경과 시간·게이지를 20초마다 다시 계산 */
   var UNDO_MS = 5000;                  /* 지운 작업을 되살릴 수 있는 시간 */
   var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
@@ -260,6 +262,7 @@
     commitsLabel: '',
     commitsAt: null,
     pulse: {},
+    agentPulse: null,
     summaryLoading: false,
     chatFocusId: '',
     expandedTexts: new Set(),
@@ -535,8 +538,10 @@
   function startAgeTicker() {
     stopAgeTicker();
     S.ageTimer = window.setInterval(function () {
-      if (document.visibilityState !== 'visible' || S.view !== 'app' || S.tab !== 'work') return;
-      updateAges();
+      if (document.visibilityState !== 'visible' || S.view !== 'app') return;
+      /* 접속 생존 표시('방금 · N분 전')는 탭과 상관없이 다시 계산한다. */
+      updatePulseLabels();
+      if (S.tab === 'work') updateAges();
     }, AGE_TICK_MS);
   }
 
@@ -602,6 +607,43 @@
     return out;
   }
 
+  /* 최근 /pulse 접속 상태 — 초록(10분 안) · 노랑(30분 안) · 회색(그 뒤·기록 없음).
+     Worker v6 이전(agent_pulse 없음)이면 단정하지 않고 '—'로 둔다. */
+  function pulseOf(target) {
+    var name = TARGET_LABEL[target] || target;
+    if (!S.agentPulse) {
+      return {
+        state: 'unknown', text: '—',
+        title: name + ' · 접속 상태는 Worker v6 배포 뒤에 표시됩니다'
+      };
+    }
+    var iso = S.agentPulse[target];
+    var d = iso ? dateOf(iso) : null;
+    if (!d) {
+      return { state: 'off', text: '미접속', title: name + ' · /pulse 를 부른 기록이 아직 없습니다' };
+    }
+    var ms = Math.max(0, Date.now() - d.getTime());
+    var text = ms < 60000 ? '방금' : ageSpan(ms) + ' 전';
+    var state = ms <= PULSE_FRESH_MS ? 'fresh' : ms <= PULSE_WARM_MS ? 'warm' : 'off';
+    return {
+      state: state, text: text,
+      title: name + ' · 최근 접속 ' + text + ' (' + fullLabel(iso) + ')'
+    };
+  }
+
+  /* 화면을 다시 그리지 않고 생존 표시의 시간·색만 다시 계산합니다. */
+  function updatePulseLabels() {
+    if (!el.summaryBar) return;
+    $$('.summary-live', el.summaryBar).forEach(function (chip) {
+      var alive = pulseOf(chip.dataset.target);
+      chip.dataset.state = alive.state;
+      chip.title = alive.title;
+      chip.setAttribute('aria-label', alive.title);
+      var text = chip.querySelector('.live-text');
+      if (text) text.textContent = alive.text;
+    });
+  }
+
   function renderSummary() {
     if (!el.summaryBar) return;
     var kinds = [
@@ -616,6 +658,16 @@
       av.setAttribute('aria-hidden', 'true');
       group.appendChild(av);
       group.appendChild(make('span', 'summary-name', TARGET_LABEL[target]));
+      /* 최근 /pulse 접속 생존 표시: 10분 안 = 초록, 30분 안 = 노랑, 그 뒤·기록 없음 = 회색 */
+      var alive = pulseOf(target);
+      var live = make('span', 'summary-live');
+      live.dataset.target = target;
+      live.dataset.state = alive.state;
+      live.title = alive.title;
+      live.setAttribute('aria-label', alive.title);
+      live.appendChild(make('i', 'live-dot'));
+      live.appendChild(make('span', 'live-text', alive.text));
+      group.appendChild(live);
       kinds.forEach(function (pair) {
         var kind = pair[0];
         var n = countsFor[kind] || 0;
@@ -638,8 +690,9 @@
     if (S.summaryLoading || S.view !== 'app') return;
     S.summaryLoading = true;
     try {
+      /* &ui=1: 화면이 스스로 부른 조회라 Worker 가 접속 기록으로 남기지 않는다. */
       var results = await Promise.all(TARGETS.map(function (target) {
-        return request('/pulse?target=' + encodeURIComponent(target))
+        return request('/pulse?target=' + encodeURIComponent(target) + '&ui=1')
           .then(function (data) { return [target, data]; })
           .catch(function () { return [target, null]; });
       }));
@@ -749,6 +802,7 @@
     S.conn = 'idle';
     S.lastSync = null;
     S.pulse = {};
+    S.agentPulse = null;
     if (S.undo) { S.undo = null; hideUndo(); }
   }
 
@@ -780,6 +834,9 @@
     try {
       var data = await request('/tasks?target=all&status=all&limit=500');
       setTasks(Array.isArray(data.tasks) ? data.tasks : []);
+      /* Worker v6 부터 /tasks 응답에 피클별 최근 접속 시각이 함께 온다.
+         아직 v5 면 항목이 없어 null 로 남고, 화면은 조용히 '—' 로 둔다. */
+      S.agentPulse = data.agent_pulse && typeof data.agent_pulse === 'object' ? data.agent_pulse : null;
       S.conn = 'online';
       S.lastSync = new Date();
       S.error = '';

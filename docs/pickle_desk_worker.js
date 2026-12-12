@@ -48,10 +48,17 @@
                                   → pending·blocked·failed·stale(30분+ 미진전) 개수,
                                     latest_task_id·pending_ids_hash·stale_ids_hash,
                                     latest_mention_id·unacked_mentions(내 마지막 글 이후 멘션 수)
+                                  · target 을 주면 그 피클의 최근 접속 시각을 KV
+                                    "pulse_seen_map" 에 적는다(생존 표시). 응답 형식은 그대로.
+                                  · 화면(desk/app.js)의 요약 바 조회는 &ui=1 을 붙여 오므로
+                                    기록에서 빠진다 — 화면을 열어 둔 것만으로 초록불이 되지 않게.
      POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
      GET    /tasks                ?target=all|blue|red|claude|cloud|ricecake
                                   &status=all|pending|running|blocked|done|failed (각 항목에 stale 표시)
-                                  &limit=1..500 (기본 200) · 최신순 { ok:true, tasks:[...] }
+                                  &limit=1..500 (기본 200) · 최신순
+                                  → { ok:true, tasks:[...], total, agent_pulse:{ blue:"ISO", ... } }
+                                    (agent_pulse = 각 피클이 마지막으로 /pulse 를 부른 시각,
+                                     없으면 키가 없다. 화면은 이걸로 초록/노랑/회색불을 그린다.)
      POST   /tasks                { target:"blue"|"red"|"claude"|"cloud"|"ricecake", task:"...", category?:"..." }
                                   → 201 { ok:true, task:{...} }
      PATCH  /tasks/:id            { status?, reply?, result? } → { ok:true, task:{...} }
@@ -94,7 +101,9 @@
    ■ 저장 방식
      KV 의 "tasks" 키에 { v:1, tasks:[...] } (최대 500개) , "chat" 키에
      { v:1, messages:[...] } (최신 100건) JSON 으로 둡니다. 넘치면 오래된 것부터
-     정리합니다. 한 사람이 쓰는 규모라 충분하고, 같은 isolate 안에서는 쓰기를
+     정리합니다. "pulse_seen_map" 키에는 각 피클이 마지막으로 /pulse 를 부른 시각을
+     { v:1, seen:{ blue:"ISO", ... } } 으로 둡니다(피클마다 5분에 한 번만 갱신).
+     한 사람이 쓰는 규모라 충분하고, 같은 isolate 안에서는 쓰기를
      직렬화해 동시 요청으로 인한 덮어쓰기를 막습니다.
      Worker 여러 개가 동시에 같은 순간에 쓸 때의 마지막 쓰기 우선은 KV의 한계입니다.
 
@@ -107,9 +116,10 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
-const VERSION = 5;
+const VERSION = 6;
 const TASKS_KEY = 'tasks';
 const CHAT_KEY = 'chat';
+const PULSE_KEY = 'pulse_seen_map';
 const STATE_VERSION = 1;
 
 const MAX_TASK = 4000;
@@ -123,6 +133,9 @@ const MAX_CHAT = 100;
 const MAX_PINNED = 10;
 /* pending·running·blocked 인데 이만큼 업데이트가 없으면 미진전(stale)으로 본다. */
 const STALE_AFTER_MS = 30 * 60 * 1000;
+/* 접속 생존 표시: 같은 피클의 /pulse 시각은 이만큼 지난 뒤에만 KV 에 다시 적는다.
+   무료 플랜 KV 쓰기 한도(하루 1,000회)를 지키기 위한 경량 쓰기 전략이다. */
+const PULSE_WRITE_MS = 5 * 60 * 1000;
 
 const STATUSES = ['pending', 'running', 'blocked', 'done', 'failed'];
 const TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
@@ -162,7 +175,7 @@ export default {
             ok: true,
             service: SERVICE,
             version: VERSION,
-            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse', 'pulse-v2', 'blocked', 'stale', 'pinned', 'supersedes'],
+            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse', 'pulse-v2', 'agent-pulse', 'blocked', 'stale', 'pinned', 'supersedes'],
             bindings: { kv: !!env.DESK_KV, pin: !!env.DESK_PIN, agentToken: !!env.AGENT_TOKEN },
           },
           200,
@@ -190,7 +203,7 @@ export default {
       }
 
       if (path === '/pulse' && (request.method === 'GET' || request.method === 'HEAD')) {
-        return await handlePulse(env, origin, allowedOrigin, url);
+        return await handlePulse(request, env, origin, allowedOrigin, url);
       }
 
       if (path === '/auth' && request.method === 'POST') {
@@ -221,12 +234,23 @@ export default {
    글이 있나"만 보도록 개수와 ID 만 돌려준다. 작업·대화의 제목·본문·발신자는
    절대 담지 않는다 — 눈금만 내주고 내용은 PIN 을 가진 쪽만 본다.            */
 
-async function handlePulse(env, origin, allowedOrigin, url) {
+async function handlePulse(request, env, origin, allowedOrigin, url) {
   if (!env.DESK_KV) throw new HttpError(500, 'kv_not_configured');
 
   /* ?target= 이 비어 있으면 담당 구분 없이 전체를 센다(/tasks 와 같은 해석). */
   const target = cleanText(url.searchParams.get('target') || '', 16);
   if (target && !TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
+
+  /* 어느 피클이 불렀는지 접속 시각으로 남긴다(화면의 생존 표시). 화면 자신의
+     조회(&ui=1)는 빼야 찬우 님이 창을 열어 둔 것만으로 모두 초록불이 되지 않는다.
+     기록이 실패해도 /pulse 응답 자체는 그대로 돌려준다. */
+  if (target && request.method === 'GET' && !isScreenPoll(url)) {
+    try {
+      await touchPulse(env, target);
+    } catch (err) {
+      console.error('pulse record failed', err && err.message ? err.message : err);
+    }
+  }
 
   const [tasks, chat] = await Promise.all([loadState(env), loadChat(env)]);
   const now = Date.now();
@@ -306,7 +330,8 @@ async function handleTasks(request, env, origin, allowedOrigin, path, url) {
 
   if (path === '/tasks') {
     if (request.method === 'GET') {
-      const state = await loadState(env);
+      /* 목록과 함께 피클별 최근 접속 시각을 실어 준다 — 화면이 추가 요청 없이 그린다. */
+      const [state, agentPulse] = await Promise.all([loadState(env), loadPulse(env)]);
       const target = url.searchParams.get('target') || 'all';
       const status = url.searchParams.get('status') || 'all';
       if (target !== 'all' && !TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
@@ -319,7 +344,10 @@ async function handleTasks(request, env, origin, allowedOrigin, path, url) {
       const limit = clampInt(url.searchParams.get('limit'), 200, 1, 500);
       const now = Date.now();
       const tasks = list.slice(0, limit).map((t) => ({ ...t, stale: isStale(t, now) }));
-      return json({ ok: true, tasks, total: list.length }, 200, origin, allowedOrigin);
+      return json(
+        { ok: true, tasks, total: list.length, agent_pulse: agentPulse },
+        200, origin, allowedOrigin,
+      );
     }
 
     if (request.method === 'POST') {
@@ -632,6 +660,56 @@ function updateChat(env, mutate) {
   });
   chatChain = run.catch(() => {});
   return run;
+}
+
+/* ── 접속 생존 표시 (pulse_seen_map) ─────────────────────────────────────
+   /pulse?target=... 를 부른 피클의 시각을 KV 한 키에 모아 둔다. 키를 피클마다
+   나누지 않아 읽기 1회로 다섯을 모두 얻고, 쓰기는 피클마다 5분에 한 번만 한다.
+   값은 { v:1, seen:{ blue:"ISO", ... } } 이며 형식이 깨지면 빈 값으로 본다. */
+
+async function loadPulse(env) {
+  const raw = await env.DESK_KV.get(PULSE_KEY);
+  if (!raw) return {};
+  try {
+    const data = JSON.parse(raw);
+    const src = data && typeof data === 'object' && data.seen && typeof data.seen === 'object'
+      ? data.seen
+      : data && typeof data === 'object' ? data : {};
+    const out = {};
+    for (const who of TARGETS) {
+      const value = src[who];
+      if (typeof value !== 'string') continue;
+      const at = Date.parse(value);
+      if (Number.isFinite(at)) out[who] = new Date(at).toISOString();
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/* 같은 isolate 안의 접속 기록 쓰기를 차례로 실행한다(서로 덮어쓰지 않게). */
+let pulseChain = Promise.resolve();
+
+function touchPulse(env, target, now) {
+  const at = Number.isFinite(now) ? now : Date.now();
+  const run = pulseChain.then(async () => {
+    const seen = await loadPulse(env);
+    const prev = Date.parse(seen[target] || '') || 0;
+    /* 최근에 적은 기록이 있으면 KV 쓰기를 건너뛴다(쓰기 한도 절약). */
+    if (at - prev < PULSE_WRITE_MS) return seen;
+    const next = { ...seen, [target]: new Date(at).toISOString() };
+    await putWithRetry(env, PULSE_KEY, JSON.stringify({ v: STATE_VERSION, seen: next }));
+    return next;
+  });
+  pulseChain = run.catch(() => {});
+  return run;
+}
+
+/* 화면이 스스로 부른 /pulse 인지 — 그러면 접속 기록에서 뺀다. */
+function isScreenPoll(url) {
+  const ui = (url.searchParams.get('ui') || '').toLowerCase();
+  return ui === '1' || ui === 'true' || ui === 'yes';
 }
 
 /* 같은 키에 짧은 시간에 여러 번 쓸 때 KV 가 잠깐 거절할 수 있어 세 번까지 다시 쓴다. */
