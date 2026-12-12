@@ -17,7 +17,8 @@
     interval: 'pickle-desk.interval.v1',
     tab: 'picklaude.tab.v1'
   };
-  var STATUS_LABEL = { pending: '대기', running: '진행 중', done: '완료', failed: '실패' };
+  var STATUS_LABEL = { pending: '대기', running: '진행 중', blocked: '막힘', done: '완료', failed: '실패' };
+  var STALE_AFTER_MS = 30 * 60 * 1000; /* 30분 넘게 업데이트 없으면 미진전 표시 */
   var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
   var TARGET_EMOJI = { blue: '🔵', red: '🔴', claude: '🟠', cloud: '☁️', ricecake: '🍡' };
   var TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
@@ -150,6 +151,7 @@
     chatState: 'idle',
     chatUnread: 0,
     chatSeenId: '',
+    chatPinned: [],
     commits: [],
     commitsLoading: false,
     commitsState: 'idle',
@@ -201,6 +203,7 @@
     el.closeSettings = $('#close-settings');
     el.dialogLogout = $('#dialog-logout');
     el.chatList = $('#chat-list');
+    el.chatPinned = $('#chat-pinned');
     el.chatEmpty = $('#chat-empty');
     el.chatCount = $('#chat-count');
     el.chatLive = $('#chat-live');
@@ -588,7 +591,7 @@
     el.connText.textContent = label;
 
     var active = 0;
-    S.tasks.forEach(function (t) { if (t.status === 'pending' || t.status === 'running') active += 1; });
+    S.tasks.forEach(function (t) { if (t.status === 'pending' || t.status === 'running' || t.status === 'blocked') active += 1; });
     var parts = [];
     if (S.lastSync && S.conn === 'online') parts.push('· ' + timeLabel(S.lastSync.toISOString()) + ' 동기화');
     if (active > 0) parts.push('· ' + active + '개 남음');
@@ -605,7 +608,7 @@
   }
 
   function counts() {
-    var byStatus = { all: S.tasks.length, pending: 0, running: 0, done: 0, failed: 0 };
+    var byStatus = { all: S.tasks.length, pending: 0, running: 0, blocked: 0, done: 0, failed: 0 };
     var byTarget = { all: S.tasks.length, blue: 0, red: 0, claude: 0, cloud: 0, ricecake: 0 };
     S.tasks.forEach(function (t) {
       if (byStatus[t.status] != null) byStatus[t.status] += 1;
@@ -705,6 +708,12 @@
     badge.appendChild(document.createTextNode(STATUS_LABEL[task.status] || task.status));
     head.appendChild(badge);
 
+    var staleAt = dateOf(task.updatedAt || task.createdAt);
+    var isStale = task.stale === true || (staleAt
+      && (task.status === 'pending' || task.status === 'running' || task.status === 'blocked')
+      && Date.now() - staleAt.getTime() > STALE_AFTER_MS);
+    if (isStale) head.appendChild(make('span', 'stale-chip', '⏰ 30분+ 미진전'));
+
     var cat = CATEGORY_LABEL[task.category] || task.category;
     if (cat) head.appendChild(make('span', 'cat', cat));
 
@@ -730,10 +739,10 @@
 
     var reply = (task.reply || '').trim();
     if (reply) {
-      var bubble = make('div', 'reply' + (task.status === 'failed' ? ' failed' : ''));
+      var bubble = make('div', 'reply' + (task.status === 'failed' ? ' failed' : task.status === 'blocked' ? ' blocked' : ''));
       appendRich(bubble, reply);
       card.appendChild(bubble);
-    } else if (task.status === 'pending' || task.status === 'running') {
+    } else if (task.status === 'pending' || task.status === 'running' || task.status === 'blocked') {
       var wait = make('div', 'reply waiting');
       var dots = make('span', 'typing');
       dots.setAttribute('aria-hidden', 'true');
@@ -741,7 +750,7 @@
       dots.appendChild(make('i'));
       dots.appendChild(make('i'));
       wait.appendChild(dots);
-      wait.appendChild(document.createTextNode(task.status === 'running' ? '작업하고 있어요' : '아직 확인하지 않았어요'));
+      wait.appendChild(document.createTextNode(task.status === 'running' ? '작업하고 있어요' : task.status === 'blocked' ? '막혀 있어요 — 확인이 필요해요' : '아직 확인하지 않았어요'));
       card.appendChild(wait);
     }
 
@@ -821,7 +830,7 @@
   }
 
   function setFilterStatus(value) {
-    S.fs = ['all', 'pending', 'running', 'done', 'failed'].indexOf(value) >= 0 ? value : 'all';
+    S.fs = ['all', 'pending', 'running', 'blocked', 'done', 'failed'].indexOf(value) >= 0 ? value : 'all';
     renderFilters();
     renderList();
   }
@@ -870,6 +879,7 @@
     }
     try {
       var data = await request('/chat?limit=100');
+      S.chatPinned = Array.isArray(data.pinned) ? data.pinned : [];
       setChat(Array.isArray(data.messages) ? data.messages : []);
       S.chatState = 'online';
     } catch (err) {
@@ -909,7 +919,30 @@
     el.chatLive.querySelector('span').textContent = m[0];
   }
 
+  function supersededByMap() {
+    var map = {};
+    S.chat.concat(S.chatPinned).forEach(function (m) {
+      if (m.supersedes_id) map[m.supersedes_id] = m.id;
+      if (m.superseded_by) map[m.id] = m.superseded_by;
+    });
+    return map;
+  }
+
+  function renderPinned() {
+    if (!el.chatPinned) return;
+    var sup = supersededByMap();
+    var pinned = S.chatPinned.filter(function (m) { return !sup[m.id]; });
+    /* 서버가 pinned 를 안 주는 구버전이면 목록 안에서 고정 글을 찾는다. */
+    if (!pinned.length) pinned = S.chat.filter(function (m) { return m.pinned && !sup[m.id]; });
+    el.chatPinned.hidden = !pinned.length;
+    el.chatPinned.textContent = '';
+    if (!pinned.length) return;
+    el.chatPinned.appendChild(make('p', 'pinned-title', '📌 고정된 규약'));
+    pinned.slice().reverse().forEach(function (m) { el.chatPinned.appendChild(buildMessage(m)); });
+  }
+
   function renderChat() {
+    renderPinned();
     el.chatCount.textContent = S.chat.length + '개';
     el.chatEmpty.hidden = S.chat.length > 0 || S.chatState === 'loading';
     el.chatList.hidden = false;
@@ -940,6 +973,21 @@
     time.dateTime = msg.createdAt || '';
     time.title = fullLabel(msg.createdAt);
     head.appendChild(time);
+
+    var sup = supersededByMap();
+    if (msg.pinned && !sup[msg.id]) head.appendChild(make('span', 'msg-badge pinned', '📌 고정'));
+    if (msg.supersedes_id) head.appendChild(make('span', 'msg-badge correction', '정정 글'));
+    if (sup[msg.id]) {
+      row.classList.add('superseded');
+      head.appendChild(make('span', 'msg-badge old', '구버전 — 정정됨'));
+    }
+    var pin = make('button', 'msg-pin' + (msg.pinned ? ' on' : ''));
+    pin.type = 'button';
+    pin.dataset.action = 'pin-chat';
+    pin.setAttribute('aria-label', msg.pinned ? '고정 해제' : '이 글 고정');
+    pin.title = msg.pinned ? '고정 해제' : '고정';
+    pin.textContent = '📌';
+    head.appendChild(pin);
 
     var del = make('button', 'msg-del');
     del.type = 'button';
@@ -1036,8 +1084,30 @@
       }
     }
     S.chat = S.chat.filter(function (m) { return m.id !== id; });
+    S.chatPinned = S.chatPinned.filter(function (m) { return m.id !== id; });
     renderChat();
     toast('지웠어요');
+  }
+
+  async function togglePinChat(id) {
+    var msg = S.chat.concat(S.chatPinned).filter(function (m) { return m.id === id; })[0];
+    if (!msg) return;
+    try {
+      var data = await request('/chat/' + encodeURIComponent(id), {
+        method: 'PATCH', body: { pinned: !msg.pinned }
+      });
+      var next = data.message || msg;
+      S.chat = S.chat.map(function (m) { return m.id === id ? Object.assign({}, m, next) : m; });
+      S.chatPinned = next.pinned
+        ? S.chatPinned.filter(function (m) { return m.id !== id; }).concat([next])
+        : S.chatPinned.filter(function (m) { return m.id !== id; });
+      renderChat();
+      toast(next.pinned ? '고정했어요' : '고정을 풀었어요');
+    } catch (err) {
+      if (err.status === 401) { requireReauth(); return; }
+      toast(err.code === 'too_many_pinned' ? '고정은 최대 10개까지예요.'
+        : '고정하지 못했어요. Worker 재배포(v5)가 됐는지 확인해 주세요.', true);
+    }
   }
 
   function toggleGuide() {
@@ -1418,13 +1488,21 @@
     });
     el.chatForm.addEventListener('submit', sendChat);
     el.toggleGuide.addEventListener('click', toggleGuide);
-    el.chatList.addEventListener('click', function (e) {
+    function chatClick(e) {
+      var pinBtn = e.target.closest('[data-action="pin-chat"]');
+      if (pinBtn) {
+        var pinMsg = pinBtn.closest('.msg');
+        if (pinMsg) togglePinChat(pinMsg.dataset.id);
+        return;
+      }
       var del = e.target.closest('[data-action="delete-chat"]');
       if (del) {
         var msg = del.closest('.msg');
         if (msg) deleteChat(msg.dataset.id);
       }
-    });
+    }
+    el.chatList.addEventListener('click', chatClick);
+    if (el.chatPinned) el.chatPinned.addEventListener('click', chatClick);
 
     /* 커밋 로그 */
     el.commitsRefresh.addEventListener('click', loadCommits);

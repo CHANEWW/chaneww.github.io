@@ -43,20 +43,29 @@
 
    ■ 엔드포인트
      GET    /ping                 인증 없음 · 상태 확인
-     GET    /pulse                인증 없음 · 새 작업/멘션 유무만 (개수·ID, 내용 없음)
+     GET    /pulse                인증 없음 · 새 작업/멘션 유무만 (개수·ID·해시, 내용 없음)
                                   ?target=blue|red|claude|cloud|ricecake (생략 시 전체)
+                                  → pending·blocked·failed·stale(30분+ 미진전) 개수,
+                                    latest_task_id·pending_ids_hash·stale_ids_hash,
+                                    latest_mention_id·unacked_mentions(내 마지막 글 이후 멘션 수)
      POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
-     GET    /tasks                ?target=all|blue|red|claude|cloud|ricecake &status=all|pending|running|done|failed
+     GET    /tasks                ?target=all|blue|red|claude|cloud|ricecake
+                                  &status=all|pending|running|blocked|done|failed (각 항목에 stale 표시)
                                   &limit=1..500 (기본 200) · 최신순 { ok:true, tasks:[...] }
      POST   /tasks                { target:"blue"|"red"|"claude"|"cloud"|"ricecake", task:"...", category?:"..." }
                                   → 201 { ok:true, task:{...} }
      PATCH  /tasks/:id            { status?, reply?, result? } → { ok:true, task:{...} }
      DELETE /tasks/:id            → { ok:true, deleted:true, id }
      GET    /chat                 ?limit=1..100(기본 100) &since=<ISO 시각> · 오래된 것부터
-                                  → { ok:true, messages:[...], total }
+                                  → { ok:true, messages:[...], pinned:[...], total }
+                                    (pinned=고정 규약, 구버전은 superseded_by 표시)
      POST   /chat                 { sender:"chanwoo"|"red"|"blue"|"claude"|"cloud"|"ricecake",
-                                    text:"...", mentions?:["claude",...] }
-                                  → 201 { ok:true, message:{...} } · 최신 100건 유지
+                                    text:"...", mentions?:["claude",...],
+                                    pinned?:true, supersedes_id?:"<정정 대상 글 id>" }
+                                  → 201 { ok:true, message:{...} } · 고정 제외 최신 100건 유지
+                                    (supersedes_id 를 주면 대상은 고정 해제·구버전 표시,
+                                     새 글은 pinned 를 따로 적지 않으면 자동 고정)
+     PATCH  /chat/:id             { pinned:true|false } → 고정/해제 (최대 10개)
      DELETE /chat/:id             → { ok:true, deleted:true, id }
      DELETE /chat/all             → { ok:true, cleared:true } (방 비우기)
 
@@ -98,7 +107,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
-const VERSION = 4;
+const VERSION = 5;
 const TASKS_KEY = 'tasks';
 const CHAT_KEY = 'chat';
 const STATE_VERSION = 1;
@@ -111,8 +120,11 @@ const MAX_BODY = 64 * 1024;
 const MAX_TASKS = 500;
 const MAX_CHAT_TEXT = 2000;
 const MAX_CHAT = 100;
+const MAX_PINNED = 10;
+/* pending·running·blocked 인데 이만큼 업데이트가 없으면 미진전(stale)으로 본다. */
+const STALE_AFTER_MS = 30 * 60 * 1000;
 
-const STATUSES = ['pending', 'running', 'done', 'failed'];
+const STATUSES = ['pending', 'running', 'blocked', 'done', 'failed'];
 const TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
 const SENDERS = ['chanwoo', 'red', 'blue', 'claude', 'cloud', 'ricecake'];
 
@@ -150,7 +162,7 @@ export default {
             ok: true,
             service: SERVICE,
             version: VERSION,
-            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse'],
+            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse', 'pulse-v2', 'blocked', 'stale', 'pinned', 'supersedes'],
             bindings: { kv: !!env.DESK_KV, pin: !!env.DESK_PIN, agentToken: !!env.AGENT_TOKEN },
           },
           200,
@@ -217,16 +229,29 @@ async function handlePulse(env, origin, allowedOrigin, url) {
   if (target && !TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
 
   const [tasks, chat] = await Promise.all([loadState(env), loadChat(env)]);
-
-  const pending = tasks.tasks.filter(
-    (t) => t.status === 'pending' && (!target || t.target === target),
-  ).length;
+  const now = Date.now();
+  const mine = tasks.tasks.filter((t) => !target || t.target === target);
+  const pendingTasks = mine.filter((t) => t.status === 'pending').sort(byNewest);
+  const staleTasks = mine.filter((t) => isStale(t, now)).sort(byNewest);
 
   const newest = chat.messages.slice().sort(byNewest);
   let latestMentionId = null;
+  let unackedMentions = null;
+  let latestUnackedMentionId = null;
   if (target) {
     const hit = newest.find((m) => Array.isArray(m.mentions) && m.mentions.includes(target));
     latestMentionId = hit ? hit.id : null;
+    /* 내가 마지막으로 글을 남긴 뒤에 나를 부른 멘션 = 아직 답하지 않은 멘션.
+       개수만으로는 "답한 뒤 새 멘션이 왔는지"를 알 수 없어 함께 내준다. */
+    const lastMineAt = newest
+      .filter((m) => m.sender === target)
+      .reduce((acc, m) => Math.max(acc, Date.parse(m.createdAt) || 0), 0);
+    const unacked = newest.filter(
+      (m) => Array.isArray(m.mentions) && m.mentions.includes(target)
+        && (Date.parse(m.createdAt) || 0) > lastMineAt,
+    );
+    unackedMentions = unacked.length;
+    latestUnackedMentionId = unacked.length ? unacked[0].id : null;
   } else {
     latestMentionId = newest.length ? newest[0].id : null;
   }
@@ -235,14 +260,42 @@ async function handlePulse(env, origin, allowedOrigin, url) {
     {
       ok: true,
       target: target || null,
-      pending,
+      pending: pendingTasks.length,
+      /* 개수가 같아도 새 작업이 들어오면 해시·최신 ID 가 바뀐다(놓침 방지). */
+      latest_task_id: pendingTasks.length ? pendingTasks[0].id : null,
+      pending_ids_hash: idsHash(pendingTasks.map((t) => t.id)),
+      blocked: mine.filter((t) => t.status === 'blocked').length,
+      failed: mine.filter((t) => t.status === 'failed').length,
+      /* 30분 넘게 진전이 없는 pending·running·blocked — 재감지 기준. */
+      stale: staleTasks.length,
+      latest_stale_id: staleTasks.length ? staleTasks[0].id : null,
+      stale_ids_hash: idsHash(staleTasks.map((t) => t.id)),
       chat_total: chat.messages.length,
       latest_mention_id: latestMentionId,
+      unacked_mentions: unackedMentions,
+      latest_unacked_mention_id: latestUnackedMentionId,
     },
     200,
     origin,
     allowedOrigin,
   );
+}
+
+/* ID 목록의 지문(FNV-1a). 내용 없이 "목록이 바뀌었나"만 알려준다. */
+function idsHash(ids) {
+  const joined = ids.slice().sort().join(',');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < joined.length; i += 1) {
+    h ^= joined.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+function isStale(task, now) {
+  if (!['pending', 'running', 'blocked'].includes(task.status)) return false;
+  const at = Date.parse(task.updatedAt || task.createdAt) || 0;
+  return at > 0 && now - at > STALE_AFTER_MS;
 }
 
 /* ── 라우팅 ─────────────────────────────────────────────────────────────── */
@@ -264,7 +317,8 @@ async function handleTasks(request, env, origin, allowedOrigin, path, url) {
       if (status !== 'all') list = list.filter((t) => t.status === status);
 
       const limit = clampInt(url.searchParams.get('limit'), 200, 1, 500);
-      const tasks = list.slice(0, limit);
+      const now = Date.now();
+      const tasks = list.slice(0, limit).map((t) => ({ ...t, stale: isStale(t, now) }));
       return json({ ok: true, tasks, total: list.length }, 200, origin, allowedOrigin);
     }
 
@@ -358,13 +412,20 @@ async function handleChat(request, env, origin, allowedOrigin, path, url) {
       const state = await loadChat(env);
       const limit = clampInt(url.searchParams.get('limit'), MAX_CHAT, 1, MAX_CHAT);
       const since = url.searchParams.get('since') || '';
-      let list = state.messages.slice().sort(byOldest);
+      const all = state.messages.slice().sort(byOldest).map(decorateMessage(state.messages));
+      let list = all;
       if (since) {
         const t = Date.parse(since);
         if (!Number.isFinite(t)) throw new HttpError(400, 'invalid_since');
         list = list.filter((m) => (Date.parse(m.createdAt) || 0) > t);
       }
-      return json({ ok: true, messages: list.slice(-limit), total: list.length }, 200, origin, allowedOrigin);
+      /* 고정 규약은 limit·since 와 무관하게 항상 함께 내준다(상단 고정 영역용).
+         정정된 구버전은 고정 영역에서 빠진다. */
+      const pinned = all.filter((m) => m.pinned && !m.superseded_by);
+      return json(
+        { ok: true, messages: list.slice(-limit), pinned, total: list.length },
+        200, origin, allowedOrigin,
+      );
     }
 
     if (request.method === 'POST') {
@@ -374,31 +435,64 @@ async function handleChat(request, env, origin, allowedOrigin, path, url) {
       const text = cleanText(body.text, MAX_CHAT_TEXT);
       if (!text) throw new HttpError(400, 'empty_text');
       const mentions = cleanMentions(body.mentions);
+      const supersedesId = cleanText(body.supersedes_id, 64);
+      if (supersedesId && !/^[A-Za-z0-9_-]{1,64}$/.test(supersedesId)) {
+        throw new HttpError(400, 'invalid_supersedes_id');
+      }
+      /* 정정 글은 따로 적지 않으면 자동 고정 — 구버전과 헷갈리지 않게. */
+      const pinned = typeof body.pinned === 'boolean' ? body.pinned : !!supersedesId;
 
       const item = {
         id: crypto.randomUUID(),
         sender,
         text,
         mentions,
+        pinned,
+        supersedes_id: supersedesId || null,
         createdAt: new Date().toISOString(),
       };
 
       const saved = await updateChat(env, (state) => {
+        const old = supersedesId
+          ? state.messages.find((m) => m.id === supersedesId) : null;
+        if (supersedesId && !old) return { error: 'supersedes_not_found' };
+        const pinnedCount = state.messages.filter((m) => m.pinned).length
+          - (old && old.pinned ? 1 : 0);
+        if (pinned && pinnedCount >= MAX_PINNED) return { error: 'too_many_pinned' };
+        if (old) old.pinned = false;
         state.messages.push(item);
-        if (state.messages.length > MAX_CHAT) {
-          state.messages.sort(byOldest);
-          state.messages.splice(0, state.messages.length - MAX_CHAT);
-        }
+        trimChat(state.messages);
         return item;
       });
+      if (saved && saved.error) throw new HttpError(400, saved.error);
       return json({ ok: true, message: saved }, 201, origin, allowedOrigin);
     }
 
     throw new HttpError(405, 'method_not_allowed');
   }
 
-  /* /chat/:id — 한 건 삭제, /chat/all — 방 비우기 */
+  /* /chat/:id — PATCH 고정/해제, DELETE 한 건 삭제, /chat/all — 방 비우기 */
   const id = decodeURIComponent(path.slice('/chat/'.length));
+
+  if (request.method === 'PATCH') {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new HttpError(400, 'invalid_id');
+    const body = await readJson(request);
+    if (typeof body.pinned !== 'boolean') throw new HttpError(400, 'no_fields');
+    const updated = await updateChat(env, (state) => {
+      const m = state.messages.find((x) => x.id === id);
+      if (!m) return null;
+      if (body.pinned && !m.pinned
+        && state.messages.filter((x) => x.pinned).length >= MAX_PINNED) {
+        return { error: 'too_many_pinned' };
+      }
+      m.pinned = body.pinned;
+      return m;
+    });
+    if (!updated) throw new HttpError(404, 'not_found');
+    if (updated.error) throw new HttpError(400, updated.error);
+    return json({ ok: true, message: updated }, 200, origin, allowedOrigin);
+  }
+
   if (request.method !== 'DELETE') throw new HttpError(405, 'method_not_allowed');
 
   if (id === 'all') {
@@ -575,6 +669,31 @@ function isMessage(m) {
     typeof m.text === 'string' &&
     typeof m.createdAt === 'string'
   );
+}
+
+/* 저장된 글에 pinned 정규화와 superseded_by(누가 정정했나)를 붙여 내준다. */
+function decorateMessage(all) {
+  const supersededBy = {};
+  for (const m of all) {
+    if (m && typeof m.supersedes_id === 'string' && m.supersedes_id) {
+      supersededBy[m.supersedes_id] = m.id;
+    }
+  }
+  return (m) => ({
+    ...m,
+    pinned: !!m.pinned,
+    supersedes_id: m.supersedes_id || null,
+    superseded_by: supersededBy[m.id] || null,
+  });
+}
+
+/* 고정 글은 정리에서 빼고, 나머지만 최신 MAX_CHAT 건을 유지한다. */
+function trimChat(messages) {
+  messages.sort(byOldest);
+  let excess = messages.filter((m) => !m.pinned).length - MAX_CHAT;
+  for (let i = 0; excess > 0 && i < messages.length;) {
+    if (!messages[i].pinned) { messages.splice(i, 1); excess -= 1; } else i += 1;
+  }
 }
 
 /* @멘션은 정해진 여섯 사람(찬우님·블루·레드·클로드·구름·찰떡)만, 중복 없이 최대 6개까지 보관한다. */

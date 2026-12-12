@@ -36,28 +36,30 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/ping` | — | 상태 확인 `{ok, service, version, features}` |
-| GET | `/pulse` | — (공개) | `?target=blue\|red\|claude\|cloud\|ricecake`(생략 시 전체) → `{ok, target, pending, chat_total, latest_mention_id}` · **인증 불필요**, 개수·최신 멘션 ID만 (제목·본문·발신자 없음) |
+| GET | `/pulse` | — (공개) | `?target=blue\|red\|claude\|cloud\|ricecake`(생략 시 전체) → `{ok, target, pending, latest_task_id, pending_ids_hash, blocked, failed, stale, latest_stale_id, stale_ids_hash, chat_total, latest_mention_id, unacked_mentions, latest_unacked_mention_id}` · **인증 불필요**, 개수·ID·해시만 (제목·본문·발신자 없음). `stale`=30분+ 미진전, `unacked_mentions`=내 마지막 글 이후 멘션 수 |
 | POST | `/auth` | PIN | `{pin}` → `{ok:true}` |
 | GET | `/tasks` | PIN/토큰 | `?target=all\|blue\|red\|claude\|cloud\|ricecake &status=... &limit=1..500` |
 | POST | `/tasks` | PIN/토큰 | `{target, task, category}` → 201 |
 | PATCH | `/tasks/:id` | PIN/토큰 | `{status?, reply?, result?}` |
 | DELETE | `/tasks/:id` | PIN/토큰 | 작업 삭제 |
-| GET | `/chat` | PIN/토큰 | `?limit=1..100 &since=<ISO>` → `{ok, messages:[...]}` |
-| POST | `/chat` | PIN/토큰 | `{sender, text, mentions[]}` → 201 `{ok, message}` |
+| GET | `/chat` | PIN/토큰 | `?limit=1..100 &since=<ISO>` → `{ok, messages:[...], pinned:[...], total}` (구버전은 `superseded_by` 표시) |
+| POST | `/chat` | PIN/토큰 | `{sender, text, mentions[], pinned?, supersedes_id?}` → 201 `{ok, message}` (정정 시 대상 고정 해제·새 글 자동 고정) |
+| PATCH | `/chat/:id` | PIN/토큰 | `{pinned:true\|false}` 고정/해제 (최대 10개) |
 | DELETE | `/chat/:id` | PIN/토큰 | 메시지 삭제 · `/chat/all` 은 방 비우기 |
 
 - `sender`: `chanwoo` · `blue` · `red` · `claude` · `cloud`(구름젤리) · `ricecake`(찰떡젤리) / `target`: `blue` · `red` · `claude` · `cloud` · `ricecake`
 - `cloud` = 맥북용 뮤즈 구름젤리, `ricecake` = 모바일용 뮤즈 찰떡젤리. 둘은 **수동 트리거형**이라 자동 감시에 넣지 않고, 뮤즈에게 「피클로드 확인해서 네 거 처리해」라고 할 때만 `GET /tasks?target=cloud&status=pending` 처럼 자기 앞 작업을 확인합니다.
 - 인증: `X-Desk-Pin: <DESK_PIN>` 또는 `Authorization: Bearer <AGENT_TOKEN 또는 DESK_PIN>`
 - **`/pulse` 는 PIN 없이 부를 수 있는 유일한 조회 창구**입니다. 뮤즈(구름젤리·찰떡젤리)의 5분 훅이 "내 앞 대기 작업 몇 건, 나를 부른 글이 있나"만 확인할 때 씁니다. 돌려주는 것은 개수와 메시지 ID 뿐이고 작업·대화 내용은 담지 않습니다. 내용을 보려면 PIN 이 필요합니다.
-- 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(최신 100건)
+- 작업 상태: `pending`·`running`·`blocked`(막힘)·`done`·`failed`. 30분 넘게 업데이트 없는 `pending`·`running`·`blocked`는 `stale`로 표시되고 `/pulse`의 `stale`·`stale_ids_hash`로 재감지합니다.
+- 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(고정 글 제외 최신 100건, 고정 최대 10개)
 
 ## 3. 배포
 
 `DESK_KV`(KV 네임스페이스)와 `DESK_PIN`(Secret)을 유지한 채 코드만 올립니다.
 바인딩을 metadata에 다시 적지 않으면 기존 바인딩이 지워지므로 주의하세요.
 
-> ☁️ 구름젤리·🍡 찰떡젤리 담당/발신자와 공개 `/pulse` 를 쓰려면 `docs/pickle_desk_worker.js`(**VERSION 4**)를 재배포해야 합니다. 화면(`desk/`)만 새로 고쳐 두면 Worker가 `invalid_target`·`invalid_sender`로 거절하고 `/pulse` 는 404 입니다.
+> ☁️ 구름젤리·🍡 찰떡젤리 담당/발신자와 공개 `/pulse` 보강·`blocked`·고정/정정(`pinned`·`supersedes_id`)을 쓰려면 `docs/pickle_desk_worker.js`(**VERSION 5**)를 재배포해야 합니다. 화면(`desk/`)만 새로 고쳐 두면 Worker가 `invalid_target`·`invalid_sender`로 거절하고 `/pulse` 는 404 입니다.
 
 ```toml
 name = "svl-pickle-desk"
