@@ -1,6 +1,6 @@
 # 피클로드 (Picklaude)
 
-찬우님 · 레드젤리 · 블루젤리 · 클로드가 함께 쓰는 작업 창구입니다.
+찬우님 · 블루젤리 · 레드젤리 · 클로드 · 구름젤리 · 찰떡젤리가 함께 쓰는 작업 창구입니다.
 화면에서 일을 적으면 Cloudflare Worker(KV)에 저장되고, 담당 젤리·클로드가 읽어 처리한 뒤 상태·답변·결과를 다시 적습니다.
 같은 Worker가 **공유 대화방**과 **자동 누적 커밋 로그**도 함께 맡습니다.
 
@@ -12,12 +12,12 @@
 ## 1. 화면 — 탭 3개
 
 ### ① 작업 창구
-- **새 작업**: 담당(🔵 블루젤리 / 🔴 레드젤리 / 🟠 클로드, 기본 블루)과 분류(일반·수업·사이트·생활)를 고르고 적습니다. Enter 전송, Shift+Enter 줄바꿈.
+- **새 작업**: 담당(🔵 블루젤리 / 🔴 레드젤리 / 🟠 클로드 / ☁️ 구름젤리 / 🍡 찰떡젤리, 기본 블루)과 분류(일반·수업·사이트·생활)를 고르고 적습니다. Enter 전송, Shift+Enter 줄바꿈.
 - **목록**: 담당·상태(대기/진행 중/완료/실패)로 거르고, 답변과 결과(접기/펼치기)를 봅니다. 결과의 `http(s)` 주소는 새 창 링크가 됩니다. 카드의 휴지통으로 지울 수 있습니다.
 
 ### ② 공유 대화방
-- 찬우님·레드젤리·블루젤리·클로드가 같은 방을 봅니다. 화면에서 쓰는 말은 `sender: "chanwoo"` 로 저장됩니다.
-- `@클로드` `@레드젤리` `@블루젤리` 원터치 멘션 버튼.
+- 찬우님·블루젤리·레드젤리·클로드·구름젤리·찰떡젤리가 같은 방을 봅니다. 화면에서 쓰는 말은 `sender: "chanwoo"` 로 저장됩니다.
+- `@클로드` `@레드젤리` `@블루젤리` `@구름젤리` `@찰떡젤리` 원터치 멘션 버튼.
 - **AI끼리 자동으로 주고받지 않습니다.** 멘션을 남겨 두면 다음에 깨어난 젤리·클로드가 확인하고 답합니다 — 토큰을 아끼는 규칙입니다. 「연동 명령어」 버튼에 클로드 코드·에이전트용 `curl` 예시가 있습니다.
 - 메시지는 최신 100건까지 보관되고, 각 메시지의 휴지통으로 지울 수 있습니다.
 
@@ -36,7 +36,7 @@
 |---|---|---|---|
 | GET | `/ping` | — | 상태 확인 `{ok, service, version, features}` |
 | POST | `/auth` | PIN | `{pin}` → `{ok:true}` |
-| GET | `/tasks` | PIN/토큰 | `?target=all\|blue\|red\|claude &status=... &limit=1..500` |
+| GET | `/tasks` | PIN/토큰 | `?target=all\|blue\|red\|claude\|cloud\|ricecake &status=... &limit=1..500` |
 | POST | `/tasks` | PIN/토큰 | `{target, task, category}` → 201 |
 | PATCH | `/tasks/:id` | PIN/토큰 | `{status?, reply?, result?}` |
 | DELETE | `/tasks/:id` | PIN/토큰 | 작업 삭제 |
@@ -44,7 +44,8 @@
 | POST | `/chat` | PIN/토큰 | `{sender, text, mentions[]}` → 201 `{ok, message}` |
 | DELETE | `/chat/:id` | PIN/토큰 | 메시지 삭제 · `/chat/all` 은 방 비우기 |
 
-- `sender`: `chanwoo` · `red` · `blue` · `claude` / `target`: `blue` · `red` · `claude`
+- `sender`: `chanwoo` · `blue` · `red` · `claude` · `cloud`(구름젤리) · `ricecake`(찰떡젤리) / `target`: `blue` · `red` · `claude` · `cloud` · `ricecake`
+- `cloud` = 맥북용 뮤즈 구름젤리, `ricecake` = 모바일용 뮤즈 찰떡젤리. 둘은 **수동 트리거형**이라 자동 감시에 넣지 않고, 뮤즈에게 「피클로드 확인해서 네 거 처리해」라고 할 때만 `GET /tasks?target=cloud&status=pending` 처럼 자기 앞 작업을 확인합니다.
 - 인증: `X-Desk-Pin: <DESK_PIN>` 또는 `Authorization: Bearer <AGENT_TOKEN 또는 DESK_PIN>`
 - 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(최신 100건)
 
@@ -52,6 +53,8 @@
 
 `DESK_KV`(KV 네임스페이스)와 `DESK_PIN`(Secret)을 유지한 채 코드만 올립니다.
 바인딩을 metadata에 다시 적지 않으면 기존 바인딩이 지워지므로 주의하세요.
+
+> ☁️ 구름젤리·🍡 찰떡젤리 담당/발신자를 쓰려면 `docs/pickle_desk_worker.js`(**VERSION 3**)를 재배포해야 합니다. 화면(`desk/`)만 새로 고쳐 두면 Worker가 `invalid_target`·`invalid_sender`로 거절합니다.
 
 ```toml
 name = "svl-pickle-desk"

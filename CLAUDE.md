@@ -8,7 +8,7 @@
 ## 0. 작업 시작 전 필수 동기화 (피클로드 규약)
 
 > **피클로드(Picklaude)** = 작업 창구 `https://chaneww.github.io/desk/`(예전 주소 그대로) + **공유 대화방** + **자동 커밋 로그**.
-> 서버는 Cloudflare Worker `https://svl-pickle-desk.lovesyat.workers.dev` 하나이고, 클로드·블루젤리·레드젤리가 같은 저장소를 고칩니다.
+> 서버는 Cloudflare Worker `https://svl-pickle-desk.lovesyat.workers.dev` 하나이고, 클로드·블루젤리·레드젤리·구름젤리·찰떡젤리가 같은 저장소를 고칩니다.
 
 클로드(클로드 코드 포함)·피클은 **작업을 시작하기 전에 아래 세 가지를 반드시** 합니다.
 
@@ -21,7 +21,8 @@
 
 2. **`WORKLOG.md` 최근 내역과 피클로드의 대기 작업·공유 대화방을 확인합니다.**
    - `WORKLOG.md` — `main` 푸시마다 Actions 가 커밋 해시·시각(KST)·작성자·메시지·변경 파일을 자동 누적합니다(최신 60건). 최근 몇 건만 읽어도 지금 무엇이 바뀌는 중인지 보입니다.
-   - **대기 작업**: `GET /tasks?target=<blue|red|claude>&status=pending`
+   - **대기 작업**: `GET /tasks?target=<blue|red|claude|cloud|ricecake>&status=pending`
+   - `cloud` = 맥북용 뮤즈 **구름젤리**, `ricecake` = 모바일용 뮤즈 **찰떡젤리**(둘 다 수동 트리거형 — 부를 때만 자기 작업을 확인).
    - **공유 대화방**: `GET /chat?limit=30` — `@클로드` 처럼 나를 부른 말이 있으면 답합니다.
    - 인증 헤더: `X-Desk-Pin: $DESK_PIN` 또는 `Authorization: Bearer $AGENT_TOKEN`
    ```bash
@@ -748,7 +749,7 @@ min     = 기존 min 그대로           (390 모바일은 min이 잡혀 기존�
 
 ## 6. 협업 및 검증 체크리스트
 
-- 현재 `CHANEWW/chaneww.github.io`는 **찬우님(직접/Claude Code)** 과 **피클(레드젤리 · 블루젤리)** 이 함께 수정합니다.
+- 현재 `CHANEWW/chaneww.github.io`는 **찬우님(직접/Claude Code)** 과 **피클(블루젤리 · 레드젤리 · 구름젤리 · 찰떡젤리)** 이 함께 수정합니다.
 - 여러 파일을 한 번에 고치기 전에 **기준 파일 1개에서 레이아웃·폰트를 먼저 확정**한 뒤 확장하세요.
 - 수정 후 반드시 확인:
   1. `SeoulNamsanM.woff` 외 404 나는 폰트 URL이 없는가?

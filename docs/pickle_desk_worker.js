@@ -1,7 +1,7 @@
 /* ============================================================================
    Science Virtual LAB — 「피클로드 (Picklaude)」 Worker (svl-pickle-desk)
    ----------------------------------------------------------------------------
-   운영자 · 블루젤리 · 레드젤리 · 클로드가 함께 쓰는 작업 창구
+   운영자 · 블루젤리 · 레드젤리 · 클로드 · 구름젤리 · 찰떡젤리가 함께 쓰는 작업 창구
    (chaneww.github.io/desk/)의 서버입니다. 화면이 적은 작업과 공유 대화방 글을
    KV에 저장하고, 각 피클·클로드(에이전트)가 HTTP로 읽어 처리한 뒤 다시 적습니다.
 
@@ -44,15 +44,15 @@
    ■ 엔드포인트
      GET    /ping                 인증 없음 · 상태 확인
      POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
-     GET    /tasks                ?target=all|blue|red|claude &status=all|pending|running|done|failed
+     GET    /tasks                ?target=all|blue|red|claude|cloud|ricecake &status=all|pending|running|done|failed
                                   &limit=1..500 (기본 200) · 최신순 { ok:true, tasks:[...] }
-     POST   /tasks                { target:"blue"|"red"|"claude", task:"...", category?:"..." }
+     POST   /tasks                { target:"blue"|"red"|"claude"|"cloud"|"ricecake", task:"...", category?:"..." }
                                   → 201 { ok:true, task:{...} }
      PATCH  /tasks/:id            { status?, reply?, result? } → { ok:true, task:{...} }
      DELETE /tasks/:id            → { ok:true, deleted:true, id }
      GET    /chat                 ?limit=1..100(기본 100) &since=<ISO 시각> · 오래된 것부터
                                   → { ok:true, messages:[...], total }
-     POST   /chat                 { sender:"chanwoo"|"red"|"blue"|"claude",
+     POST   /chat                 { sender:"chanwoo"|"red"|"blue"|"claude"|"cloud"|"ricecake",
                                     text:"...", mentions?:["claude",...] }
                                   → 201 { ok:true, message:{...} } · 최신 100건 유지
      DELETE /chat/:id             → { ok:true, deleted:true, id }
@@ -96,7 +96,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
-const VERSION = 2;
+const VERSION = 3;
 const TASKS_KEY = 'tasks';
 const CHAT_KEY = 'chat';
 const STATE_VERSION = 1;
@@ -111,8 +111,8 @@ const MAX_CHAT_TEXT = 2000;
 const MAX_CHAT = 100;
 
 const STATUSES = ['pending', 'running', 'done', 'failed'];
-const TARGETS = ['blue', 'red', 'claude'];
-const SENDERS = ['chanwoo', 'red', 'blue', 'claude'];
+const TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
+const SENDERS = ['chanwoo', 'red', 'blue', 'claude', 'cloud', 'ricecake'];
 
 const AUTH_WINDOW_MS = 10 * 60 * 1000;
 const AUTH_MAX_FAILS = 20;
@@ -148,7 +148,7 @@ export default {
             ok: true,
             service: SERVICE,
             version: VERSION,
-            features: ['tasks', 'chat', 'claude-target'],
+            features: ['tasks', 'chat', 'claude-target', 'muse-targets'],
             bindings: { kv: !!env.DESK_KV, pin: !!env.DESK_PIN, agentToken: !!env.AGENT_TOKEN },
           },
           200,
@@ -530,7 +530,7 @@ function isMessage(m) {
   );
 }
 
-/* @멘션은 정해진 네 사람만, 중복 없이 최대 4개까지 보관한다. */
+/* @멘션은 정해진 여섯 사람(찬우님·블루·레드·클로드·구름·찰떡)만, 중복 없이 최대 6개까지 보관한다. */
 function cleanMentions(value) {
   if (!Array.isArray(value)) return [];
   const out = [];

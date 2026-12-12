@@ -18,12 +18,13 @@
     tab: 'picklaude.tab.v1'
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', done: '완료', failed: '실패' };
-  var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드' };
-  var TARGET_EMOJI = { blue: '🔵', red: '🔴', claude: '🟠' };
-  var TARGETS = ['blue', 'red', 'claude'];
-  var SENDER_LABEL = { chanwoo: '찬우님', red: '레드젤리', blue: '블루젤리', claude: '클로드' };
-  var SENDER_AVATAR = { chanwoo: '찬', red: '🔴', blue: '🔵', claude: '✳' };
-  var MENTION_LABEL = { chanwoo: '@찬우님', red: '@레드젤리', blue: '@블루젤리', claude: '@클로드' };
+  var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
+  var TARGET_EMOJI = { blue: '🔵', red: '🔴', claude: '🟠', cloud: '☁️', ricecake: '🍡' };
+  var TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
+  var SENDER_LABEL = { chanwoo: '찬우님', red: '레드젤리', blue: '블루젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
+  var SENDER_AVATAR = { chanwoo: '찬', red: '🔴', blue: '🔵', claude: '✳', cloud: '☁️', ricecake: '🍡' };
+  var MENTION_LABEL = { chanwoo: '@찬우님', red: '@레드젤리', blue: '@블루젤리', claude: '@클로드', cloud: '@구름젤리', ricecake: '@찰떡젤리' };
+  var NAME_TO_ID = { '찬우님': 'chanwoo', '레드젤리': 'red', '블루젤리': 'blue', '클로드': 'claude', '구름젤리': 'cloud', '찰떡젤리': 'ricecake' };
   var CATEGORY_LABEL = {
     general: '일반', class: '수업', site: '사이트', life: '생활',
     task: '작업', briefing: '브리핑', idea: '아이디어', quick_action: '퀵 액션'
@@ -31,7 +32,7 @@
   var CATEGORIES = ['general', 'class', 'site', 'life'];
   var TABS = ['work', 'chat', 'commits'];
   var URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
-  var MENTION_RE = /@(클로드|레드젤리|블루젤리|찬우님)/g;
+  var MENTION_RE = /@(클로드|레드젤리|블루젤리|구름젤리|찰떡젤리|찬우님)/g;
 
   /* ── 작은 도구 ─────────────────────────────────────────── */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -99,7 +100,7 @@
   /* 안전한 글자 붙이기: http(s) 주소만 <a>, @멘션만 강조하고 나머지는 글자 그대로. */
   function appendRich(parent, text) {
     var s = text == null ? '' : String(text);
-    var re = /https?:\/\/[^\s<>"')\]]+|@(클로드|레드젤리|블루젤리|찬우님)/g;
+    var re = /https?:\/\/[^\s<>"')\]]+|@(클로드|레드젤리|블루젤리|구름젤리|찰떡젤리|찬우님)/g;
     var last = 0;
     var m;
     while ((m = re.exec(s)) !== null) {
@@ -603,7 +604,7 @@
 
   function counts() {
     var byStatus = { all: S.tasks.length, pending: 0, running: 0, done: 0, failed: 0 };
-    var byTarget = { all: S.tasks.length, blue: 0, red: 0, claude: 0 };
+    var byTarget = { all: S.tasks.length, blue: 0, red: 0, claude: 0, cloud: 0, ricecake: 0 };
     S.tasks.forEach(function (t) {
       if (byStatus[t.status] != null) byStatus[t.status] += 1;
       if (byTarget[t.target] != null) byTarget[t.target] += 1;
@@ -974,7 +975,7 @@
     MENTION_RE.lastIndex = 0;
     var m;
     while ((m = MENTION_RE.exec(text)) !== null) {
-      var who = m[1] === '클로드' ? 'claude' : m[1] === '레드젤리' ? 'red' : m[1] === '블루젤리' ? 'blue' : 'chanwoo';
+      var who = NAME_TO_ID[m[1]] || 'chanwoo';
       if (out.indexOf(who) < 0) out.push(who);
     }
     return out;
