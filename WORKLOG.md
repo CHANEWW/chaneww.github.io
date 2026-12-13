@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 21:48 · 7231f1e · PARK
+desk: 자동화 규칙 담당별 설정 최신 흐름 반영
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-13 21:47 · acaafef · PARK
 desk: 영상 주제 06:00 선전달 규칙 반영
 - `desk/index.html`
@@ -325,8 +330,3 @@ Add capacity meter to drop/ and move lessons card first in work.html
 - `dashboard/index.html`
 - `docs/start_sync_deploy.md`
 - `docs/start_sync_worker.js`
-
-### 2026-12-07 10:29 · 0374768 · CHANEWW
-Dashboard: fill attendance roster with real names from START sync, never overwrite real names with initials
-- `dashboard/index.html`
-- `dashboard/sw.js`
