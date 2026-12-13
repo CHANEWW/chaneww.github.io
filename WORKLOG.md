@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 20:22 · 7d7fef8 · PARK
+desk: 자동화 규칙에 맥북 예약 깨우기 영상 제작 방식 반영
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-13 18:58 · 0c04c3b · PARK
 desk: 탭바 4칸 가로 배치
 - `desk/styles.css`
@@ -323,9 +328,3 @@ Dashboard: 좁은 폭에서 출결 카드의 결석계 선반을 전체 폭 그�
 Dashboard: 「지금 우리 반은」 명단 불러오기 버튼(출결 명단 초성 채우기)·결석계 카드 이름/학급 간격·SW v3
 - `dashboard/index.html`
 - `dashboard/sw.js`
-
-### 2026-12-07 09:17 · ad642f8 · CHANEWW
-Dashboard: class attendance records with absence certificate download, calendar size presets, dense grid packing
-- `dashboard/index.html`
-- `dashboard/sw.js`
-- `docs/start_sync_worker.js`
