@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 18:56 · c00c37f · PARK
+desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
+- `desk/app.js`
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-13 14:31 · 62848a0 · CHANEWW
 동기화 Worker: /ping version 4 — 국가별 접속 로그(geo) 저장 수정 배포 확인용
 - `docs/start_sync_worker.js`
@@ -328,7 +336,3 @@ Dashboard: class attendance records with absence certificate download, calendar 
 - `labs/common/i18n.js`
 - `labs/physics/thermo/thermal_expansion.html`
 - … 외 1개 파일
-
-### 2026-12-06 22:22 · 97a4987 · CHANEWW
-Add IndexNow workflow for URL submission
-- `.github/workflows/indexnow.yml`
