@@ -424,7 +424,7 @@ export default {
 
     try {
       if (path === '/ping' && request.method === 'GET') {
-        return reply({ ok: true, service: SERVICE, version: 3, pinSet: !!env.START_PIN, absence: true, prefs: true });
+        return reply({ ok: true, service: SERVICE, version: 4, pinSet: !!env.START_PIN, absence: true, prefs: true });
       }
 
       if (path === '/auth' && request.method === 'POST') {
