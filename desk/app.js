@@ -36,7 +36,7 @@
     task: '작업', briefing: '브리핑', idea: '아이디어', quick_action: '퀵 액션'
   };
   var CATEGORIES = ['general', 'class', 'site', 'life'];
-  var TABS = ['work', 'chat', 'commits'];
+  var TABS = ['work', 'chat', 'commits', 'rules'];
   var URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
   var MENTION_RE = /@(클로드|레드젤리|블루젤리|구름젤리|찰떡젤리|찬우님)/g;
 
@@ -293,6 +293,7 @@
     el.viewWork = $('#view-work');
     el.viewChat = $('#view-chat');
     el.viewCommits = $('#view-commits');
+    el.viewRules = $('#view-rules');
     el.targetSeg = $('#target-seg');
     el.catRow = $('#cat-row');
     el.input = $('#task-input');
@@ -440,6 +441,7 @@
     el.viewWork.hidden = tab !== 'work';
     el.viewChat.hidden = tab !== 'chat';
     el.viewCommits.hidden = tab !== 'commits';
+    if (el.viewRules) el.viewRules.hidden = tab !== 'rules';
 
     if (tab === 'chat') {
       S.chatUnread = 0;
@@ -449,6 +451,8 @@
       window.scrollTo({ top: 0, behavior: 'auto' });
     } else if (tab === 'commits') {
       if (!silent || !S.commits.length) loadCommits();
+    } else if (tab === 'rules') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
     } else {
       updateAges();
       if (!silent) refresh(true);

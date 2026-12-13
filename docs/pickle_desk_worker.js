@@ -116,7 +116,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
-const VERSION = 6;
+const VERSION = 7;
 const TASKS_KEY = 'tasks';
 const CHAT_KEY = 'chat';
 const PULSE_KEY = 'pulse_seen_map';
@@ -128,7 +128,7 @@ const MAX_RESULT = 20000;
 const MAX_CATEGORY = 24;
 const MAX_BODY = 64 * 1024;
 const MAX_TASKS = 500;
-const MAX_CHAT_TEXT = 2000;
+const MAX_CHAT_TEXT = 10000;
 const MAX_CHAT = 100;
 const MAX_PINNED = 10;
 /* pending·running·blocked 인데 이만큼 업데이트가 없으면 미진전(stale)으로 본다. */
