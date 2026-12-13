@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 21:51 · 6811350 · PARK
+desk: 클로드 기상 06:00 반영
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-13 21:48 · 7231f1e · PARK
 desk: 자동화 규칙 담당별 설정 최신 흐름 반영
 - `desk/index.html`
@@ -322,11 +327,3 @@ Add capacity meter to drop/ and move lessons card first in work.html
 ### 2026-12-07 14:48 · 29ace53 · CHANEWW
 대시보드: 시간표를 「지금 우리 학교는」 주간 양식(지금 교시·다음 수업, 크기·높이 조절)으로 교체, 오늘의 과학사 한 주제만, 교육뉴스 헤드라인 크고 진하게
 - `dashboard/index.html`
-
-### 2026-12-07 11:00 · aca3fee · CHANEWW
-결석계 누가기록: PIN AES-GCM 암호화 동기화(/absence)·삭제 표시 병합·대시보드 연동
-- `class/absence_form.html`
-- `class/absence_sync.js`
-- `dashboard/index.html`
-- `docs/start_sync_deploy.md`
-- `docs/start_sync_worker.js`
