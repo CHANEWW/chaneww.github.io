@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 21:47 · acaafef · PARK
+desk: 영상 주제 06:00 선전달 규칙 반영
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-13 21:01 · aad225c · PARK
 desk: 자동화 규칙 영상 흐름 확정 반영 (레드 마무리·07:00 예약)
 - `desk/index.html`
@@ -325,7 +330,3 @@ Add capacity meter to drop/ and move lessons card first in work.html
 Dashboard: fill attendance roster with real names from START sync, never overwrite real names with initials
 - `dashboard/index.html`
 - `dashboard/sw.js`
-
-### 2026-12-07 09:44 · fec6f05 · CHANEWW
-Dashboard: 결석계 선반이 빈 안내문도 전체 폭으로 펴지게
-- `dashboard/index.html`
