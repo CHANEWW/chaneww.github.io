@@ -39,7 +39,7 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/ping` | — | 상태 확인 `{ok, service, version, features}` |
-| GET | `/pulse` | — (공개) | **호환용 자리** — 예전 생존 표시(접속 시각) 기능을 지우면서 이름만 남겨 둡니다. `?target=` 등 어떤 인자든 `{ ok: true, pulse: false }` 만 바로 돌려주고 **KV 를 읽지도 쓰지도 않습니다**. 남아 있는 감시 스크립트가 404 로 멈추지 않게 하기 위함입니다. 작업·멘션 개수가 필요하면 PIN 과 함께 `GET /tasks` 를 씁니다 |
+| GET | `/pulse` | — (공개) | `?target=blue\|red\|claude\|cloud\|ricecake`(생략 시 전체) → `{ok, target, pending, latest_task_id, pending_ids_hash, blocked, failed, stale, latest_stale_id, stale_ids_hash, chat_total, latest_mention_id, unacked_mentions, latest_unacked_mention_id}` · **인증 불필요**, 개수·ID·해시만 (제목·본문·발신자 없음). `stale`=30분+ 미진전, `unacked_mentions`=내 마지막 글 이후 멘션 수 · **KV 를 읽기만 하고 쓰지 않습니다**(예전 접속 시각 생존 표시 기록 삭제) — 몇 번을 불러도 KV 쓰기 0회 |
 | POST | `/auth` | PIN | `{pin}` → `{ok:true}` |
 | GET | `/tasks` | PIN/토큰 | `?target=all\|blue\|red\|claude\|cloud\|ricecake &status=... &limit=1..500` → `{ok, tasks, total}` (각 항목에 `stale` 표시) |
 | POST | `/tasks` | PIN/토큰 | `{target, task, category}` → 201 |
@@ -53,7 +53,7 @@
 - `sender`: `chanwoo` · `blue` · `red` · `claude` · `cloud`(구름젤리) · `ricecake`(찰떡젤리) / `target`: `blue` · `red` · `claude` · `cloud` · `ricecake`
 - `cloud` = 맥북용 뮤즈 구름젤리, `ricecake` = 모바일용 뮤즈 찰떡젤리. 둘은 **수동 트리거형**이라 자동 감시에 넣지 않고, 뮤즈에게 「피클로드 확인해서 네 거 처리해」라고 할 때만 `GET /tasks?target=cloud&status=pending` 처럼 자기 앞 작업을 확인합니다.
 - 인증: `X-Desk-Pin: <DESK_PIN>` 또는 `Authorization: Bearer <AGENT_TOKEN 또는 DESK_PIN>`
-- **`/pulse` 는 호환용 빈 응답 라우트**입니다(생존 표시 기능 삭제 후 이름만 유지). `{ ok:true, pulse:false }` 를 돌려줄 뿐 KV 를 건드리지 않으므로, 이 경로를 부르는 감시 스크립트가 아무리 자주 돌아도 KV 쓰기 0회입니다. 작업·멘션 개수가 필요한 쪽은 PIN/토큰과 함께 `/tasks` 를 봅니다.
+- **`/pulse` 는 PIN 없이 부를 수 있는 유일한 공개 조회 창구**입니다. 뮤즈(구름젤리·찰떡젤리)와 클로드 훅이 "내 앞 대기 작업 몇 건, 나를 부른 글이 있나"만 확인할 때 씁니다. 돌려주는 것은 개수와 메시지 ID 뿐이고 작업·대화 내용은 담지 않습니다. 내용을 보려면 PIN 이 필요합니다. **KV 는 읽기만 하므로 이 경로를 아무리 자주 불러도 쓰기 한도는 줄지 않습니다.**
 - 작업 상태: `pending`·`running`·`blocked`(막힘)·`done`·`failed`. 30분 넘게 업데이트 없는 `pending`·`running`·`blocked`는 `/tasks` 응답에서 `stale: true` 로 표시됩니다.
 - 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(고정 글 제외 최신 100건, 고정 최대 10개). 예전 생존 표시용 `pulse_seen_map` 키는 더 이상 읽지도 쓰지도 않습니다.
 - 화면 상단 요약 바의 숫자(대기·막힘·미진전·멘션)는 화면이 받아 둔 `/tasks`·`/chat` 데이터로 직접 계산합니다 — 별도 요청도, 소켓 표시도 없습니다. (예전 에이전트별 초록·노랑·회색 생존 점은 2026-12-14 지웠습니다.)
@@ -63,7 +63,7 @@
 `DESK_KV`(KV 네임스페이스)와 `DESK_PIN`(Secret)을 유지한 채 코드만 올립니다.
 바인딩을 metadata에 다시 적지 않으면 기존 바인딩이 지워지므로 주의하세요.
 
-> ⚙️ `/pulse` 를 호환용 빈 응답으로 바꾸고 KV 쓰기를 0회로 만든 것은 `docs/pickle_desk_worker.js`(**VERSION 9**)입니다. 재배포해야 반영됩니다(재배포 전 v7 은 아직 `/pulse?target=` 마다 접속 시각을 KV 에 씁니다). 재배포 시 `DESK_KV`·`DESK_PIN`·`AGENT_TOKEN` 바인딩을 유지하세요.
+> ⚙️ 에이전트별 생존 표시를 지우고 `/pulse` 의 KV 쓰기를 없앤 것은 `docs/pickle_desk_worker.js`(**VERSION 9**)입니다. 재배포해야 반영됩니다(재배포 전 라이브 v7 은 아직 `/pulse?target=` 마다 접속 시각을 KV 에 씁니다). 재배포 시 `DESK_KV`·`DESK_PIN`·`AGENT_TOKEN` 바인딩을 유지하세요. `/pulse` 응답(개수·ID·해시)은 그대로라 뮤즈·클로드 훅은 고칠 것이 없습니다.
 
 ```toml
 name = "svl-pickle-desk"

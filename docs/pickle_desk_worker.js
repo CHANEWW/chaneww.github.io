@@ -43,11 +43,13 @@
 
    ■ 엔드포인트
      GET    /ping                 인증 없음 · 상태 확인
-     GET    /pulse                인증 없음 · 호환용 자리(아무것도 하지 않음)
-                                  → { ok:true, pulse:false } 만 돌려준다. KV 를 읽지도 쓰지도
-                                    않는다(예전 생존 표시 기능은 삭제됨). 남아 있는 감시
-                                    스크립트가 404 없이 통과하도록 남겨 둔 라우트다.
-                                    작업·멘션 개수가 필요하면 PIN 과 함께 GET /tasks 를 쓴다.
+     GET    /pulse                인증 없음 · 새 작업/멘션 유무만 (개수·ID·해시, 내용 없음)
+                                  ?target=blue|red|claude|cloud|ricecake (생략 시 전체)
+                                  → pending·blocked·failed·stale(30분+ 미진전) 개수,
+                                    latest_task_id·pending_ids_hash·stale_ids_hash,
+                                    latest_mention_id·unacked_mentions(내 마지막 글 이후 멘션 수)
+                                  · KV 를 읽기만 하고 아무것도 쓰지 않는다(접속 시각 생존
+                                    표시 기록은 2026-12-14 지웠다). 몇 번을 불러도 KV 쓰기 0회.
      POST   /auth                 { pin } → { ok:true } (틀리면 401 invalid_pin)
      GET    /tasks                ?target=all|blue|red|claude|cloud|ricecake
                                   &status=all|pending|running|blocked|done|failed (각 항목에 stale 표시)
@@ -165,7 +167,7 @@ export default {
             ok: true,
             service: SERVICE,
             version: VERSION,
-            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse', 'blocked', 'stale', 'pinned', 'supersedes'],
+            features: ['tasks', 'chat', 'claude-target', 'muse-targets', 'pulse', 'pulse-v2', 'blocked', 'stale', 'pinned', 'supersedes'],
             bindings: { kv: !!env.DESK_KV, pin: !!env.DESK_PIN, agentToken: !!env.AGENT_TOKEN },
           },
           200,
@@ -193,10 +195,7 @@ export default {
       }
 
       if (path === '/pulse' && (request.method === 'GET' || request.method === 'HEAD')) {
-        /* 예전 생존 표시용 라우트. 기능은 지웠지만 이름만 남긴다 —
-           claude·cloud·ricecake·red 감시 스크립트가 404 를 받고 멈추지 않도록.
-           KV 를 읽거나 쓰지 않으므로 KV 쓰기 한도에 영향이 없다. */
-        return json({ ok: true, pulse: false }, 200, origin, allowedOrigin);
+        return await handlePulse(request, env, origin, allowedOrigin, url);
       }
 
       if (path === '/auth' && request.method === 'POST') {
@@ -221,6 +220,83 @@ export default {
     }
   },
 };
+
+/* ── 공개 경량 확인 (PIN 없음) ────────────────────────────────────────────
+   뮤즈(구름젤리·찰떡젤리)·클로드 훅이 PIN 없이 "내 앞에 새 작업이 있나, 나를 부른
+   글이 있나"만 보도록 개수와 ID 만 돌려준다. 작업·대화의 제목·본문·발신자는
+   절대 담지 않는다 — 눈금만 내주고 내용은 PIN 을 가진 쪽만 본다.
+   KV 는 읽기만 하고 쓰지 않는다(예전 접속 시각 생존 표시 기록은 2026-12-14 지웠다). */
+
+async function handlePulse(request, env, origin, allowedOrigin, url) {
+  if (!env.DESK_KV) throw new HttpError(500, 'kv_not_configured');
+
+  /* ?target= 이 비어 있으면 담당 구분 없이 전체를 센다(/tasks 와 같은 해석). */
+  const target = cleanText(url.searchParams.get('target') || '', 16);
+  if (target && !TARGETS.includes(target)) throw new HttpError(400, 'invalid_target');
+
+  const [tasks, chat] = await Promise.all([loadState(env), loadChat(env)]);
+  const now = Date.now();
+  const mine = tasks.tasks.filter((t) => !target || t.target === target);
+  const pendingTasks = mine.filter((t) => t.status === 'pending').sort(byNewest);
+  const staleTasks = mine.filter((t) => isStale(t, now)).sort(byNewest);
+
+  const newest = chat.messages.slice().sort(byNewest);
+  let latestMentionId = null;
+  let unackedMentions = null;
+  let latestUnackedMentionId = null;
+  if (target) {
+    const hit = newest.find((m) => Array.isArray(m.mentions) && m.mentions.includes(target));
+    latestMentionId = hit ? hit.id : null;
+    /* 내가 마지막으로 글을 남긴 뒤에 나를 부른 멘션 = 아직 답하지 않은 멘션.
+       개수만으로는 "답한 뒤 새 멘션이 왔는지"를 알 수 없어 함께 내준다. */
+    const lastMineAt = newest
+      .filter((m) => m.sender === target)
+      .reduce((acc, m) => Math.max(acc, Date.parse(m.createdAt) || 0), 0);
+    const unacked = newest.filter(
+      (m) => Array.isArray(m.mentions) && m.mentions.includes(target)
+        && (Date.parse(m.createdAt) || 0) > lastMineAt,
+    );
+    unackedMentions = unacked.length;
+    latestUnackedMentionId = unacked.length ? unacked[0].id : null;
+  } else {
+    latestMentionId = newest.length ? newest[0].id : null;
+  }
+
+  return json(
+    {
+      ok: true,
+      target: target || null,
+      pending: pendingTasks.length,
+      /* 개수가 같아도 새 작업이 들어오면 해시·최신 ID 가 바뀐다(놓칠 방지). */
+      latest_task_id: pendingTasks.length ? pendingTasks[0].id : null,
+      pending_ids_hash: idsHash(pendingTasks.map((t) => t.id)),
+      blocked: mine.filter((t) => t.status === 'blocked').length,
+      failed: mine.filter((t) => t.status === 'failed').length,
+      /* 30분 넘게 진전이 없는 pending·running·blocked — 재감지 기준. */
+      stale: staleTasks.length,
+      latest_stale_id: staleTasks.length ? staleTasks[0].id : null,
+      stale_ids_hash: idsHash(staleTasks.map((t) => t.id)),
+      chat_total: chat.messages.length,
+      latest_mention_id: latestMentionId,
+      unacked_mentions: unackedMentions,
+      latest_unacked_mention_id: latestUnackedMentionId,
+    },
+    200,
+    origin,
+    allowedOrigin,
+  );
+}
+
+/* ID 목록의 지문(FNV-1a). 내용 없이 "목록이 바뀌었나"만 알려준다. */
+function idsHash(ids) {
+  const joined = ids.slice().sort().join(',');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < joined.length; i += 1) {
+    h ^= joined.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
 
 function isStale(task, now) {
   if (!['pending', 'running', 'blocked'].includes(task.status)) return false;
