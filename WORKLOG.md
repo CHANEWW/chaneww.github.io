@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 18:58 · 0c04c3b · PARK
+desk: 탭바 4칸 가로 배치
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-13 18:56 · c00c37f · PARK
 desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 - `desk/app.js`
@@ -324,15 +329,3 @@ Dashboard: class attendance records with absence certificate download, calendar 
 - `dashboard/index.html`
 - `dashboard/sw.js`
 - `docs/start_sync_worker.js`
-
-### 2026-12-06 22:27 · 755ff0e · CHANEWW
-가상실험: 열팽창·발열 반응과 흡열 반응 3D 추가(허브·3D 허브·탐구학습지·README·5개국어 등록)
-- `README.md`
-- `class/worksheet_archive.html`
-- `index.html`
-- `index_3d.html`
-- `labs/chemistry/reaction/exo_endothermic.html`
-- `labs/chemistry/reaction/exo_endothermic.webmanifest`
-- `labs/common/i18n.js`
-- `labs/physics/thermo/thermal_expansion.html`
-- … 외 1개 파일
