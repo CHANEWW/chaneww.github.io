@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 14:31 · 62848a0 · CHANEWW
+동기화 Worker: /ping version 4 — 국가별 접속 로그(geo) 저장 수정 배포 확인용
+- `docs/start_sync_worker.js`
+
 ### 2026-12-13 14:30 · 1f9cc77 · CHANEWW
 대시보드: 국가별 접속 로그(geo) 카드가 동기화 뒤 사라지던 문제 수정(동기화 Worker TYPES에 geo 추가·이 기기 보존)
 - `dashboard/index.html`
@@ -328,8 +332,3 @@ Dashboard: class attendance records with absence certificate download, calendar 
 ### 2026-12-06 22:22 · 97a4987 · CHANEWW
 Add IndexNow workflow for URL submission
 - `.github/workflows/indexnow.yml`
-
-### 2026-12-06 22:04 · a5328df · CHANEWW
-색인: IndexNow 키 파일 + 제출 스크립트(워크플로는 GitHub 웹에서 추가 — 앱 권한에 workflows 없음)
-- `.github/scripts/indexnow.py`
-- `efc6ed8d1e738528c994da011fac59cb.txt`
