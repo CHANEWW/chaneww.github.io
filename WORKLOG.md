@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 06:56 · 95403ab · CHANEWW
+desk: pulse KV 쓰기 20분 간격으로 늘림, 생존 초록불 25분 (worker v8)
+- `desk/README.md`
+- `desk/app.js`
+- `desk/styles.css`
+- `desk/sw.js`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-13 21:52 · 917255b · PARK
 desk: 자동화 규칙 탭에 전체 흐름도 추가
 - `desk/index.html`
@@ -321,11 +329,3 @@ Add Excalidraw-style whiteboard page to the work tab
 ### 2026-12-07 14:57 · 069d9c5 · CHANEWW
 대시보드: 오늘의 과학사를 쉬운 설명이 붙은 자체 목록으로 교체(위키 연동 제거), 시간표 세로 압축·다음 수업 안내 삭제
 - `dashboard/index.html`
-
-### 2026-12-07 14:56 · 6f34546 · CHANEWW
-Add capacity meter to drop/ and move lessons card first in work.html
-- `drop/app.js`
-- `drop/index.html`
-- `drop/styles.css`
-- `drop/sw.js`
-- `work.html`
