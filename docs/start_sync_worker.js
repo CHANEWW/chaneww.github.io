@@ -41,7 +41,9 @@ const FAIL_LIMIT = 10;
 const FAIL_WINDOW = 600;
 const KV_KEY = 'state:v1';
 const ABSENCE_KEY = 'absence:v1';
-const TYPES = ['hero', 'health', 'quick', 'log', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news', 'history', 'activity', 'attendance'];
+// 쓸 수 있는 카드 종류 — 대시보드(WIDGET_DEFS)의 모든 종류가 여기 있어야 서버에 저장됩니다.
+// (2026-12-13) 'geo'(국가별 접속 로그)가 빠져 있어, 이 카드를 추가해도 서버 상태에서 지워져 사라졌습니다.
+const TYPES = ['hero', 'health', 'quick', 'log', 'geo', 'todo', 'timer', 'calendar', 'dday', 'note', 'links', 'timetable', 'news', 'history', 'activity', 'attendance'];
 
 /* 출결 위젯의 cfg — 학생 실명·사유가 들어가므로 길이를 꼭 잘라 서 저장한다.
    (화면(dashboard/index.html)의 sanitizeAttendance 와 같은 규칙) */

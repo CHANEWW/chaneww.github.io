@@ -1843,6 +1843,67 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
   var sync = { token: '', timer: null, busy: false, dirty: false };
   try{ sync.token = localStorage.getItem(KEY.token) || ''; }catch(e){}
 
+  /* ── 서버가 담지 못하는 카드 지키기 ─────────────────
+     동기화 Worker 는 상태를 저장할 때 카드 종류를 화이트리스트(docs/start_sync_worker.js 의 TYPES)로
+     거릅니다. 목록에 없는 종류(예: geo)는 서버 상태에서 빠지므로, 다른 기기에서 보거나 새로 열 때
+     카드가 사라집니다. 그래서 「우리가 올린 상태를 서버가 돌려줄 때 빠진 종류」를 이 기기에 기억해 두고,
+     서버 상태를 받아도 그 카드는 이 기기에 있던 사본으로 되살립니다.
+     서버가 그 종류를 다시 돌려주면(= Worker 를 고쳐 배포하면) 기억을 지워 평소처럼 동기화됩니다. */
+  var DROP_KEY = 'svl.dash.syncDrops';
+  var PUSH_KEY = 'svl.dash.lastPush';
+  var KNOWN_KEY = 'svl.dash.serverTypes';
+  var syncDrops = readJSON(DROP_KEY, {}) || {};
+  var lastPush = readJSON(PUSH_KEY, { at: 0, types: {} }) || { at: 0, types: {} };
+  var knownServer = readJSON(KNOWN_KEY, {}) || {};
+  function typeSet(list){
+    var set = {};
+    (list || []).forEach(function(w){ if(w && w.type) set[w.type] = 1; });
+    return set;
+  }
+  function noteServerDrops(remote, sent){
+    var got = typeSet(remote && remote.widgets);
+    var changed = false;
+    var knownChanged = false;
+    /* 서버가 돌려준 카드 종류는 서버가 보관할 수 있다는 증거다. */
+    Object.keys(got).forEach(function(t){ if(!knownServer[t]){ knownServer[t] = 1; knownChanged = true; } });
+    Object.keys((sent && sent.types) || {}).forEach(function(t){
+      if(!got[t] && !syncDrops[t]){ syncDrops[t] = 1; changed = true; }
+    });
+    Object.keys(syncDrops).forEach(function(t){
+      if(got[t]){ delete syncDrops[t]; changed = true; }
+    });
+    if(changed) writeJSON(DROP_KEY, syncDrops);
+    if(knownChanged) writeJSON(KNOWN_KEY, knownServer);
+  }
+  /* 아직 서버가 한 번도 돌려준 적 없는 종류가 이 기기 배치에 있으면, 저장 뒤 한 번 되읽어 확인한다. */
+  function needsServerCheck(){
+    var missing = false;
+    state.widgets.forEach(function(w){ if(!knownServer[w.type]) missing = true; });
+    return missing && !!sync.token;
+  }
+  function restoreDroppedTypes(prev){
+    if(!prev || !Array.isArray(prev.widgets)) return false;
+    var any = false;
+    Object.keys(syncDrops).forEach(function(type){
+      if(syncDrops[type] !== 1 || !WIDGET_DEFS[type] || WIDGET_DEFS[type].multi) return;
+      if(state.widgets.some(function(w){ return w.type === type; })) return;
+      var idx = -1;
+      prev.widgets.forEach(function(w, i){ if(idx < 0 && w.type === type) idx = i; });
+      if(idx < 0) return;
+      /* 이 기기에서 그 카드 바로 앞에 있던 카드(지금도 있는 것) 뒤에 끼워 넣어 순서를 지킨다. */
+      var at = -1;
+      for(var i = idx - 1; i >= 0 && at < 0; i--){
+        var pid = prev.widgets[i].id;
+        state.widgets.forEach(function(w, j){ if(at < 0 && w.id === pid) at = j; });
+      }
+      var copy = clone(prev.widgets[idx]);
+      if(at >= 0) state.widgets.splice(at + 1, 0, copy);
+      else state.widgets.push(copy);
+      any = true;
+    });
+    return any;
+  }
+
   var syncPill = $('#syncPill');
   var SYNC_LBL = { ok: '서버 저장됨', busy: '저장 중…', local: '이 기기에만 · 연결', need: 'PIN 필요', error: '연결 실패' };
   function setSync(kind, text){
@@ -1882,6 +1943,8 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
     if(sync.busy){ sync.dirty = true; return Promise.resolve(); }
     sync.busy = true;
     setSync('busy', '저장 중');
+    lastPush = { at: state.updatedAt, types: typeSet(state.widgets) };
+    writeJSON(PUSH_KEY, lastPush);
     var body = JSON.stringify({
       updatedAt: state.updatedAt,
       lv: 5,
@@ -1907,6 +1970,7 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
       .then(function(){
         sync.busy = false;
         if(sync.dirty){ sync.dirty = false; return pushState(); }
+        if(needsServerCheck()) return pullState();
       });
   }
 
@@ -1923,18 +1987,22 @@ html.lg-low[data-theme="dark"] .card{background:linear-gradient(155deg,rgba(255,
       .then(function(data){
         var remote = data && data.state;
         var remoteAt = (remote && Number(remote.updatedAt)) || 0;
+        /* 방금 우리가 올린 상태를 서버가 그대로 돌려줬는데 카드 종류가 빠졌다면, 서버가 담지 못하는 카드다. */
+        if(remote && remoteAt && remoteAt === lastPush.at) noteServerDrops(remote, lastPush);
         if(remote && remoteAt > state.updatedAt){
           var prevLocal = state;
           state = normalize(remote);
           state.updatedAt = remoteAt;
           if(state.prefs) applyPrefs(state.prefs); else state.prefs = localPrefs();
+          /* 서버 상태에 없는 「서버가 담지 못하는 카드」는 이 기기 사본으로 되살립니다. */
+          var restored = restoreDroppedTypes(prevLocal);
           /* 이 기기에 적어 둔 본명을 서버의 초성 명단이 지우지 않게 살립니다. */
           var kept = attKeepRealNames(state, prevLocal);
-          if(kept){
+          if(kept || restored){
             state.updatedAt = Date.now();
             saveLocal();
             renderAll();
-            setSync('ok', '최신 상태 · 본명 유지 ' + clockText(new Date()));
+            setSync('ok', (kept ? '최신 상태 · 본명 유지 ' : '최신 상태 · ') + clockText(new Date()));
             return pushState();
           }
           saveLocal();
