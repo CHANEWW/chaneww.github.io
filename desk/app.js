@@ -20,8 +20,8 @@
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', blocked: '막힘', done: '완료', failed: '실패' };
   var STALE_AFTER_MS = 30 * 60 * 1000; /* 30분 넘게 업데이트 없으면 미진전 표시 */
-  var PULSE_FRESH_MS = 10 * 60 * 1000; /* 최근 10분 안에 /pulse 를 부른 피클 = 초록불 */
-  var PULSE_WARM_MS = 30 * 60 * 1000;  /* 10~30분 = 노랑불, 그 뒤는 회색불 */
+  var PULSE_FRESH_MS = 25 * 60 * 1000; /* 최근 25분 안에 /pulse 를 부른 피클 = 초록불(Worker 가 20분에 한 번만 기록) */
+  var PULSE_WARM_MS = 30 * 60 * 1000;  /* 25~30분 = 노랑불, 그 뒤는 회색불 */
   var AGE_TICK_MS = 20000;             /* 경과 시간·게이지를 20초마다 다시 계산 */
   var UNDO_MS = 5000;                  /* 지운 작업을 되살릴 수 있는 시간 */
   var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
@@ -611,7 +611,7 @@
     return out;
   }
 
-  /* 최근 /pulse 접속 상태 — 초록(10분 안) · 노랑(30분 안) · 회색(그 뒤·기록 없음).
+  /* 최근 /pulse 접속 상태 — 초록(25분 안) · 노랑(30분 안) · 회색(그 뒤·기록 없음).
      Worker v6 이전(agent_pulse 없음)이면 단정하지 않고 '—'로 둔다. */
   function pulseOf(target) {
     var name = TARGET_LABEL[target] || target;
@@ -662,7 +662,7 @@
       av.setAttribute('aria-hidden', 'true');
       group.appendChild(av);
       group.appendChild(make('span', 'summary-name', TARGET_LABEL[target]));
-      /* 최근 /pulse 접속 생존 표시: 10분 안 = 초록, 30분 안 = 노랑, 그 뒤·기록 없음 = 회색 */
+      /* 최근 /pulse 접속 생존 표시: 25분 안 = 초록, 30분 안 = 노랑, 그 뒤·기록 없음 = 회색 */
       var alive = pulseOf(target);
       var live = make('span', 'summary-live');
       live.dataset.target = target;

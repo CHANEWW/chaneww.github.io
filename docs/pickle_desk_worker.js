@@ -102,7 +102,7 @@
      KV 의 "tasks" 키에 { v:1, tasks:[...] } (최대 500개) , "chat" 키에
      { v:1, messages:[...] } (최신 100건) JSON 으로 둡니다. 넘치면 오래된 것부터
      정리합니다. "pulse_seen_map" 키에는 각 피클이 마지막으로 /pulse 를 부른 시각을
-     { v:1, seen:{ blue:"ISO", ... } } 으로 둡니다(피클마다 5분에 한 번만 갱신).
+     { v:1, seen:{ blue:"ISO", ... } } 으로 둡니다(피클마다 20분에 한 번만 갱신).
      한 사람이 쓰는 규모라 충분하고, 같은 isolate 안에서는 쓰기를
      직렬화해 동시 요청으로 인한 덮어쓰기를 막습니다.
      Worker 여러 개가 동시에 같은 순간에 쓸 때의 마지막 쓰기 우선은 KV의 한계입니다.
@@ -116,7 +116,7 @@
    ========================================================================== */
 
 const SERVICE = 'svl-pickle-desk';
-const VERSION = 7;
+const VERSION = 8;
 const TASKS_KEY = 'tasks';
 const CHAT_KEY = 'chat';
 const PULSE_KEY = 'pulse_seen_map';
@@ -134,8 +134,13 @@ const MAX_PINNED = 10;
 /* pending·running·blocked 인데 이만큼 업데이트가 없으면 미진전(stale)으로 본다. */
 const STALE_AFTER_MS = 30 * 60 * 1000;
 /* 접속 생존 표시: 같은 피클의 /pulse 시각은 이만큼 지난 뒤에만 KV 에 다시 적는다.
-   무료 플랜 KV 쓰기 한도(하루 1,000회)를 지키기 위한 경량 쓰기 전략이다. */
-const PULSE_WRITE_MS = 5 * 60 * 1000;
+   무료 플랜 KV 쓰기 한도(하루 1,000회)를 지키기 위한 경량 쓰기 전략이다.
+   20분(여유 1분 포함 19분) 간격이면 피클 5인 체제에서 하루 최대 약 380회(5 × 76)로,
+   5분 간격(최대 1,440회)보다 약 1,060회 적게 쓴다. 화면 초록불 기준(25분)은 이 간격보다 길게 잡아 둔다. */
+const PULSE_WRITE_MS = 20 * 60 * 1000;
+/* 피클은 보통 5분마다 /pulse 를 부르므로, 딱 20분이 될 때의 요청이 몇 초 차이로 건너뛰면
+   그다음(25분)에야 기록돼 초록불(25분)과 경계에 걸린다. 1분 일찍 쓰는 여유를 둔다. */
+const PULSE_WRITE_GRACE_MS = 60 * 1000;
 
 const STATUSES = ['pending', 'running', 'blocked', 'done', 'failed'];
 const TARGETS = ['blue', 'red', 'claude', 'cloud', 'ricecake'];
@@ -664,7 +669,7 @@ function updateChat(env, mutate) {
 
 /* ── 접속 생존 표시 (pulse_seen_map) ─────────────────────────────────────
    /pulse?target=... 를 부른 피클의 시각을 KV 한 키에 모아 둔다. 키를 피클마다
-   나누지 않아 읽기 1회로 다섯을 모두 얻고, 쓰기는 피클마다 5분에 한 번만 한다.
+   나누지 않아 읽기 1회로 다섯을 모두 얻고, 쓰기는 피클마다 20분에 한 번만 한다.
    값은 { v:1, seen:{ blue:"ISO", ... } } 이며 형식이 깨지면 빈 값으로 본다. */
 
 async function loadPulse(env) {
@@ -697,7 +702,7 @@ function touchPulse(env, target, now) {
     const seen = await loadPulse(env);
     const prev = Date.parse(seen[target] || '') || 0;
     /* 최근에 적은 기록이 있으면 KV 쓰기를 건너뛴다(쓰기 한도 절약). */
-    if (at - prev < PULSE_WRITE_MS) return seen;
+    if (at - prev < PULSE_WRITE_MS - PULSE_WRITE_GRACE_MS) return seen;
     const next = { ...seen, [target]: new Date(at).toISOString() };
     await putWithRetry(env, PULSE_KEY, JSON.stringify({ v: STATE_VERSION, seen: next }));
     return next;

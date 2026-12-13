@@ -39,7 +39,7 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/ping` | — | 상태 확인 `{ok, service, version, features}` |
-| GET | `/pulse` | — (공개) | `?target=blue\|red\|claude\|cloud\|ricecake`(생략 시 전체) → `{ok, target, pending, latest_task_id, pending_ids_hash, blocked, failed, stale, latest_stale_id, stale_ids_hash, chat_total, latest_mention_id, unacked_mentions, latest_unacked_mention_id}` · **인증 불필요**, 개수·ID·해시만 (제목·본문·발신자 없음). `stale`=30분+ 미진전, `unacked_mentions`=내 마지막 글 이후 멘션 수 · `target` 을 주면 그 피클의 **최근 접속 시각**을 KV `pulse_seen_map` 에 적습니다(형식 그대로, 피클마다 5분에 한 번만). 화면이 부를 때는 `&ui=1` 을 붙여 기록에서 뺍니다 |
+| GET | `/pulse` | — (공개) | `?target=blue\|red\|claude\|cloud\|ricecake`(생략 시 전체) → `{ok, target, pending, latest_task_id, pending_ids_hash, blocked, failed, stale, latest_stale_id, stale_ids_hash, chat_total, latest_mention_id, unacked_mentions, latest_unacked_mention_id}` · **인증 불필요**, 개수·ID·해시만 (제목·본문·발신자 없음). `stale`=30분+ 미진전, `unacked_mentions`=내 마지막 글 이후 멘션 수 · `target` 을 주면 그 피클의 **최근 접속 시각**을 KV `pulse_seen_map` 에 적습니다(형식 그대로, 피클마다 20분에 한 번만). 화면이 부를 때는 `&ui=1` 을 붙여 기록에서 뺍니다 |
 | POST | `/auth` | PIN | `{pin}` → `{ok:true}` |
 | GET | `/tasks` | PIN/토큰 | `?target=all\|blue\|red\|claude\|cloud\|ricecake &status=... &limit=1..500` → `{ok, tasks, total, agent_pulse}` · `agent_pulse`=피클별 최근 `/pulse` 시각 `{blue:"ISO", …}`(없으면 그 키가 없음) |
 | POST | `/tasks` | PIN/토큰 | `{target, task, category}` → 201 |
@@ -55,8 +55,8 @@
 - 인증: `X-Desk-Pin: <DESK_PIN>` 또는 `Authorization: Bearer <AGENT_TOKEN 또는 DESK_PIN>`
 - **`/pulse` 는 PIN 없이 부를 수 있는 유일한 조회 창구**입니다. 뮤즈(구름젤리·찰떡젤리)의 5분 훅이 "내 앞 대기 작업 몇 건, 나를 부른 글이 있나"만 확인할 때 씁니다. 돌려주는 것은 개수와 메시지 ID 뿐이고 작업·대화 내용은 담지 않습니다. 내용을 보려면 PIN 이 필요합니다.
 - 작업 상태: `pending`·`running`·`blocked`(막힘)·`done`·`failed`. 30분 넘게 업데이트 없는 `pending`·`running`·`blocked`는 `stale`로 표시되고 `/pulse`의 `stale`·`stale_ids_hash`로 재감지합니다.
-- 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(고정 글 제외 최신 100건, 고정 최대 10개), `pulse_seen_map` 키(피클별 최근 `/pulse` 시각, 5분에 한 번만 갱신 — 무료 플랜 KV 쓰기 한도 절약)
-- 화면 상단 요약 바의 **생존 표시**: 최근 10분 안 `/pulse` = 초록불, 10~30분 = 노랑불, 그 뒤·기록 없음 = 회색불(`미접속`). 숫자·시각은 `/tasks` 의 `agent_pulse` 로 받으므로 추가 요청이 없습니다. Worker v6 이전이면 `—` 로 둡니다.
+- 저장: KV `DESK_KV` 의 `tasks` 키(최대 500개)와 `chat` 키(고정 글 제외 최신 100건, 고정 최대 10개), `pulse_seen_map` 키(피클별 최근 `/pulse` 시각, 20분에 한 번만 갱신 — 무료 플랜 KV 쓰기 한도 절약)
+- 화면 상단 요약 바의 **생존 표시**: 최근 25분 안 `/pulse` = 초록불, 25~30분 = 노랑불, 그 뒤·기록 없음 = 회색불(`미접속`). 숫자·시각은 `/tasks` 의 `agent_pulse` 로 받으므로 추가 요청이 없습니다. Worker 가 20분에 한 번만 기록하므로 초록 기준을 그보다 길게(25분) 두었습니다. Worker v6 이전이면 `—` 로 둡니다.
 
 ## 3. 배포
 
