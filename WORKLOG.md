@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 20:26 · 993698f · PARK
+desk: 자동화 규칙 담당별 설정에서 영어 이름 제거
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-13 20:22 · 7d7fef8 · PARK
 desk: 자동화 규칙에 맥북 예약 깨우기 영상 제작 방식 반영
 - `desk/index.html`
@@ -323,8 +328,3 @@ Dashboard: 결석계 선반이 빈 안내문도 전체 폭으로 펴지게
 ### 2026-12-07 09:42 · 882a8f8 · CHANEWW
 Dashboard: 좁은 폭에서 출결 카드의 결석계 선반을 전체 폭 그리드로, 누계 표 높이 확대
 - `dashboard/index.html`
-
-### 2026-12-07 09:39 · bb3cd29 · CHANEWW
-Dashboard: 「지금 우리 반은」 명단 불러오기 버튼(출결 명단 초성 채우기)·결석계 카드 이름/학급 간격·SW v3
-- `dashboard/index.html`
-- `dashboard/sw.js`
