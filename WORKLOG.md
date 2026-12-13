@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 21:52 · 917255b · PARK
+desk: 자동화 규칙 탭에 전체 흐름도 추가
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-13 21:51 · 6811350 · PARK
 desk: 클로드 기상 06:00 반영
 - `desk/index.html`
@@ -323,7 +329,3 @@ Add capacity meter to drop/ and move lessons card first in work.html
 - `drop/styles.css`
 - `drop/sw.js`
 - `work.html`
-
-### 2026-12-07 14:48 · 29ace53 · CHANEWW
-대시보드: 시간표를 「지금 우리 학교는」 주간 양식(지금 교시·다음 수업, 크기·높이 조절)으로 교체, 오늘의 과학사 한 주제만, 교육뉴스 헤드라인 크고 진하게
-- `dashboard/index.html`
