@@ -20,8 +20,6 @@
   };
   var STATUS_LABEL = { pending: '대기', running: '진행 중', blocked: '막힘', done: '완료', failed: '실패' };
   var STALE_AFTER_MS = 30 * 60 * 1000; /* 30분 넘게 업데이트 없으면 미진전 표시 */
-  var PULSE_FRESH_MS = 25 * 60 * 1000; /* 최근 25분 안에 /pulse 를 부른 피클 = 초록불(Worker 가 20분에 한 번만 기록) */
-  var PULSE_WARM_MS = 30 * 60 * 1000;  /* 25~30분 = 노랑불, 그 뒤는 회색불 */
   var AGE_TICK_MS = 20000;             /* 경과 시간·게이지를 20초마다 다시 계산 */
   var UNDO_MS = 5000;                  /* 지운 작업을 되살릴 수 있는 시간 */
   var TARGET_LABEL = { blue: '블루젤리', red: '레드젤리', claude: '클로드', cloud: '구름젤리', ricecake: '찰떡젤리' };
@@ -261,9 +259,7 @@
     commitsState: 'idle',
     commitsLabel: '',
     commitsAt: null,
-    pulse: {},
-    agentPulse: null,
-    summaryLoading: false,
+    summaryChatLoading: false,
     chatFocusId: '',
     expandedTexts: new Set(),
     pinnedOpen: true,
@@ -543,8 +539,6 @@
     stopAgeTicker();
     S.ageTimer = window.setInterval(function () {
       if (document.visibilityState !== 'visible' || S.view !== 'app') return;
-      /* 접속 생존 표시('방금 · N분 전')는 탭과 상관없이 다시 계산한다. */
-      updatePulseLabels();
       if (S.tab === 'work') updateAges();
     }, AGE_TICK_MS);
   }
@@ -581,18 +575,8 @@
   }
 
   /* 상단 상태 요약 바: 담당별 대기·막힘·미진전·미확인 멘션을 상시 표시한다.
-     숫자는 /pulse(내용 없이 개수만) 기준이고, 아직 못 받았으면 지금 가진
-     작업·대화 데이터로 계산해 먼저 보여준다. */
+     숫자는 지금 받아 둔 작업·대화 데이터로 계산한다(추가 요청 없음). */
   function summaryCounts(target) {
-    var p = S.pulse[target];
-    if (p) {
-      return {
-        pending: p.pending || 0,
-        blocked: p.blocked || 0,
-        stale: p.stale || 0,
-        mention: p.unacked_mentions || 0
-      };
-    }
     var out = { pending: 0, blocked: 0, stale: 0, mention: 0 };
     S.tasks.forEach(function (t) {
       if (t.target !== target) return;
@@ -611,41 +595,20 @@
     return out;
   }
 
-  /* 최근 /pulse 접속 상태 — 초록(25분 안) · 노랑(30분 안) · 회색(그 뒤·기록 없음).
-     Worker v6 이전(agent_pulse 없음)이면 단정하지 않고 '—'로 둔다. */
-  function pulseOf(target) {
-    var name = TARGET_LABEL[target] || target;
-    if (!S.agentPulse) {
-      return {
-        state: 'unknown', text: '—',
-        title: name + ' · 접속 상태는 Worker v6 배포 뒤에 표시됩니다'
-      };
-    }
-    var iso = S.agentPulse[target];
-    var d = iso ? dateOf(iso) : null;
-    if (!d) {
-      return { state: 'off', text: '미접속', title: name + ' · /pulse 를 부른 기록이 아직 없습니다' };
-    }
-    var ms = Math.max(0, Date.now() - d.getTime());
-    var text = ms < 60000 ? '방금' : ageSpan(ms) + ' 전';
-    var state = ms <= PULSE_FRESH_MS ? 'fresh' : ms <= PULSE_WARM_MS ? 'warm' : 'off';
-    return {
-      state: state, text: text,
-      title: name + ' · 최근 접속 ' + text + ' (' + fullLabel(iso) + ')'
-    };
-  }
-
-  /* 화면을 다시 그리지 않고 생존 표시의 시간·색만 다시 계산합니다. */
-  function updatePulseLabels() {
-    if (!el.summaryBar) return;
-    $$('.summary-live', el.summaryBar).forEach(function (chip) {
-      var alive = pulseOf(chip.dataset.target);
-      chip.dataset.state = alive.state;
-      chip.title = alive.title;
-      chip.setAttribute('aria-label', alive.title);
-      var text = chip.querySelector('.live-text');
-      if (text) text.textContent = alive.text;
+  /* 아직 답하지 않은 멘션 중 가장 새 글 id — 요약 바 '멘션' 칩을 누를 때 그 글로 이동합니다. */
+  function latestUnackedMentionId(target) {
+    var lastMineAt = 0;
+    S.chat.forEach(function (m) {
+      if (m.sender === target) lastMineAt = Math.max(lastMineAt, Date.parse(m.createdAt) || 0);
     });
+    var hitId = '';
+    var hitAt = 0;
+    S.chat.forEach(function (m) {
+      if (!Array.isArray(m.mentions) || m.mentions.indexOf(target) < 0) return;
+      var at = Date.parse(m.createdAt) || 0;
+      if (at > lastMineAt && at >= hitAt) { hitAt = at; hitId = m.id; }
+    });
+    return hitId;
   }
 
   function renderSummary() {
@@ -662,16 +625,6 @@
       av.setAttribute('aria-hidden', 'true');
       group.appendChild(av);
       group.appendChild(make('span', 'summary-name', TARGET_LABEL[target]));
-      /* 최근 /pulse 접속 생존 표시: 25분 안 = 초록, 30분 안 = 노랑, 그 뒤·기록 없음 = 회색 */
-      var alive = pulseOf(target);
-      var live = make('span', 'summary-live');
-      live.dataset.target = target;
-      live.dataset.state = alive.state;
-      live.title = alive.title;
-      live.setAttribute('aria-label', alive.title);
-      live.appendChild(make('i', 'live-dot'));
-      live.appendChild(make('span', 'live-text', alive.text));
-      group.appendChild(live);
       kinds.forEach(function (pair) {
         var kind = pair[0];
         var n = countsFor[kind] || 0;
@@ -690,22 +643,26 @@
     el.summaryBar.appendChild(frag);
   }
 
-  async function refreshSummary() {
-    if (S.summaryLoading || S.view !== 'app') return;
-    S.summaryLoading = true;
+  function refreshSummary() {
+    renderSummary();
+    pollChatForSummary();
+  }
+
+  /* 대화방 탭을 열지 않아도 요약 바의 '멘션' 숫자가 맞도록 조용히 받아 둔다.
+     (예전에는 /pulse 가 개수를 내줬지만 그 기능을 지워 화면 데이터로 계산한다.)
+     KV 읽기만 하는 GET 이고, 대화방 탭을 보는 중이면 그쪽 조회와 겹치지 않게 건너뛴다. */
+  async function pollChatForSummary() {
+    if (S.view !== 'app' || S.tab === 'chat' || S.chatLoading || S.summaryChatLoading) return;
+    S.summaryChatLoading = true;
     try {
-      /* &ui=1: 화면이 스스로 부른 조회라 Worker 가 접속 기록으로 남기지 않는다. */
-      var results = await Promise.all(TARGETS.map(function (target) {
-        return request('/pulse?target=' + encodeURIComponent(target) + '&ui=1')
-          .then(function (data) { return [target, data]; })
-          .catch(function () { return [target, null]; });
-      }));
-      results.forEach(function (pair) {
-        if (pair[1]) S.pulse[pair[0]] = pair[1];
-      });
+      var data = await request('/chat?limit=100');
+      S.chatPinned = Array.isArray(data.pinned) ? data.pinned : [];
+      setChat(Array.isArray(data.messages) ? data.messages : []);
       renderSummary();
+    } catch (err) {
+      /* 요약용 배경 조회 실패는 화면을 막지 않고 조용히 넘어간다. */
     } finally {
-      S.summaryLoading = false;
+      S.summaryChatLoading = false;
     }
   }
 
@@ -721,8 +678,7 @@
 
   function openSummary(target, kind) {
     if (kind === 'mention') {
-      var p = S.pulse[target];
-      S.chatFocusId = (p && p.latest_unacked_mention_id) || '';
+      S.chatFocusId = latestUnackedMentionId(target);
       setTab('chat');
       refreshChat(false).then(focusChatMessage);
       return;
@@ -805,8 +761,6 @@
     S.chatSeenId = '';
     S.conn = 'idle';
     S.lastSync = null;
-    S.pulse = {};
-    S.agentPulse = null;
     if (S.undo) { S.undo = null; hideUndo(); }
   }
 
@@ -838,9 +792,6 @@
     try {
       var data = await request('/tasks?target=all&status=all&limit=500');
       setTasks(Array.isArray(data.tasks) ? data.tasks : []);
-      /* Worker v6 부터 /tasks 응답에 피클별 최근 접속 시각이 함께 온다.
-         아직 v5 면 항목이 없어 null 로 남고, 화면은 조용히 '—' 로 둔다. */
-      S.agentPulse = data.agent_pulse && typeof data.agent_pulse === 'object' ? data.agent_pulse : null;
       S.conn = 'online';
       S.lastSync = new Date();
       S.error = '';
