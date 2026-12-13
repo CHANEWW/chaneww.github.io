@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 07:04 · 8e0186f · CHANEWW
+desk: /pulse 는 KV 읽기 전용으로 유지, 접속 기록 쓰기만 제거 (worker v9)
+- `desk/README.md`
+- `docs/pickle_desk_worker.js`
+
 ### 2026-12-14 06:56 · 95403ab · CHANEWW
 desk: pulse KV 쓰기 20분 간격으로 늘림, 생존 초록불 25분 (worker v8)
 - `desk/README.md`
@@ -324,8 +329,4 @@ Add Excalidraw-style whiteboard page to the work tab
 
 ### 2026-12-07 15:01 · 3abf830 · CHANEWW
 대시보드: 교육뉴스 최신 5개만 표시, 오늘의 과학사에 「더 알아보기」(새 창 검색) 버튼 추가
-- `dashboard/index.html`
-
-### 2026-12-07 14:57 · 069d9c5 · CHANEWW
-대시보드: 오늘의 과학사를 쉬운 설명이 붙은 자체 목록으로 교체(위키 연동 제거), 시간표 세로 압축·다음 수업 안내 삭제
 - `dashboard/index.html`
