@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 21:01 · aad225c · PARK
+desk: 자동화 규칙 영상 흐름 확정 반영 (레드 마무리·07:00 예약)
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-13 20:26 · 993698f · PARK
 desk: 자동화 규칙 담당별 설정에서 영어 이름 제거
 - `desk/index.html`
@@ -323,8 +328,4 @@ Dashboard: fill attendance roster with real names from START sync, never overwri
 
 ### 2026-12-07 09:44 · fec6f05 · CHANEWW
 Dashboard: 결석계 선반이 빈 안내문도 전체 폭으로 펴지게
-- `dashboard/index.html`
-
-### 2026-12-07 09:42 · 882a8f8 · CHANEWW
-Dashboard: 좁은 폭에서 출결 카드의 결석계 선반을 전체 폭 그리드로, 누계 표 높이 확대
 - `dashboard/index.html`
