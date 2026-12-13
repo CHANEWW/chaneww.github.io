@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-13 14:30 · 1f9cc77 · CHANEWW
+대시보드: 국가별 접속 로그(geo) 카드가 동기화 뒤 사라지던 문제 수정(동기화 Worker TYPES에 geo 추가·이 기기 보존)
+- `dashboard/index.html`
+- `dashboard/sw.js`
+- `docs/start_sync_worker.js`
+
 ### 2026-12-13 00:00 · 890574c · CHANEWW
 피클로드: 담당별 최근 /pulse 생존 표시(초록·노랑·회색불) + Worker v6
 - `desk/README.md`
@@ -327,11 +333,3 @@ Add IndexNow workflow for URL submission
 색인: IndexNow 키 파일 + 제출 스크립트(워크플로는 GitHub 웹에서 추가 — 앱 권한에 workflows 없음)
 - `.github/scripts/indexnow.py`
 - `efc6ed8d1e738528c994da011fac59cb.txt`
-
-### 2026-12-06 21:42 · 32ae36f · CHANEWW
-리퀴드 글래스: 메인·업무·대시보드에 공용 유리 디자인(labs/common/liquid-glass.css·js) — 기기 성능 따라 high/mid/low 단계, 스크롤이 느리면 자동 강등, 크롬 빠른 기기는 가장자리 굴절
-- `dashboard/index.html`
-- `index.html`
-- `labs/common/liquid-glass.css`
-- `labs/common/liquid-glass.js`
-- `work.html`
