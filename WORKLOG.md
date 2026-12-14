@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 22:27 · 69e0f9e · PARK
+젤리톡: 파비콘 캐시 갱신
+- `jellytalk/index.html`
+
 ### 2026-12-14 22:21 · 011bd0a · CHANEWW
 젤리톡: 새 앱 아이콘(512/256/192/180) 적용 및 desk 아이콘 경로 제거, 캐시 v2
 - `jellytalk/apple-touch-icon.png`
@@ -347,8 +351,4 @@ dashboard: add per-date full view and navigation for country analytics logs
 
 ### 2026-12-08 10:19 · 41f1e84 · CHANEWW
 대시보드: 왼쪽 탭 이름 「오늘」을 「메인」으로 변경
-- `dashboard/index.html`
-
-### 2026-12-08 10:16 · 5683f79 · CHANEWW
-대시보드: 퀵 워프에서 유튜브 바로가기 삭제
 - `dashboard/index.html`
