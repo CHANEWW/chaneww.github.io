@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 08:22 · 66cc33b · PARK
+대시보드: 왼쪽 복무 탭 추가 — 나이스 캡쳐 사진·엑셀 업로드로 개인 복무 달력 색칠
+- `dashboard/bokmu.html`
+- `dashboard/index.html`
+
 ### 2026-12-14 22:27 · 69e0f9e · PARK
 젤리톡: 파비콘 캐시 갱신
 - `jellytalk/index.html`
@@ -348,7 +353,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 - `docs/picture_box_worker.js`
 - `index.html`
 - … 외 3개 파일
-
-### 2026-12-08 10:19 · 41f1e84 · CHANEWW
-대시보드: 왼쪽 탭 이름 「오늘」을 「메인」으로 변경
-- `dashboard/index.html`
