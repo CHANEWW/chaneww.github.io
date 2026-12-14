@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 21:40 · eb9d2dd · 박찬우
+앱 아이콘: 어두운 남색·검정 번개를 밝은 하늘색 배경·노란 번개로 교체(icon-192/512, apple-touch-icon, favicon)
+- `apple-touch-icon.png`
+- `favicon-32x32.png`
+- `favicon.ico`
+- `icon-192.png`
+- `icon-512.png`
+
 ### 2026-12-14 20:49 · b94cf6d · PARK
 desk: 자동화 규칙 담당별 워크플로우 다이어그램 추가
 - `desk/index.html`
@@ -327,8 +335,4 @@ Add Excalidraw-style whiteboard page to the work tab
 
 ### 2026-12-07 15:37 · 07816e4 · CHANEWW
 대시보드: visionOS 유리 다듬기 — 흐린 실내 배경·밝은 유리판·테두리 빛·색 원판 아이콘·흰 캡슐 선택·마우스 하이라이트
-- `dashboard/index.html`
-
-### 2026-12-07 15:09 · 8467e6b · CHANEWW
-대시보드: visionOS 그래파이트 유리 디자인(어두운 테마) 적용·기본값으로, 휴대폰 상단 제목·버튼 겹침 수정
 - `dashboard/index.html`
