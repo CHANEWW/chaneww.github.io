@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 21:42 · 4232ef6 · PARK
+desk: 워크플로우 화살표 겹침 수정, 전체 흐름도 제거
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-14 21:40 · eb9d2dd · 박찬우
 앱 아이콘: 어두운 남색·검정 번개를 밝은 하늘색 배경·노란 번개로 교체(icon-192/512, apple-touch-icon, favicon)
 - `apple-touch-icon.png`
@@ -332,7 +337,3 @@ Add Excalidraw-style whiteboard page to the work tab
 대시보드: 서버 동기화 상태를 상단 캡슐로 표시·업무탭 PIN 자동 연결·이름·테마도 서버 저장, start Worker v3(시간표 학교·교사·설정값 보존)
 - `dashboard/index.html`
 - `docs/start_sync_worker.js`
-
-### 2026-12-07 15:37 · 07816e4 · CHANEWW
-대시보드: visionOS 유리 다듬기 — 흐린 실내 배경·밝은 유리판·테두리 빛·색 원판 아이콘·흰 캡슐 선택·마우스 하이라이트
-- `dashboard/index.html`
