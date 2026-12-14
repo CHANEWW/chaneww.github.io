@@ -6,6 +6,14 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 21:43 · 539e4ab · 박찬우
+앱 아이콘: 하늘~보라 그라데이션 배경·글로우 흰 번개(시안 C)로 교체
+- `apple-touch-icon.png`
+- `favicon-32x32.png`
+- `favicon.ico`
+- `icon-192.png`
+- `icon-512.png`
+
 ### 2026-12-14 21:42 · 4232ef6 · PARK
 desk: 워크플로우 화살표 겹침 수정, 전체 흐름도 제거
 - `desk/index.html`
@@ -332,8 +340,3 @@ Add Excalidraw-style whiteboard page to the work tab
 - `class/whiteboard.js`
 - `class/whiteboard.webmanifest`
 - `work.html`
-
-### 2026-12-07 15:42 · d3e87d7 · CHANEWW
-대시보드: 서버 동기화 상태를 상단 캡슐로 표시·업무탭 PIN 자동 연결·이름·테마도 서버 저장, start Worker v3(시간표 학교·교사·설정값 보존)
-- `dashboard/index.html`
-- `docs/start_sync_worker.js`
