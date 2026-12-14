@@ -2,17 +2,17 @@
    · Network-First: 온라인일 때는 항상 새 파일을 먼저 받는다(업데이트가 바로 반영).
    · 오프라인일 때만 캐시로 연다. Worker(KV) 응답은 캐시하지 않는다.
    · /jellytalk/ 범위에서만 동작한다(예전 /desk/ 주소는 여기로 이동한다). */
-var CACHE_NAME = 'jellytalk-v1';
+var CACHE_NAME = 'jellytalk-v2';
 var SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.webmanifest',
-  '../desk/icon.png',
-  '../desk/icon-192.png',
-  '../desk/icon-512.png',
-  '../desk/apple-touch-icon.png'
+  './icon.png',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', function (event) {
