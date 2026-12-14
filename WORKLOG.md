@@ -6,6 +6,17 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 22:12 · 57f8c82 · PARK
+젤리톡: 피클로드 이름 변경, 주소 desk에서 jellytalk로 이동
+- `desk/index.html`
+- `jellytalk/README.md`
+- `jellytalk/app.js`
+- `jellytalk/icon.svg`
+- `jellytalk/index.html`
+- `jellytalk/manifest.webmanifest`
+- `jellytalk/styles.css`
+- `jellytalk/sw.js`
+
 ### 2026-12-14 21:56 · e38c144 · PARK
 desk: 썸네일 브랜드 문구 금지 규칙 추가
 - `desk/index.html`
@@ -335,8 +346,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 10:14 · c4dced8 · CHANEWW
 대시보드: 지금 우리 반은 5반·7반 캡슐을 누르면 바로 선택 표시가 옮겨 가도록 수정
 - `dashboard/index.html`
-
-### 2026-12-08 10:04 · a585c9d · CHANEWW
-대시보드: 탭 안 카드 겹침 간격 수정·시간표 제목 단순화·카드 이동(어디든 닿으면 밀기·맨 끝)·가로·세로 크기 조절·크기 한 번에 맞추기·날씨 글씨를 온도 위로 정리
-- `dashboard/index.html`
-- `docs/start_sync_worker.js`
