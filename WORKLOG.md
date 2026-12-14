@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 08:37 · 343dcc9 · PARK
+복무 달력: 칸을 08:30~16:30 시간축으로 쪼개 해당 시간 구간만 색칠
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 08:29 · 0777929 · PARK
 복무 달력: 육아시간 분류 강화·종류 일괄 변경, 칸 전체 색칠 스타일로 변경
 - `dashboard/bokmu.html`
@@ -340,8 +344,4 @@ dashboard: add per-date full view and navigation for country analytics logs
 
 ### 2026-12-08 10:24 · 5c8b04a · CHANEWW
 대시보드: 한 줄에 나란한 카드들의 아래쪽 높이가 달력 때문에 어긋나던 것을 맞춤(달력 둘째 줄이 비면 한 줄로 취급)
-- `dashboard/index.html`
-
-### 2026-12-08 10:23 · 62be379 · CHANEWW
-대시보드: 시간표 PIN을 가려서 입력하는 창으로 바꾸고, PIN이 맞으면 시간표·우리 반·서버 저장·서비스 상태를 한 번에 활성화
 - `dashboard/index.html`
