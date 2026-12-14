@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 21:56 · e38c144 · PARK
+desk: 썸네일 브랜드 문구 금지 규칙 추가
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-14 21:54 · 019b644 · PARK
 desk: 자동화 규칙 문단 나누기 가독성 규칙 추가
 - `desk/index.html`
@@ -335,7 +340,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 대시보드: 탭 안 카드 겹침 간격 수정·시간표 제목 단순화·카드 이동(어디든 닿으면 밀기·맨 끝)·가로·세로 크기 조절·크기 한 번에 맞추기·날씨 글씨를 온도 위로 정리
 - `dashboard/index.html`
 - `docs/start_sync_worker.js`
-
-### 2026-12-08 00:29 · 8cb9443 · Claude
-대시보드: 왼쪽 탭 7개(오늘·지금 우리 학교는·지금 우리 반은·수업·업무·읽을거리·운영) 도입, 학교·우리 반 고정 카드 추가
-- `dashboard/index.html`
