@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 20:49 · b94cf6d · PARK
+desk: 자동화 규칙 담당별 워크플로우 다이어그램 추가
+- `desk/index.html`
+- `desk/styles.css`
+- `desk/sw.js`
+
 ### 2026-12-14 07:04 · 8e0186f · CHANEWW
 desk: /pulse 는 KV 읽기 전용으로 유지, 접속 기록 쓰기만 제거 (worker v9)
 - `desk/README.md`
@@ -325,8 +331,4 @@ Add Excalidraw-style whiteboard page to the work tab
 
 ### 2026-12-07 15:09 · 8467e6b · CHANEWW
 대시보드: visionOS 그래파이트 유리 디자인(어두운 테마) 적용·기본값으로, 휴대폰 상단 제목·버튼 겹침 수정
-- `dashboard/index.html`
-
-### 2026-12-07 15:01 · 3abf830 · CHANEWW
-대시보드: 교육뉴스 최신 5개만 표시, 오늘의 과학사에 「더 알아보기」(새 창 검색) 버튼 추가
 - `dashboard/index.html`
