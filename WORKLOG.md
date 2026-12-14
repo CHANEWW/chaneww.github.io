@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 08:45 · 6d1609f · PARK
+복무 달력: 엑셀 읽기 오류(m is not defined) 수정
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 08:37 · 343dcc9 · PARK
 복무 달력: 칸을 08:30~16:30 시간축으로 쪼개 해당 시간 구간만 색칠
 - `dashboard/bokmu.html`
@@ -341,7 +345,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 02:20 · b41c413 · Claude
 메인: 히어로 설명 글자 15→17px 확대·색 진하게(깨져 보임 개선)
 - `index.html`
-
-### 2026-12-08 10:24 · 5c8b04a · CHANEWW
-대시보드: 한 줄에 나란한 카드들의 아래쪽 높이가 달력 때문에 어긋나던 것을 맞춤(달력 둘째 줄이 비면 한 줄로 취급)
-- `dashboard/index.html`
