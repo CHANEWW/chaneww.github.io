@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 21:54 · 019b644 · PARK
+desk: 자동화 규칙 문단 나누기 가독성 규칙 추가
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-14 21:45 · d397d25 · PARK
 desk: 워크플로우 노드 재배치로 겹침 제거
 - `desk/index.html`
@@ -334,7 +339,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 00:29 · 8cb9443 · Claude
 대시보드: 왼쪽 탭 7개(오늘·지금 우리 학교는·지금 우리 반은·수업·업무·읽을거리·운영) 도입, 학교·우리 반 고정 카드 추가
 - `dashboard/index.html`
-
-### 2026-12-07 15:50 · 9880ccd · CHANEWW
-Normalize imported Excalidraw line coordinates
-- `class/whiteboard.js`
