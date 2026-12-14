@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-14 21:45 · d397d25 · PARK
+desk: 워크플로우 노드 재배치로 겹침 제거
+- `desk/index.html`
+- `desk/sw.js`
+
 ### 2026-12-14 21:43 · 539e4ab · 박찬우
 앱 아이콘: 하늘~보라 그라데이션 배경·글로우 흰 번개(시안 C)로 교체
 - `apple-touch-icon.png`
@@ -333,10 +338,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-07 15:50 · 9880ccd · CHANEWW
 Normalize imported Excalidraw line coordinates
 - `class/whiteboard.js`
-
-### 2026-12-07 15:46 · faeba31 · CHANEWW
-Add Excalidraw-style whiteboard page to the work tab
-- `class/whiteboard.html`
-- `class/whiteboard.js`
-- `class/whiteboard.webmanifest`
-- `work.html`
