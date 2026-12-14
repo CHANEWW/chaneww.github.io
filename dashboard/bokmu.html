@@ -57,8 +57,12 @@
   .day.has-pending{outline:2px dashed rgba(13,21,38,.6);outline-offset:-4px}
   .day.has-pending::after{content:'';position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(45deg,rgba(255,255,255,.38) 0 7px,transparent 7px 14px)}
-  .fill-label{position:relative;z-index:1;display:flex;align-items:center;gap:5px;
-    font-size:12.5px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden}
+  .fill-label{position:absolute;z-index:2;left:5px;right:5px;display:flex;align-items:center;gap:5px;
+    font-size:12.5px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;
+    background:rgba(255,255,255,.88);border-radius:7px;padding:1px 5px;color:var(--ink)}
+  .axis{position:absolute;z-index:1;right:4px;font-size:8.5px;font-weight:700;color:rgba(13,21,38,.55);
+    background:rgba(255,255,255,.75);border-radius:4px;padding:0 3px;line-height:1.5;pointer-events:none}
+  .axis.top{top:3px}.axis.bot{bottom:3px}
   .fill-label .abbr{flex:0 0 auto;background:rgba(255,255,255,.92);color:var(--ink);
     border-radius:6px;padding:1px 5px;font-size:12px}
   .fill-label .lbl{overflow:hidden;text-overflow:ellipsis}
@@ -94,7 +98,7 @@
   th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:middle}
   th{color:var(--muted);font-size:12px;white-space:nowrap}
   td input,td select{padding:6px 8px;font-size:13.5px;width:100%}
-  td .w-date{width:132px} td .w-num{width:76px}
+  td .w-date{width:132px} td .w-num{width:76px} td .w-time{width:104px}
 
   /* 집계 · 상세 */
   .stat{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -113,7 +117,8 @@
     .grid{grid-template-columns:1fr}
     .day{min-height:78px;padding:5px;border-radius:11px;gap:2px}
     .day .num{font-size:13px}
-    .fill-label{font-size:11.5px;gap:3px}
+    .fill-label{font-size:11px;gap:3px;left:3px;right:3px;padding:1px 3px}
+    .axis{display:none}
     .fill-label .abbr{font-size:11.5px;padding:1px 4px}
     .chip{font-size:10.5px;padding:1px 4px}
     .wrap{padding:12px 10px 32px}
@@ -125,7 +130,7 @@
 <div class="wrap">
   <section class="card">
     <h1>🗓️ 개인 복무 달력</h1>
-    <p class="sub">나이스 복무 화면을 캡쳐한 사진이나 엑셀·CSV 파일을 올리면, 날짜와 복무 종류를 읽어 월별 달력에 색으로 칠해 드립니다. 줄글 붙여넣기와 직접 입력도 됩니다.</p>
+    <p class="sub">나이스 복무 화면을 캡쳐한 사진이나 엑셀·CSV 파일을 올리면, 날짜와 복무 종류·시간을 읽어, 날짜 칸을 근무시간 08:30~16:30으로 나눈 시간축에 해당 구간만 색으로 칠해 드립니다. 줄글 붙여넣기와 직접 입력도 됩니다.</p>
     <p class="privacy" style="margin-top:12px">🔒 <b>개인정보 안내</b> — 사진·엑셀 파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다. 복무 기록은 이 기기의 브라우저 저장소(localStorage)에만 저장되며, 아래 「전체 삭제」로 언제든 지울 수 있습니다. 공용 PC에서는 사용 후 삭제를 권합니다.</p>
   </section>
 
@@ -153,7 +158,7 @@
           <button class="btn" id="previewBulkApply" type="button">일괄 변경</button>
         </div>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>시작일</th><th>종료일</th><th>복무 종류</th><th>시간</th><th>반일</th><th>상태</th><th>메모</th><th></th></tr></thead>
+          <thead><tr><th>시작일</th><th>종료일</th><th>복무 종류</th><th>시작</th><th>종료</th><th>시간</th><th>반일</th><th>상태</th><th>메모</th><th></th></tr></thead>
           <tbody id="previewBody"></tbody>
         </table></div>
         <p class="msg" id="previewMsg"></p>
@@ -201,6 +206,8 @@
           <label>종료일 (기간일 때만)<input type="date" id="fEnd"></label>
           <label>복무 종류<select id="fType"></select></label>
           <label>시간 (시간 단위일 때만)<input type="number" id="fHours" min="0" max="24" step="0.5" placeholder="예: 2"></label>
+          <label>시작 시간 (선택)<input type="time" id="fStart"></label>
+          <label>종료 시간 (선택)<input type="time" id="fEndTime"></label>
           <label>상태<select id="fStatus">
             <option value="done">결재완료</option>
             <option value="pending">신청 중</option>
@@ -333,12 +340,32 @@ function findStatus(line){
   for(i = 0; i < DONE_WORDS.length; i++) if(line.indexOf(DONE_WORDS[i]) >= 0) return 'done';
   return 'done';
 }
+/* 근무시간 축: 칸 위쪽이 08:30, 아래쪽이 16:30 */
+var WORK_START = 8 * 60 + 30, WORK_END = 16 * 60 + 30;
+function clockToMin(v){
+  var m = String(v == null ? '' : v).match(/(오전|오후)?\s*(\d{1,2}):(\d{2})/);
+  if(!m) return null;
+  var h = +m[2], min = +m[3];
+  if(m[1] === '오후' && h < 12) h += 12;
+  if(m[1] === '오전' && h === 12) h = 0;
+  if(h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+function minToClock(min){ return pad2(Math.floor(min / 60)) + ':' + pad2(min % 60); }
+/* "15:30~16:30" 같은 시간 범위 → {start:'15:30', end:'16:30', hours:1} 또는 null */
+function findTimeRange(line){
+  var m = String(line).match(/(오전|오후)?\s*\d{1,2}:\d{2}\s*[~\-–—]\s*(오전|오후)?\s*\d{1,2}:\d{2}/);
+  if(!m) return null;
+  var parts = m[0].split(/[~\-–—]/);
+  var a = clockToMin(parts[0]);
+  var b = clockToMin((m[2] ? '' : (m[1] || '')) + parts[1]);
+  if(a == null || b == null || b <= a) return null;
+  return { start: minToClock(a), end: minToClock(b),
+           hours: Math.round((b - a) / 60 * 10) / 10 };
+}
 function findHours(line){
-  var m = line.match(/(\d{1,2}):(\d{2})\s*[~\-–]\s*(\d{1,2}):(\d{2})/);
-  if(m){
-    var h = (+m[3] * 60 + +m[4] - (+m[1] * 60 + +m[2])) / 60;
-    if(h > 0 && h <= 24) return Math.round(h * 10) / 10;
-  }
+  var range = findTimeRange(line);
+  if(range) return range.hours;
   m = line.match(/(\d+(?:\.\d+)?)\s*시간/);
   if(m){ var v = parseFloat(m[1]); if(v > 0 && v <= 24) return v; }
   return null;
@@ -354,11 +381,17 @@ function parseText(text, baseYear){
     var type = findType(line);
     var dates = findDates(line, baseYear);
     if(!type || !dates.length){ unparsed.push(line); return; }
+    var range = findTimeRange(line);
     var entry = {
       date: dates[0].date, endDate: null, type: type,
+      start: range ? range.start : null, end: range ? range.end : null,
       hours: findHours(line), half: type === '반일연가' || (type !== '육아시간' && /반일/.test(line)),
       status: findStatus(line), note: ''
     };
+    if(entry.half && !entry.start){
+      if(/오전/.test(line)){ entry.start = '08:30'; entry.end = '12:30'; }
+      else if(/오후/.test(line)){ entry.start = '12:30'; entry.end = '16:30'; }
+    }
     if(entry.half && entry.hours == null) entry.hours = 4;
     if(dates.length >= 2){
       var between = line.slice(dates[0].index + dates[0].len, dates[1].index);
@@ -396,6 +429,8 @@ function parseRows(rows, baseYear){
   baseYear = baseYear || new Date().getFullYear();
   var headerIdx = -1, col = {};
   var HEADERS = [
+    ['startTime', /시작\s*시간|시작시각|복무시작/],
+    ['endTime', /종료\s*시간|종료시각|복무종료/],
     ['date', /날짜|일자|시작|신청일|복무일/],
     ['end', /종료|끝|까지/],
     ['period', /기간/],
@@ -453,8 +488,19 @@ function parseRows(rows, baseYear){
     }
     var half = type === '반일연가' || (type !== '육아시간' && /반일/.test(typeText));
     if(half && hours == null) hours = 4;
+    var range = findTimeRange(cells.map(String).join(' '));
+    var start = range ? range.start : null, end = range ? range.end : null;
+    if(!start && col.startTime != null && col.endTime != null){
+      var a = clockToMin(cells[col.startTime]), b = clockToMin(cells[col.endTime]);
+      if(a != null && b != null && b > a){ start = minToClock(a); end = minToClock(b); }
+    }
+    if(start && hours == null) hours = Math.round((clockToMin(end) - clockToMin(start)) / 60 * 10) / 10;
+    if(half && !start){
+      if(/오전/.test(typeText + noteText)){ start = '08:30'; end = '12:30'; }
+      else if(/오후/.test(typeText + noteText)){ start = '12:30'; end = '16:30'; }
+    }
     entries.push({
-      date: date, endDate: endDate, type: type, hours: hours, half: half,
+      date: date, endDate: endDate, type: type, start: start, end: end, hours: hours, half: half,
       status: col.status != null ? findStatus(String(cells[col.status])) : 'done',
       note: noteText.trim()
     });
@@ -502,38 +548,62 @@ function entryDates(e){
   return out;
 }
 /* 하루 환산 일수: 기간은 날짜 수, 반일은 0.5, 시간 단위는 시간/8 */
+function entryMinutes(e){
+  var a = clockToMin(e.start), b = clockToMin(e.end);
+  return (a != null && b != null && b > a) ? b - a : null;
+}
 function entryDays(e){
   var n = entryDates(e).length;
+  var mins = entryMinutes(e);
+  if(mins != null && n === 1) return mins / 60 / 8;
   if(e.half) return 0.5 * n;
   if(e.hours != null && n === 1) return e.hours / 8;
   return n;
 }
 
 /* ── 달력 그리기 ────────────────────────────────────── */
-/* 칸 배경: 복무 1건이면 칸 전체를 그 색으로, 반일·시간 단위는 비율만큼 아래부터 진하게,
-   여러 건이면 칸을 가로 띠로 나눠 각 색으로 칠한다 */
+/* 칸 세로축 = 근무시간 08:30(위)~16:30(아래). 각 항목의 시간 구간만큼만 그 색으로 칠한다.
+   시작·종료가 있으면 그 구간, 반일은 절반, 시간만 있으면 아래쪽 비율, 전일은 칸 전체. */
+function entrySpan(e){
+  var a = clockToMin(e.start), b = clockToMin(e.end);
+  if(a != null && b != null && b > a){
+    var from = Math.max(0, Math.min(100, (a - WORK_START) / (WORK_END - WORK_START) * 100));
+    var to = Math.max(0, Math.min(100, (b - WORK_START) / (WORK_END - WORK_START) * 100));
+    if(to > from) return [from, to];
+    return [Math.max(0, from - 4), Math.min(100, from + 4)];
+  }
+  if(e.half) return [50, 100];
+  if(e.hours != null){
+    var r = Math.max(0.08, Math.min(1, e.hours / 8));
+    return [100 - r * 100, 100];
+  }
+  return [0, 100];
+}
 function entryRatio(e){
-  if(e.half) return 0.5;
-  if(e.hours != null) return Math.max(0.08, Math.min(1, e.hours / 8));
-  return 1;
+  var sp = entrySpan(e);
+  return (sp[1] - sp[0]) / 100;
 }
 function dayBackground(list){
   if(!list.length) return '';
-  var stops = [], pos = 0, share = 100 / list.length;
-  list.forEach(function(e){
-    var c = (TYPES[e.type] || TYPES['기타']).color;
-    var r = entryRatio(e);
-    var segTop = pos, segBot = pos + share;
-    var fillTo = segBot - share * r; /* 띠 안에서 아래쪽 비율만큼 진하게 */
-    if(r >= 1){
-      stops.push(c + ' ' + segTop + '%', c + ' ' + segBot + '%');
-    }else{
-      stops.push(c + '2e ' + segTop + '%', c + '2e ' + fillTo + '%',
-                 c + ' ' + fillTo + '%', c + ' ' + segBot + '%');
-    }
-    pos = segBot;
+  var ivs = list.map(function(e){
+    var sp = entrySpan(e);
+    return { from: sp[0], to: sp[1], color: (TYPES[e.type] || TYPES['기타']).color };
   });
-  return 'background:linear-gradient(to bottom,' + stops.join(',') + ')';
+  var bounds = [0, 100];
+  ivs.forEach(function(iv){ bounds.push(iv.from, iv.to); });
+  bounds = bounds.filter(function(v, i){ return bounds.indexOf(v) === i; })
+                 .sort(function(x, y){ return x - y; });
+  var stops = [];
+  for(var i = 0; i < bounds.length - 1; i++){
+    var from = bounds[i], to = bounds[i + 1];
+    if(to <= from) continue;
+    var mid = (from + to) / 2, color = '#ffffff';
+    ivs.forEach(function(iv){ if(mid >= iv.from && mid < iv.to) color = iv.color; });
+    stops.push(color + ' ' + from + '%', color + ' ' + to + '%');
+  }
+  /* 12:30 중간 눈금선 */
+  return 'background:linear-gradient(to bottom,transparent calc(50% - 0.5px),rgba(13,21,38,.22) calc(50% - 0.5px),rgba(13,21,38,.22) calc(50% + 0.5px),transparent calc(50% + 0.5px)),' +
+    'linear-gradient(to bottom,' + stops.join(',') + ')';
 }
 function renderCalendar(){
   $('ymLabel').textContent = view.y + '년 ' + view.m + '월';
@@ -555,18 +625,25 @@ function renderCalendar(){
     var out = dayNum < 1 || dayNum > daysInMonth;
     var dow = d.getDay();
     var list = byDate[ds] || [];
-    var dark = list.length > 0 && list.every(function(e){ return entryRatio(e) >= 1; });
+    var dark = false;
     var cls = 'day' + (out ? ' out' : '') + (ds === todayStr() ? ' today' : '') +
       (ds === selected ? ' sel' : '') + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') +
       (list.length ? ' filled' : '') + (dark ? ' on-dark' : '') +
       (list.some(function(e){ return e.status === 'pending'; }) ? ' has-pending' : '');
     var labels = list.map(function(e){
       var t = TYPES[e.type] || TYPES['기타'];
-      var label = e.type + (e.hours != null && !e.half ? ' ' + e.hours + '시간' : '') +
+      var when = (e.start && e.end) ? e.start + '~' + e.end
+        : (e.hours != null && !e.half ? e.hours + '시간' : '');
+      var label = e.type + (when ? ' ' + when : '') +
         (e.status === 'pending' ? ' (신청 중)' : '');
-      return '<span class="fill-label" title="' + esc(label) + '">' +
-        '<span class="abbr">' + t.abbr + '</span><span class="lbl">' + esc(label) + '</span></span>';
+      var sp = entrySpan(e);
+      var top = Math.max(16, Math.min(82, sp[0] + 2));
+      return '<span class="fill-label" style="top:' + top + '%" title="' + esc(label) + '">' +
+        '<span class="abbr" style="background:' + t.color + ';color:#fff">' + t.abbr + '</span>' +
+        '<span class="lbl">' + esc(label) + '</span></span>';
     }).join('');
+    if(list.length)
+      labels += '<span class="axis top">8:30</span><span class="axis bot">16:30</span>';
     var bg = dayBackground(list);
     html += '<button type="button" class="' + cls + '" data-date="' + ds + '" aria-label="' + ds + '"' +
       (bg ? ' style="' + bg + '"' : '') + '>' +
@@ -587,6 +664,7 @@ function renderLegend(){
     return '<span><i class="dot" style="background:' + t.color + '"></i>' + k + ' (' + t.abbr + ')</span>';
   }).join('');
   html += '<span><i class="dot pending"></i>신청 중 (빗금)</span>';
+  html += '<span>칸 위쪽 08:30 · 아래쪽 16:30 시간축</span>';
   $('legend').innerHTML = html;
 }
 function moveMonth(delta){
@@ -613,6 +691,7 @@ function renderSelected(){
   $('selList').innerHTML = list.map(function(e){
     var t = TYPES[e.type] || TYPES['기타'];
     var meta = [e.endDate ? e.date + ' ~ ' + e.endDate : e.date,
+      (e.start && e.end) ? e.start + '~' + e.end : '',
       e.hours != null ? e.hours + '시간' : '',
       e.status === 'pending' ? '신청 중' : '결재완료', e.note].filter(Boolean).join(' · ');
     return '<div class="entry"><span class="chip' + (e.status === 'pending' ? ' pending' : '') +
@@ -636,6 +715,8 @@ function renderSelected(){
       $('fEnd').value = e.endDate || '';
       $('fType').value = e.type;
       $('fHours').value = e.hours == null ? '' : e.hours;
+      $('fStart').value = e.start || '';
+      $('fEndTime').value = e.end || '';
       $('fStatus').value = e.status;
       $('fNote').value = e.note || '';
       $('fSave').textContent = '수정 저장';
@@ -654,11 +735,16 @@ $('entryForm').addEventListener('submit', function(ev){
   ev.preventDefault();
   var type = $('fType').value;
   var hours = $('fHours').value === '' ? null : parseFloat($('fHours').value);
+  var startMin = clockToMin($('fStart').value), endMin = clockToMin($('fEndTime').value);
+  var hasRange = startMin != null && endMin != null && endMin > startMin;
+  if(hasRange) hours = Math.round((endMin - startMin) / 60 * 10) / 10;
   var entry = {
     id: editingId || uid(),
     date: $('fDate').value,
     endDate: $('fEnd').value && $('fEnd').value > $('fDate').value ? $('fEnd').value : null,
     type: type,
+    start: hasRange ? minToClock(startMin) : null,
+    end: hasRange ? minToClock(endMin) : null,
     hours: hours,
     half: type === '반일연가',
     status: $('fStatus').value,
@@ -680,7 +766,9 @@ function sumBy(list){
   list.forEach(function(e){
     var o = out[e.type] = out[e.type] || { days: 0, hours: 0, count: 0 };
     o.days += entryDays(e);
-    o.hours += e.hours != null ? e.hours * entryDates(e).length : entryDates(e).length * 8;
+    var mins = entryMinutes(e);
+    o.hours += mins != null ? mins / 60 * entryDates(e).length
+      : e.hours != null ? e.hours * entryDates(e).length : entryDates(e).length * 8;
     o.count++;
   });
   return out;
@@ -761,6 +849,7 @@ $('bulkApply').addEventListener('click', function(){
 function showPreview(result, sourceLabel){
   preview = result.entries.map(function(e){
     return { date: e.date, endDate: e.endDate || '', type: e.type,
+      start: e.start || '', end: e.end || '',
       hours: e.hours, half: !!e.half, status: e.status, note: e.note || '' };
   });
   if(!preview.length){
@@ -787,6 +876,8 @@ function renderPreview(){
       '<td><input type="date" class="w-date" data-k="date" value="' + e.date + '"></td>' +
       '<td><input type="date" class="w-date" data-k="endDate" value="' + e.endDate + '"></td>' +
       '<td><select data-k="type">' + typeOptions(e.type) + '</select></td>' +
+      '<td><input type="time" class="w-time" data-k="start" value="' + (e.start || '') + '"></td>' +
+      '<td><input type="time" class="w-time" data-k="end" value="' + (e.end || '') + '"></td>' +
       '<td><input type="number" class="w-num" data-k="hours" min="0" max="24" step="0.5" value="' + (e.hours == null ? '' : e.hours) + '"></td>' +
       '<td><input type="checkbox" data-k="half"' + (e.half ? ' checked' : '') + ' aria-label="반일"></td>' +
       '<td><select data-k="status"><option value="done"' + (e.status === 'done' ? ' selected' : '') + '>결재완료</option>' +
@@ -801,6 +892,13 @@ function renderPreview(){
       else if(k === 'hours') preview[i].hours = inp.value === '' ? null : parseFloat(inp.value);
       else preview[i][k] = inp.value;
       if(k === 'type' && inp.value === '반일연가'){ preview[i].half = true; renderPreview(); }
+      if(k === 'start' || k === 'end'){
+        var a = clockToMin(preview[i].start), b = clockToMin(preview[i].end);
+        if(a != null && b != null && b > a){
+          preview[i].hours = Math.round((b - a) / 60 * 10) / 10;
+          renderPreview();
+        }
+      }
     });
   });
   Array.prototype.forEach.call($('previewBody').querySelectorAll('[data-del-preview]'), function(b){
@@ -817,13 +915,15 @@ $('applyPreview').addEventListener('click', function(){
     if(!e.date) return;
     var dup = state.entries.some(function(x){
       return x.date === e.date && (x.endDate || '') === (e.endDate || '') &&
-        x.type === e.type && (x.hours == null ? null : x.hours) === (e.hours == null ? null : e.hours);
+        x.type === e.type && (x.start || '') === (e.start || '') && (x.end || '') === (e.end || '') &&
+        (x.hours == null ? null : x.hours) === (e.hours == null ? null : e.hours);
     });
     if(dup){ skipped++; return; }
     state.entries.push({
       id: uid(), date: e.date,
       endDate: e.endDate && e.endDate > e.date ? e.endDate : null,
-      type: e.type, hours: e.hours, half: e.half, status: e.status, note: e.note
+      type: e.type, start: e.start || null, end: e.end || null,
+      hours: e.hours, half: e.half, status: e.status, note: e.note
     });
     added++;
   });
@@ -978,7 +1078,8 @@ $('sampleBtn').addEventListener('click', function(){
     { date: ymd(y, m, 3), type: '연가', hours: null, half: false, status: 'done', note: '예시' },
     { date: ymd(y, m, 7), type: '반일연가', hours: 4, half: true, status: 'done', note: '예시' },
     { date: ymd(y, m, 10), endDate: ymd(y, m, 11), type: '출장', hours: null, half: false, status: 'done', note: '예시' },
-    { date: ymd(y, m, 15), type: '조퇴', hours: 2, half: false, status: 'pending', note: '예시' },
+    { date: ymd(y, m, 15), type: '연가', start: '08:30', end: '10:30', hours: 2, half: false, status: 'done', note: '예시' },
+    { date: ymd(y, m, 15), type: '육아시간', start: '15:30', end: '16:30', hours: 1, half: false, status: 'done', note: '예시' },
     { date: ymd(y, m, 18), type: '병가', hours: null, half: false, status: 'done', note: '예시' },
     { date: ymd(y, m, 22), type: '특별휴가', hours: null, half: false, status: 'pending', note: '예시' }
   ];
@@ -988,7 +1089,7 @@ $('sampleBtn').addEventListener('click', function(){
     state.entries.push(s);
   });
   save(); refresh();
-  setMsg('dataMsg', '예시 데이터 6건을 넣었습니다. 실제 기록이 아니니 확인 후 삭제해 주세요.', 'ok');
+  setMsg('dataMsg', '예시 데이터 ' + samples.length + '건을 넣었습니다. 실제 기록이 아니니 확인 후 삭제해 주세요.', 'ok');
 });
 $('exportBtn').addEventListener('click', function(){
   var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
