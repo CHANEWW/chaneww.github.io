@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 09:21 · b3da936 · PARK
+복무 달력: 엑셀·CSV 업로드 보완(HTML표 xls·EUC-KR CSV·형식 판별), 겹침 구간 표시
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 08:45 · 6d1609f · PARK
 복무 달력: 엑셀 읽기 오류(m is not defined) 수정
 - `dashboard/bokmu.html`
@@ -341,7 +345,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 02:29 · 71a2ea0 · Claude
 가상실험 롤러코스터: 하단 바에 ▶출발·⏸일시정지(계속) 버튼 추가, 모바일은 아이콘만 표시
 - `labs/physics/mechanics/roller_coaster.html`
-
-### 2026-12-08 02:20 · b41c413 · Claude
-메인: 히어로 설명 글자 15→17px 확대·색 진하게(깨져 보임 개선)
-- `index.html`
