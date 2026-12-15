@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 10:00 · e833337 · PARK
+복무 달력: 칸 안 글자 제거, 색칠만 표시(범례로 구분)
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 09:21 · b3da936 · PARK
 복무 달력: 엑셀·CSV 업로드 보완(HTML표 xls·EUC-KR CSV·형식 판별), 겹침 구간 표시
 - `dashboard/bokmu.html`
@@ -341,7 +345,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 02:55 · da468dd · Claude
 가상실험 정전기 유도: 양대전체 접촉 방향 오류·극성 변경 시 전하 소멸·접지 방향/결과·유도 대전(접지 후 분리) 구현, 금속판 (+)·금속박 (-) 유도 표현, 전하 색 통일, 금속박 각도(벌어진 각도·최대 60°) 현실화, 시작 시 대전체를 멀리 배치
 - `labs/physics/electric/electrostaticinduction.html`
-
-### 2026-12-08 02:29 · 71a2ea0 · Claude
-가상실험 롤러코스터: 하단 바에 ▶출발·⏸일시정지(계속) 버튼 추가, 모바일은 아이콘만 표시
-- `labs/physics/mechanics/roller_coaster.html`
