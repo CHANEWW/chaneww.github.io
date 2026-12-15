@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 10:14 · 408558a · PARK
+복무 달력: 칸 테두리 복원·눈금선 제거로 색 띠가 칸 밖에 떠 보이지 않게
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 10:00 · e833337 · PARK
 복무 달력: 칸 안 글자 제거, 색칠만 표시(범례로 구분)
 - `dashboard/bokmu.html`
@@ -340,8 +344,4 @@ dashboard: add per-date full view and navigation for country analytics logs
 
 ### 2026-12-08 03:05 · 301f831 · Claude
 가상실험 정전기 유도: 극성·접촉·접지 버튼과 전하 기호를 서울남산체로 통일
-- `labs/physics/electric/electrostaticinduction.html`
-
-### 2026-12-08 02:55 · da468dd · Claude
-가상실험 정전기 유도: 양대전체 접촉 방향 오류·극성 변경 시 전하 소멸·접지 방향/결과·유도 대전(접지 후 분리) 구현, 금속판 (+)·금속박 (-) 유도 표현, 전하 색 통일, 금속박 각도(벌어진 각도·최대 60°) 현실화, 시작 시 대전체를 멀리 배치
 - `labs/physics/electric/electrostaticinduction.html`
