@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 10:16 · cf78e7a · PARK
+복무 달력: 시간 구간 일괄 적용 추가(오전 육아시간 위치 보정)
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 10:14 · 408558a · PARK
 복무 달력: 칸 테두리 복원·눈금선 제거로 색 띠가 칸 밖에 떠 보이지 않게
 - `dashboard/bokmu.html`
@@ -340,8 +344,4 @@ dashboard: add per-date full view and navigation for country analytics logs
 
 ### 2026-12-08 03:08 · f2c0017 · Claude
 가상실험 정전기 유도: (+)대전체 접촉 시 (+) 점은 유지하고 전자(-)가 막대에 도착해 쌓이도록 표현, '중화' 문구 제거
-- `labs/physics/electric/electrostaticinduction.html`
-
-### 2026-12-08 03:05 · 301f831 · Claude
-가상실험 정전기 유도: 극성·접촉·접지 버튼과 전하 기호를 서울남산체로 통일
 - `labs/physics/electric/electrostaticinduction.html`
