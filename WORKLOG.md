@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-15 10:17 · 0999716 · PARK
+복무 달력: 오전/오후 표기 시 시간 구간 추론해 상단/하단 색칠
+- `dashboard/bokmu.html`
+
 ### 2026-12-15 10:16 · cf78e7a · PARK
 복무 달력: 시간 구간 일괄 적용 추가(오전 육아시간 위치 보정)
 - `dashboard/bokmu.html`
@@ -341,7 +345,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 04:26 · dfa1541 · Claude
 메인: 히어로 제목·설명 글자 125% 확대(모바일 값 유지)
 - `index.html`
-
-### 2026-12-08 03:08 · f2c0017 · Claude
-가상실험 정전기 유도: (+)대전체 접촉 시 (+) 점은 유지하고 전자(-)가 막대에 도착해 쌓이도록 표현, '중화' 문구 제거
-- `labs/physics/electric/electrostaticinduction.html`
