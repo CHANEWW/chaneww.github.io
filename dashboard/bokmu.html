@@ -246,6 +246,24 @@
           <button class="btn" id="bulkApply" type="button">일괄 변경</button>
         </div>
         <p class="msg" id="bulkMsg"></p>
+        <h2 style="margin-top:16px">시간 구간 일괄 적용</h2>
+        <p class="sub" style="margin:0 0 10px">캡쳐에서 시작·종료 시간을 못 읽으면 시간 수만으로 아래쪽에 칠해집니다. 오전에 쓴 육아시간처럼 구간이 정해진 기록은 여기서 한 번에 넣어 주세요. 시간이 적힌 기록만 대상으로 합니다.</p>
+        <div class="row">
+          <label style="flex-direction:row;align-items:center">종류
+            <select id="spanType"></select>
+          </label>
+          <label style="flex-direction:row;align-items:center">시작
+            <input type="time" id="spanStart" value="08:30">
+          </label>
+          <label style="flex-direction:row;align-items:center">종료
+            <input type="time" id="spanEnd" value="09:30">
+          </label>
+          <label style="flex-direction:row;align-items:center;gap:5px">
+            <input type="checkbox" id="spanOverwrite"> 이미 구간 있는 기록도 덮어쓰기
+          </label>
+          <button class="btn" id="spanApply" type="button">구간 적용</button>
+        </div>
+        <p class="msg" id="spanMsg"></p>
       </section>
 
       <section class="card" aria-label="데이터 관리">
@@ -935,6 +953,43 @@ $('bulkApply').addEventListener('click', function(){
   applyBulkType($('bulkFrom').value, maxRaw === '' ? null : parseFloat(maxRaw), $('bulkTo').value);
 });
 
+/* ── 시간 구간 일괄 적용 (오전 육아시간 등 구간이 정해진 기록) ── */
+function spanTargets(type, overwrite){
+  return state.entries.filter(function(e){
+    if(e.type !== type) return false;
+    if(e.hours == null && !e.half) return false; /* 전일 기록은 건드리지 않음 */
+    if(!overwrite && e.start && e.end) return false;
+    return true;
+  });
+}
+function applyBulkSpan(type, start, end, overwrite){
+  var a = clockToMin(start), b = clockToMin(end);
+  if(a == null || b == null || b <= a){
+    setMsg('spanMsg', '시작·종료 시간을 확인해 주세요. 종료가 시작보다 뒤여야 합니다.', 'err');
+    return;
+  }
+  var targets = spanTargets(type, overwrite);
+  if(!targets.length){
+    setMsg('spanMsg', '조건에 맞는 기록이 없습니다. (' + type +
+      (overwrite ? '' : ' 중 시작·종료가 비어 있는 기록') + ')', 'err');
+    return;
+  }
+  var hours = Math.round((b - a) / 60 * 10) / 10;
+  var desc = type + ' 기록 ' + targets.length + '건에 ' + start + '~' + end +
+    ' (' + hours + '시간) 구간을 적용할까요?' +
+    (overwrite ? '\n이미 구간이 있는 기록도 덮어씁니다.' : '');
+  if(!confirm(desc)) return;
+  targets.forEach(function(e){
+    e.start = start; e.end = end; e.hours = hours; e.half = false;
+  });
+  save(); refresh();
+  setMsg('spanMsg', targets.length + '건에 ' + start + '~' + end + ' 구간을 적용했습니다.', 'ok');
+}
+$('spanApply').addEventListener('click', function(){
+  applyBulkSpan($('spanType').value, $('spanStart').value, $('spanEnd').value,
+    $('spanOverwrite').checked);
+});
+
 /* ── 미리보기 ───────────────────────────────────────── */
 function showPreview(result, sourceLabel){
   preview = result.entries.map(function(e){
@@ -951,7 +1006,11 @@ function showPreview(result, sourceLabel){
   }
   renderPreview();
   $('previewCard').classList.remove('hidden');
+  var noSpan = preview.filter(function(e){
+    return e.hours != null && !(e.start && e.end);
+  }).length;
   $('previewMsg').textContent = preview.length + '건을 읽었습니다.' +
+    (noSpan ? ' 시간 구간을 읽지 못한 ' + noSpan + '건은 시작·종료 칸이 비어 있어 칸 아래쪽에 칠해집니다. 오전 복무면 시작·종료 시간을 넣어 주세요.' : '') +
     (result.unparsed.length ? ' 읽지 못한 줄 ' + result.unparsed.length + '개: ' + result.unparsed.slice(0, 5).join(' / ') : '');
   $('previewMsg').className = 'msg' + (result.unparsed.length ? '' : ' ok');
   $('previewCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -967,8 +1026,10 @@ function renderPreview(){
       '<td><input type="date" class="w-date" data-k="date" value="' + e.date + '"></td>' +
       '<td><input type="date" class="w-date" data-k="endDate" value="' + e.endDate + '"></td>' +
       '<td><select data-k="type">' + typeOptions(e.type) + '</select></td>' +
-      '<td><input type="time" class="w-time" data-k="start" value="' + (e.start || '') + '"></td>' +
-      '<td><input type="time" class="w-time" data-k="end" value="' + (e.end || '') + '"></td>' +
+      '<td><input type="time" class="w-time" data-k="start" value="' + (e.start || '') + '"' +
+        (e.hours != null && !e.start ? ' style="outline:2px solid #f59e0b" title="시작 시간을 읽지 못했습니다"' : '') + '></td>' +
+      '<td><input type="time" class="w-time" data-k="end" value="' + (e.end || '') + '"' +
+        (e.hours != null && !e.end ? ' style="outline:2px solid #f59e0b" title="종료 시간을 읽지 못했습니다"' : '') + '></td>' +
       '<td><input type="number" class="w-num" data-k="hours" min="0" max="24" step="0.5" value="' + (e.hours == null ? '' : e.hours) + '"></td>' +
       '<td><input type="checkbox" data-k="half"' + (e.half ? ' checked' : '') + ' aria-label="반일"></td>' +
       '<td><select data-k="status"><option value="done"' + (e.status === 'done' ? ' selected' : '') + '>결재완료</option>' +
@@ -1248,6 +1309,8 @@ $('fType').innerHTML = typeOptionsHtml;
 $('bulkFrom').innerHTML = typeOptionsHtml;
 $('bulkTo').innerHTML = typeOptionsHtml;
 $('previewBulkType').innerHTML = typeOptionsHtml;
+$('spanType').innerHTML = typeOptionsHtml;
+$('spanType').value = '육아시간';
 $('bulkFrom').value = '연가';
 $('bulkTo').value = '육아시간';
 $('previewBulkType').value = '육아시간';
