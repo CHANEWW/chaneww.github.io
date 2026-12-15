@@ -327,6 +327,7 @@ function isChildcareText(text){
   return /육\s*아/.test(t) || /자녀\s*돌봄/.test(t);
 }
 function findType(line){
+  line = String(line == null ? '' : line);
   if(isChildcareText(line)) return '육아시간';
   for(var i = 0; i < TYPE_KEYWORDS.length; i++){
     if(line.indexOf(TYPE_KEYWORDS[i]) >= 0) return TYPE_KEYWORDS[i];
@@ -335,6 +336,7 @@ function findType(line){
   return null;
 }
 function findStatus(line){
+  line = String(line == null ? '' : line);
   var i;
   for(i = 0; i < PENDING_WORDS.length; i++) if(line.indexOf(PENDING_WORDS[i]) >= 0) return 'pending';
   for(i = 0; i < DONE_WORDS.length; i++) if(line.indexOf(DONE_WORDS[i]) >= 0) return 'done';
@@ -424,9 +426,18 @@ function cellToDate(v, baseYear){
   return dates.length ? dates[0].date : null;
 }
 
-/* 엑셀 행 배열(2차원) → 복무 항목. 머리글 행을 찾아 열을 유연하게 매칭 */
+/* 엑셀 행 배열(2차원) → 복무 항목. 머리글 행을 찾아 열을 유연하게 매칭.
+   어떤 셀 타입(Date·숫자·null·객체)이 와도 예외를 던지지 않는다. */
+function cellText(c){
+  if(c == null) return '';
+  if(c instanceof Date && !isNaN(c)) return ymd(c.getFullYear(), c.getMonth() + 1, c.getDate());
+  if(typeof c === 'object') return String(c.text != null ? c.text : (c.v != null ? c.v : ''));
+  return String(c);
+}
 function parseRows(rows, baseYear){
   baseYear = baseYear || new Date().getFullYear();
+  if(!Array.isArray(rows)) rows = [];
+  rows = rows.map(function(r){ return Array.isArray(r) ? r : (r == null ? [] : [r]); });
   var headerIdx = -1, col = {};
   var HEADERS = [
     ['startTime', /시작\s*시간|시작시각|복무시작/],
@@ -439,10 +450,10 @@ function parseRows(rows, baseYear){
     ['status', /결재|상태|승인/],
     ['note', /사유|메모|비고|내용/]
   ];
-  for(var r = 0; r < Math.min(rows.length, 10); r++){
+  for(var r = 0; r < Math.min(rows.length, 30); r++){
     var row = rows[r] || [], hits = 0, map = {};
     row.forEach(function(cell, c){
-      var s = String(cell == null ? '' : cell).trim();
+      var s = cellText(cell).trim();
       HEADERS.forEach(function(h){ if(map[h[0]] == null && h[1].test(s)){ map[h[0]] = c; hits++; } });
     });
     if(hits >= 2 && (map.date != null || map.period != null) && map.type != null){
@@ -451,61 +462,148 @@ function parseRows(rows, baseYear){
   }
   var entries = [], unparsed = [];
   rows.forEach(function(row, r){
-    if(r <= headerIdx || !row) return;
-    var cells = row.map(function(c){ return c == null ? '' : c; });
-    if(cells.every(function(c){ return String(c).trim() === ''; })) return;
-    if(headerIdx < 0){ /* 머리글 없음: 행 전체를 한 줄로 해석 */
-      var joined = cells.map(String).join(' ');
-      var res = parseText(joined, baseYear);
-      if(res.entries.length) entries.push.apply(entries, res.entries);
-      else unparsed.push(joined.trim());
-      return;
+    try{
+      if(r <= headerIdx || !row) return;
+      var cells = row.map(function(c){ return c == null ? '' : c; });
+      if(cells.every(function(c){ return cellText(c).trim() === ''; })) return;
+      if(headerIdx < 0){ /* 머리글 없음: 행 전체를 한 줄로 해석 */
+        var joined = cells.map(cellText).join(' ');
+        var res = parseText(joined, baseYear);
+        if(res.entries.length) entries.push.apply(entries, res.entries);
+        else if(joined.trim()) unparsed.push(joined.trim());
+        return;
+      }
+      var typeText = cellText(cells[col.type]);
+      var noteText = col.note != null ? cellText(cells[col.note]) : '';
+      var type = isChildcareText(cells.map(cellText).join(' '))
+        ? '육아시간' : findType(typeText + ' ' + noteText);
+      var date = null, endDate = null;
+      if(col.period != null){
+        var pd = findDates(cellText(cells[col.period]), baseYear);
+        if(pd.length){ date = pd[0].date; if(pd.length > 1 && pd[1].date > pd[0].date) endDate = pd[1].date; }
+        if(!date) date = cellToDate(cells[col.period], baseYear);
+      }
+      if(!date && col.date != null) date = cellToDate(cells[col.date], baseYear);
+      if(!endDate && col.end != null){
+        var ed = cellToDate(cells[col.end], baseYear);
+        if(ed && date && ed > date) endDate = ed;
+      }
+      if(!type || !date){
+        unparsed.push(cells.map(cellText).join(' ').trim());
+        return;
+      }
+      var hours = null;
+      if(col.hours != null){
+        var hv = cells[col.hours];
+        if(typeof hv === 'number' && hv > 0 && hv <= 24) hours = hv;
+        else hours = findHours(cellText(hv));
+      }
+      var half = type === '반일연가' || (type !== '육아시간' && /반일/.test(typeText));
+      if(half && hours == null) hours = 4;
+      var range = findTimeRange(cells.map(cellText).join(' '));
+      var start = range ? range.start : null, end = range ? range.end : null;
+      if(!start && col.startTime != null && col.endTime != null){
+        var a = clockToMin(cells[col.startTime]), b = clockToMin(cells[col.endTime]);
+        if(a != null && b != null && b > a){ start = minToClock(a); end = minToClock(b); }
+      }
+      if(start && hours == null) hours = Math.round((clockToMin(end) - clockToMin(start)) / 60 * 10) / 10;
+      if(half && !start){
+        if(/오전/.test(typeText + noteText)){ start = '08:30'; end = '12:30'; }
+        else if(/오후/.test(typeText + noteText)){ start = '12:30'; end = '16:30'; }
+      }
+      entries.push({
+        date: date, endDate: endDate, type: type, start: start, end: end, hours: hours, half: half,
+        status: col.status != null ? findStatus(cellText(cells[col.status])) : 'done',
+        note: noteText.trim()
+      });
+    }catch(e){
+      try{ unparsed.push((row || []).map(cellText).join(' ').trim()); }catch(e2){}
     }
-    var typeText = String(cells[col.type] == null ? '' : cells[col.type]);
-    var noteText = col.note != null ? String(cells[col.note] == null ? '' : cells[col.note]) : '';
-    /* 종별 열만이 아니라 사유·비고 등 행 전체를 보고 판정 (육아시간이 사유에만 있는 경우 대비) */
-    var type = isChildcareText(cells.map(String).join(' '))
-      ? '육아시간' : findType(typeText + ' ' + noteText);
-    var date = null, endDate = null;
-    if(col.period != null){
-      var pd = findDates(String(cells[col.period]), baseYear);
-      if(pd.length){ date = pd[0].date; if(pd.length > 1 && pd[1].date > pd[0].date) endDate = pd[1].date; }
-    }
-    if(!date && col.date != null) date = cellToDate(cells[col.date], baseYear);
-    if(!endDate && col.end != null){
-      var ed = cellToDate(cells[col.end], baseYear);
-      if(ed && date && ed > date) endDate = ed;
-    }
-    if(!type || !date){
-      unparsed.push(cells.map(String).join(' ').trim());
-      return;
-    }
-    var hours = null;
-    if(col.hours != null){
-      var hv = cells[col.hours];
-      if(typeof hv === 'number' && hv > 0 && hv <= 24) hours = hv;
-      else hours = findHours(String(hv));
-    }
-    var half = type === '반일연가' || (type !== '육아시간' && /반일/.test(typeText));
-    if(half && hours == null) hours = 4;
-    var range = findTimeRange(cells.map(String).join(' '));
-    var start = range ? range.start : null, end = range ? range.end : null;
-    if(!start && col.startTime != null && col.endTime != null){
-      var a = clockToMin(cells[col.startTime]), b = clockToMin(cells[col.endTime]);
-      if(a != null && b != null && b > a){ start = minToClock(a); end = minToClock(b); }
-    }
-    if(start && hours == null) hours = Math.round((clockToMin(end) - clockToMin(start)) / 60 * 10) / 10;
-    if(half && !start){
-      if(/오전/.test(typeText + noteText)){ start = '08:30'; end = '12:30'; }
-      else if(/오후/.test(typeText + noteText)){ start = '12:30'; end = '16:30'; }
-    }
-    entries.push({
-      date: date, endDate: endDate, type: type, start: start, end: end, hours: hours, half: half,
-      status: col.status != null ? findStatus(String(cells[col.status])) : 'done',
-      note: noteText.trim()
-    });
   });
-  return { entries: entries, unparsed: unparsed };
+  var headerLine = '';
+  if(headerIdx >= 0) headerLine = rows[headerIdx].map(cellText).join(' | ');
+  else{
+    for(var i = 0; i < rows.length; i++){
+      var s = rows[i].map(cellText).join(' ').trim();
+      if(s){ headerLine = s; break; }
+    }
+  }
+  return { entries: entries, unparsed: unparsed, header: headerLine };
+}
+
+/* ── 파일 내용 판별 · 텍스트 디코딩 · CSV/HTML표 파싱 ──
+   나이스 엑셀내려받기는 진짜 xlsx가 아니라 HTML 표를 .xls로 저장한 파일인 경우가 많고,
+   CSV는 EUC-KR인 경우가 많다. 확장자가 아니라 내용으로 판별한다. */
+function sniffFormat(bytes){
+  if(!bytes || !bytes.length) return 'empty';
+  if(bytes[0] === 0x50 && bytes[1] === 0x4B) return 'zip';        /* PK: xlsx */
+  if(bytes[0] === 0xD0 && bytes[1] === 0xCF) return 'ole';        /* 구형 xls 바이너리 */
+  var head = '';
+  for(var i = 0; i < Math.min(bytes.length, 2048); i++) head += String.fromCharCode(bytes[i]);
+  if(/<\s*(html|table|tr|td|meta|!doctype)/i.test(head)) return 'html';
+  return 'text';
+}
+function decodeText(bytes){
+  var buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  /* UTF-16 BOM (엑셀 유니코드 텍스트) */
+  if(buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE){
+    try{ return new TextDecoder('utf-16le').decode(buf); }catch(e){}
+  }
+  if(buf.length >= 2 && buf[0] === 0xFE && buf[1] === 0xFF){
+    try{ return new TextDecoder('utf-16be').decode(buf); }catch(e){}
+  }
+  var utf8 = null;
+  try{ utf8 = new TextDecoder('utf-8', { fatal: true }).decode(buf); }catch(e){ utf8 = null; }
+  if(utf8 != null) return utf8.replace(/^﻿/, '');
+  try{ return new TextDecoder('euc-kr').decode(buf); }catch(e){}
+  return new TextDecoder('utf-8').decode(buf);
+}
+function parseCSV(text){
+  text = String(text || '').replace(/^﻿/, '');
+  var firstLines = text.split(/\r?\n/).slice(0, 5).join('\n');
+  var counts = { ',': 0, '\t': 0, ';': 0 };
+  firstLines.split('').forEach(function(ch){ if(counts[ch] != null) counts[ch]++; });
+  var delim = counts['\t'] > counts[','] && counts['\t'] >= counts[';'] ? '\t'
+            : counts[';'] > counts[','] ? ';' : ',';
+  var rows = [], row = [], cell = '', inQ = false, i, ch;
+  for(i = 0; i < text.length; i++){
+    ch = text[i];
+    if(inQ){
+      if(ch === '"'){
+        if(text[i + 1] === '"'){ cell += '"'; i++; }
+        else inQ = false;
+      }else cell += ch;
+    }else if(ch === '"' && cell === ''){
+      inQ = true;
+    }else if(ch === delim){
+      row.push(cell); cell = '';
+    }else if(ch === '\r'){
+      /* CRLF는 \n에서 처리 */
+    }else if(ch === '\n'){
+      row.push(cell); cell = ''; rows.push(row); row = [];
+    }else cell += ch;
+  }
+  if(cell !== '' || row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(c){ return String(c).trim() !== ''; }); });
+}
+function htmlCellText(s){
+  return String(s || '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ').trim();
+}
+function parseHTMLRows(html){
+  var rows = [];
+  var trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi, m;
+  while((m = trRe.exec(String(html || ''))) !== null){
+    var cells = [], tdRe = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi, c;
+    while((c = tdRe.exec(m[1])) !== null) cells.push(htmlCellText(c[1]));
+    if(cells.some(function(x){ return x !== ''; })) rows.push(cells);
+  }
+  return rows;
 }
 /*PARSE-END*/
 
@@ -598,7 +696,8 @@ function dayBackground(list){
     var from = bounds[i], to = bounds[i + 1];
     if(to <= from) continue;
     var mid = (from + to) / 2, color = '#ffffff';
-    ivs.forEach(function(iv){ if(mid >= iv.from && mid < iv.to) color = iv.color; });
+    var bestLen = Infinity;
+    ivs.forEach(function(iv){ if(mid >= iv.from && mid < iv.to && (iv.to - iv.from) < bestLen){ bestLen = iv.to - iv.from; color = iv.color; } });
     stops.push(color + ' ' + from + '%', color + ' ' + to + '%');
   }
   /* 12:30 중간 눈금선 */
@@ -854,6 +953,7 @@ function showPreview(result, sourceLabel){
   });
   if(!preview.length){
     setMsg('loadMsg', sourceLabel + '에서 복무를 찾지 못했습니다. 날짜와 복무 종류(연가·병가·조퇴 등)가 함께 적힌 화면인지 확인해 주세요.' +
+      (result.header ? '\n읽은 첫 줄(머리글): ' + result.header.slice(0, 200) : '') +
       (result.unparsed.length ? '\n읽지 못한 줄: ' + result.unparsed.slice(0, 5).join(' / ') : ''), 'err');
     $('previewCard').classList.add('hidden');
     return;
@@ -1007,26 +1107,49 @@ $('reparseOcr').addEventListener('click', function(){
   showPreview(parseText($('ocrRaw').value, view.y), '고친 글자');
 });
 
-/* ── 엑셀 · CSV ─────────────────────────────────────── */
+/* ── 엑셀 · CSV ───────────────────────────────────────
+   확장자가 아니라 파일 내용으로 판별한다.
+   HTML 표(.xls 위장)·CSV(EUC-KR 포함)는 이 브라우저에서 직접 읽고,
+   진짜 xlsx/xls 바이너리만 SheetJS(CDN)를 쓴다. */
 function readSheet(file){
-  setMsg('loadMsg', '엑셀 파일을 읽는 중입니다…');
-  return loadLib('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js')
-    .catch(function(){ return loadLib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); })
-    .then(function(){ return file.arrayBuffer(); })
-    .then(function(buf){
-      var wb = XLSX.read(buf, { type: 'array', cellDates: true });
-      var best = null;
-      wb.SheetNames.forEach(function(name){
-        var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
-        var res = parseRows(rows, view.y);
-        if(!best || res.entries.length > best.entries.length) best = res;
+  setMsg('loadMsg', '파일을 읽는 중입니다…');
+  return file.arrayBuffer().then(function(buf){
+    var bytes = new Uint8Array(buf);
+    var fmt = sniffFormat(bytes);
+    if(fmt === 'empty') throw new Error('빈 파일입니다.');
+    if(fmt === 'html' || fmt === 'text'){
+      var text = decodeText(bytes);
+      var rows = fmt === 'html' ? parseHTMLRows(text) : parseCSV(text);
+      if(!rows.length && fmt === 'html') rows = parseCSV(text);
+      var res = parseRows(rows, view.y);
+      setMsg('loadMsg', (fmt === 'html' ? '표 파일' : 'CSV 파일') + '을 읽었습니다. 아래 미리보기에서 확인해 주세요.', 'ok');
+      showPreview(res, fmt === 'html' ? '표 파일' : 'CSV 파일');
+      return null;
+    }
+    /* zip(xlsx)·ole(구형 xls) 바이너리: SheetJS 필요 */
+    return loadLib('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js')
+      .catch(function(){ return loadLib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); })
+      .catch(function(){
+        throw new Error('엑셀 읽기 도구(SheetJS)를 인터넷에서 불러오지 못했습니다. 학교망에서 CDN이 막혔을 수 있어요. 나이스 화면을 캡쳐한 사진이나 CSV로 올려 보세요.');
+      })
+      .then(function(){
+        var wb;
+        try{ wb = XLSX.read(buf, { type: 'array', cellDates: true }); }
+        catch(e){ throw new Error('엑셀 파일 구조를 읽지 못했습니다(' + e.message + '). 나이스에서 다시 내려받거나 CSV·캡쳐 사진으로 올려 보세요.'); }
+        var best = null;
+        (wb.SheetNames || []).forEach(function(name){
+          try{
+            var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+            var res = parseRows(rows, view.y);
+            if(!best || res.entries.length > best.entries.length) best = res;
+          }catch(e){}
+        });
+        setMsg('loadMsg', '엑셀을 읽었습니다. 아래 미리보기에서 확인해 주세요.', 'ok');
+        showPreview(best || { entries: [], unparsed: [], header: '' }, '엑셀 파일');
       });
-      setMsg('loadMsg', '엑셀을 읽었습니다. 아래 미리보기에서 확인해 주세요.', 'ok');
-      showPreview(best || { entries: [], unparsed: [] }, '엑셀 파일');
-    })
-    .catch(function(err){
-      setMsg('loadMsg', '엑셀을 읽지 못했습니다: ' + err.message + ' CSV로 저장해 올리거나 줄글 붙여넣기를 이용해 주세요.', 'err');
-    });
+  }).catch(function(err){
+    setMsg('loadMsg', '파일을 읽지 못했습니다: ' + err.message, 'err');
+  });
 }
 
 /* ── 파일 입력 (선택 · 드래그 · 붙여넣기) ──────────── */
