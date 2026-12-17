@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-17 23:28 · bf46683 · CHANEWW
+Add 10 new biology 3D virtual labs (#11-20) and sync catalog
+- `README.md`
+- `class/worksheet_archive.html`
+- `data/labs.json`
+- `index.html`
+- `index_3d.html`
+- `labs/biology/diversity/food_web_pyramid.html`
+- `labs/biology/diversity/food_web_pyramid.webmanifest`
+- `labs/biology/energy/antigen_antibody_vaccine.html`
+- … 외 20개 파일
+
 ### 2026-12-17 22:18 · d4267e1 · PARK
 젤리톡 자동화 규칙: 과학이야기 주제 선정 방향 추가 (유명한 일화 우선)
 - `jellytalk/index.html`
@@ -341,8 +353,4 @@ dashboard: add per-date full view and navigation for country analytics logs
 
 ### 2026-12-08 04:44 · dba5004 · Claude
 가상실험 롤러코스터: 일시정지 버튼 내용을 매 프레임 다시 쓰던 문제 수정(누르는 중 클릭이 씹혀 출발 직후 정지 안 되던 버그)
-- `labs/physics/mechanics/roller_coaster.html`
-
-### 2026-12-08 04:32 · 0be9210 · Claude
-가상실험 롤러코스터: 출발·일시정지를 트랙 설계 패널로 이동(하단은 초기화·시점정렬만), 공중 비행 중에도 일시정지 가능
 - `labs/physics/mechanics/roller_coaster.html`
