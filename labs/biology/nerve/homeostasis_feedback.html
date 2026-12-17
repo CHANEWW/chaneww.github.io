@@ -55,6 +55,8 @@
     add('폭염', 'Heat wave', '猛暑', '热浪', 'Ola de calor');
     add('식사', 'Meal', '食事', '进食', 'Comer');
     add('운동', 'Exercise', '運動', '运动', 'Ejercicio');
+    add('인슐린', 'Insulin', 'インスリン', '胰岛素', 'Insulina');
+    add('글루카곤', 'Glucagon', 'グルカゴン', '胰高血糖素', 'Glucagón');
     add('인슐린 주사', 'Insulin shot', 'インスリン注射', '注射胰岛素', 'Insulina');
     add('글루카곤 주사', 'Glucagon shot', 'グルカゴン注射', '注射胰高血糖素', 'Glucagón');
     add('자동 조절', 'Auto control', '自動調節', '自动调节', 'Control automático');
@@ -243,6 +245,9 @@
         dark: false, mode: 'temp', env: 22, auto: true, elapsed: 0,
         temp: 36.5, glucose: 90, vaso: 0, sweat: 0, shiver: 0,
         insulin: 0, glucagon: 0, pancreas: 0,
+        /* 주사한 인슐린·글루카곤은 몸이 분비한 것과 따로 담아 두고 서서히 사라진다
+           (자동 조절의 음성 피드백이 주사분을 1초 만에 0으로 덮어쓰던 문제) */
+        bolusIns: 0, bolusGlu: 0, insulinLevel: 0, glucagonLevel: 0,
         mealLeft: 0, exerciseLeft: 0, running: true, graphOpen: false
     };
     var history = { temp: [], glu: [] };
@@ -620,8 +625,10 @@
 
     function step(dt) {
         state.elapsed += dt;
-        /* 체온: 환경과의 열 교환 + 혈관·땀·떨림 반응 */
-        var envTarget = 36.5 + (state.env - 22) * 0.062;
+        /* 체온: 환경과의 열 교환 + 혈관·땀·떨림 반응
+           [교차검수 P2-6] 환경 계수(0.062→0.16)를 올려 한파·폭염에서 체온 변화가
+           0.2 ℃에 머물지 않고 0.6~0.9 ℃ 폭으로 뚜렷이 보이게 했다. */
+        var envTarget = 36.5 + (state.env - 22) * 0.16;
         var constrict = state.vaso > 0 ? state.vaso : 0;
         var dilate = state.vaso < 0 ? -state.vaso : 0;
         var drift = (envTarget - state.temp) * 0.055 * (1 - constrict * 0.5 + dilate * 0.55);
@@ -635,6 +642,12 @@
         dGlu += (90 - state.glucose) * 0.02;                 /* 몸의 기본 평형 */
         dGlu -= (state.insulin / 100) * 0.38 * (state.glucose / 110);  /* 인슐린: 세포 흡수 */
         dGlu += (state.glucagon / 100) * 0.45;               /* 글루카곤: 간에서 방출 */
+        /* [교차검수 P2-5] 주사한 호르몬은 18초에 걸쳐 서서히 없어지면서 혈당을 움직인다.
+           인슐린은 혈당을 뚜렷하게 내렸다가, 글루카곤은 올렸다가 천천히 90으로 돌아온다. */
+        state.bolusIns = Math.max(0, state.bolusIns - dt / 18);
+        state.bolusGlu = Math.max(0, state.bolusGlu - dt / 18);
+        dGlu -= state.bolusIns * 6.0 * (state.glucose / 110);
+        dGlu += state.bolusGlu * 6.0;
         state.glucose = clamp(state.glucose + dGlu * dt, 40, 220);
 
         /* 자동 조절(음성 피드백) */
@@ -661,6 +674,9 @@
             state.glucagon += (0 - state.glucagon) * kk;
         }
         state.pancreas = Math.max(state.insulin, state.glucagon);
+        /* 계기판·3D 반응에 쓰는 유효 호르몬량 (몸이 분비한 양 + 주사분) */
+        state.insulinLevel = clamp(state.insulin + state.bolusIns * 100, 0, 100);
+        state.glucagonLevel = clamp(state.glucagon + state.bolusGlu * 100, 0, 100);
 
         /* 기록 (10초마다 = 1분) */
         simTimer += dt;
@@ -702,8 +718,8 @@
         hypoGlow.intensity = state.auto ? clamp(errT * 2.2, 0, 2.2) : 0;
         /* 이자 빛 */
         pancGlow.intensity = state.mode === 'glu' ? state.pancreas / 100 * 2.2 : state.pancreas / 100 * 0.6;
-        betaCells.forEach(function (b, i) { b.scale.setScalar(1 + state.insulin / 100 * 0.7 * (0.6 + 0.4 * Math.sin(t * 3 + i))); });
-        alphaCells.forEach(function (a, i) { a.scale.setScalar(1 + state.glucagon / 100 * 0.7 * (0.6 + 0.4 * Math.sin(t * 3 + i))); });
+        betaCells.forEach(function (b, i) { b.scale.setScalar(1 + state.insulinLevel / 100 * 0.7 * (0.6 + 0.4 * Math.sin(t * 3 + i))); });
+        alphaCells.forEach(function (a, i) { a.scale.setScalar(1 + state.glucagonLevel / 100 * 0.7 * (0.6 + 0.4 * Math.sin(t * 3 + i))); });
         /* 포도당 입자: 혈당이 높을수록 많고 밝게 */
         var gcount = clamp((state.glucose - 50) / 170, 0.05, 1);
         glucoseParticles.forEach(function (g, i) {
@@ -774,8 +790,8 @@
         $('meterVaso').style.width = (Math.abs(state.vaso) * 100) + '%';
         $('meterSweat').style.width = (state.sweat * 100) + '%';
         $('meterShiver').style.width = (state.shiver * 100) + '%';
-        $('meterInsulin').style.width = state.insulin + '%';
-        $('meterGlucagon').style.width = state.glucagon + '%';
+        $('meterInsulin').style.width = state.insulinLevel + '%';
+        $('meterGlucagon').style.width = state.glucagonLevel + '%';
         $('meterPancreas').style.width = state.pancreas + '%';
     }
 
@@ -809,10 +825,12 @@
     function inject(type) {
         if (type === 'insulin') {
             state.insulin = clamp(state.insulin + 70, 0, 100);
+            state.bolusIns = Math.min(1.4, state.bolusIns + 1);
             spawnHormone(0x6ab0ff, new THREE.Vector3(-0.42, 3.0, 0.2));
             L.toast('인슐린을 주사했어요. 세포가 포도당을 더 많이 받아들여 혈당이 내려가요.');
         } else {
             state.glucagon = clamp(state.glucagon + 70, 0, 100);
+            state.bolusGlu = Math.min(1.4, state.bolusGlu + 1);
             spawnHormone(0xffb066, new THREE.Vector3(-0.42, 3.0, 0.2));
             L.toast('글루카곤을 주사했어요. 간이 포도당을 내놓아 혈당이 올라가요.');
         }
@@ -877,6 +895,7 @@
     function resetAll(silent) {
         state.temp = 36.5; state.glucose = 90; state.vaso = 0; state.sweat = 0; state.shiver = 0;
         state.insulin = 0; state.glucagon = 0; state.pancreas = 0; state.elapsed = 0;
+        state.bolusIns = 0; state.bolusGlu = 0; state.insulinLevel = 0; state.glucagonLevel = 0;
         state.mealLeft = 0; state.exerciseLeft = 0; state.env = 22;
         history.temp = []; history.glu = [];
         setEnv(22);
