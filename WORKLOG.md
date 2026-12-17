@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-17 23:50 · 958f339 · CHANEWW
+가상실험: 화학 10종(확산·증류·재결정·기체용해도·이온·금속산·산화환원·기체반응·지시약·미셀) 추가
+- `README.md`
+- `class/worksheet_archive.html`
+- `data/labs.json`
+- `index.html`
+- `index_3d.html`
+- `labs/chemistry/reaction/gas_solubility.html`
+- `labs/chemistry/reaction/gas_solubility.webmanifest`
+- `labs/chemistry/reaction/gas_volume_law.html`
+- … 외 19개 파일
+
 ### 2026-12-17 23:28 · bf46683 · CHANEWW
 Add 10 new biology 3D virtual labs (#11-20) and sync catalog
 - `README.md`
@@ -350,7 +362,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-09 12:26 · 1dcbb0c · CHANEWW
 메인: 오픈소스(MIT License) 안내 문구를 푸터에서 제작 정보 맨 아래로 옮기고 11px로 작게 표시
 - `index.html`
-
-### 2026-12-08 04:44 · dba5004 · Claude
-가상실험 롤러코스터: 일시정지 버튼 내용을 매 프레임 다시 쓰던 문제 수정(누르는 중 클릭이 씹혀 출발 직후 정지 안 되던 버그)
-- `labs/physics/mechanics/roller_coaster.html`
