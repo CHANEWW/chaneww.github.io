@@ -370,6 +370,2217 @@ Object.assign(window.SVL_I18N_DICT, {
   "간(기관)": ["Liver", "肝臓", "肝脏", "Hígado"]
 });
 
+Object.assign(SVL_I18N_DICT, {
+  "확산과 증발 3D": [
+    "Diffusion & Evaporation 3D",
+    "拡散と蒸発 3D",
+    "扩散与蒸发 3D",
+    "Difusión y evaporación 3D"
+  ],
+  "분별 증류 3D": [
+    "Fractional Distillation 3D",
+    "分留 3D",
+    "分馏 3D",
+    "Destilación fraccionada 3D"
+  ],
+  "재결정 3D": [
+    "Recrystallization 3D",
+    "再結晶 3D",
+    "重结晶 3D",
+    "Recristalización 3D"
+  ],
+  "📊 입자 운동": [
+    "📊 Particle motion",
+    "📊 粒子の運動",
+    "📊 粒子运动",
+    "📊 Movimiento de partículas"
+  ],
+  "🌡️ 가열 곡선": [
+    "🌡️ Heating curve",
+    "🌡️ 加熱曲線",
+    "🌡️ 加热曲线",
+    "🌡️ Curva de calentamiento"
+  ],
+  "🧊 용해도 곡선": [
+    "🧊 Solubility curve",
+    "🧊 溶解度曲線",
+    "🧊 溶解度曲线",
+    "🧊 Curva de solubilidad"
+  ],
+  "가열기": [
+    "Hot plate",
+    "加熱器",
+    "加热器",
+    "Placa calefactora"
+  ],
+  "가열기 온도": [
+    "Heater temperature",
+    "加熱器の温度",
+    "加热器温度",
+    "Temperatura del calentador"
+  ],
+  "잉크 방울": [
+    "Ink drop",
+    "インクの滴",
+    "墨滴",
+    "Gota de tinta"
+  ],
+  "잉크 스포이트": [
+    "Ink dropper",
+    "インクのスポイト",
+    "墨水滴管",
+    "Cuentagotas de tinta"
+  ],
+  "확산 반경": [
+    "Diffusion radius",
+    "拡散半径",
+    "扩散半径",
+    "Radio de difusión"
+  ],
+  "가장 먼 입자": [
+    "Farthest particle",
+    "最も遠い粒子",
+    "最远粒子",
+    "Partícula más lejana"
+  ],
+  "증발 입자": [
+    "Evaporated particles",
+    "蒸発した粒子",
+    "蒸发粒子",
+    "Partículas evaporadas"
+  ],
+  "천 건조도": [
+    "Cloth dryness",
+    "布の乾燥度",
+    "布的干燥度",
+    "Sequedad del paño"
+  ],
+  "암모니아 감지": [
+    "Ammonia detected",
+    "アンモニア検知",
+    "氨检测",
+    "Amoníaco detectado"
+  ],
+  "암모니아수": [
+    "Ammonia water",
+    "アンモニア水",
+    "氨水",
+    "Agua amoniacal"
+  ],
+  "페트리 접시 · 물": [
+    "Petri dish · water",
+    "シャーレ・水",
+    "培养皿 · 水",
+    "Placa Petri · agua"
+  ],
+  "감지 종이": [
+    "Detector paper",
+    "検知紙",
+    "检测纸",
+    "Papel detector"
+  ],
+  "바람": [
+    "Wind",
+    "風",
+    "风",
+    "Viento"
+  ],
+  "🌀 바람": [
+    "🌀 Wind",
+    "🌀 風",
+    "🌀 风",
+    "🌀 Viento"
+  ],
+  "🧺 천 다시 적시기": [
+    "🧺 Wet the cloth again",
+    "🧺 布をぬらし直す",
+    "🧺 重新浸湿布",
+    "🧺 Volver a mojar el paño"
+  ],
+  "🧽 모두 지우기": [
+    "🧽 Clear all",
+    "🧽 すべて消す",
+    "🧽 全部清除",
+    "🧽 Borrar todo"
+  ],
+  "직접 눌러 보세요": [
+    "Tap the equipment",
+    "器具を直接押してみましょう",
+    "直接点击器材",
+    "Toca el material"
+  ],
+  "기구를 직접 눌러도 돼요": [
+    "You can tap the equipment too",
+    "器具を直接押してもいいです",
+    "也可直接点击器材",
+    "También puedes tocar el material"
+  ],
+  "잉크 확산 중": [
+    "Ink spreading",
+    "インクが拡散中",
+    "墨水扩散中",
+    "Tinta difundiéndose"
+  ],
+  "증발 중": [
+    "Evaporating",
+    "蒸発中",
+    "蒸发中",
+    "Evaporando"
+  ],
+  "천이 말랐어요": [
+    "The cloth is dry",
+    "布が乾きました",
+    "布已干",
+    "El paño está seco"
+  ],
+  "퍼지는 중…": [
+    "Spreading…",
+    "広がっています…",
+    "扩散中…",
+    "Expandiéndose…"
+  ],
+  "{0} 방울": [
+    "{0} drop(s)",
+    "{0} 滴",
+    "{0} 滴",
+    "{0} gota(s)"
+  ],
+  "잉크는 {0}방울까지 떨어뜨릴 수 있어요": [
+    "You can add up to {0} drops of ink",
+    "インクは{0}滴まで落とせます",
+    "墨水最多可滴 {0} 滴",
+    "Puedes añadir hasta {0} gotas de tinta"
+  ],
+  "잉크 한 방울을 떨어뜨렸어요 · 물속에서 입자가 퍼지는 모습을 보세요": [
+    "Added one drop of ink · watch the particles spread in the water",
+    "インクを1滴落としました・水中で粒子が広がる様子を見ましょう",
+    "滴入一滴墨水 · 观察粒子在水中扩散",
+    "Una gota de tinta · observa cómo se reparten las partículas"
+  ],
+  "암모니아 분자가 공기 중으로 퍼져요 · 감지 종이에 닿는 시간을 재요": [
+    "Ammonia molecules spread through the air · time how long they take to reach the detector paper",
+    "アンモニア分子が空気中に広がります・検知紙に届く時間を測りましょう",
+    "氨分子在空气中扩散 · 测量到达检测纸的时间",
+    "Las moléculas de amoníaco se difunden · mide cuánto tardan en llegar al papel"
+  ],
+  "🌀 바람을 켰어요 · 증발이 빨라져요": [
+    "🌀 Wind on · evaporation speeds up",
+    "🌀 風をつけました・蒸発が速くなります",
+    "🌀 已开风 · 蒸发加快",
+    "🌀 Viento encendido · la evaporación se acelera"
+  ],
+  "바람을 껐어요": [
+    "Wind off",
+    "風を消しました",
+    "已关风",
+    "Viento apagado"
+  ],
+  "☀️ 햇빛(열)을 켰어요 · 온도가 높아지면 증발이 빨라져요": [
+    "☀️ Sunlight (heat) on · higher temperature speeds evaporation",
+    "☀️ 日光（熱）をつけました・温度が高いほど蒸発が速くなります",
+    "☀️ 已开阳光（热）· 温度越高蒸发越快",
+    "☀️ Luz solar (calor) · más temperatura, evaporación más rápida"
+  ],
+  "햇빛을 껐어요": [
+    "Sunlight off",
+    "日光を消しました",
+    "已关阳光",
+    "Luz solar apagada"
+  ],
+  "가열기 온도를 {0} ℃로 맞췄어요": [
+    "Heater set to {0} °C",
+    "加熱器を{0} ℃にしました",
+    "加热器设为 {0} ℃",
+    "Calentador a {0} °C"
+  ],
+  "천을 다시 적셨어요 · 물 입자가 다시 올라옵니다": [
+    "Cloth wetted again · water particles rise again",
+    "布をぬらし直しました・水の粒子がまた上がります",
+    "重新浸湿布 · 水粒子再次升起",
+    "Paño mojado de nuevo · las partículas vuelven a subir"
+  ],
+  "관찰 기록을 지웠어요": [
+    "Cleared the observation record",
+    "観察記録を消しました",
+    "已清除观察记录",
+    "Registro borrado"
+  ],
+  "잉크를 떨어뜨리면 확산 곡선이 그려져요": [
+    "Drop ink and the diffusion curve appears",
+    "インクを落とすと拡散曲線が描かれます",
+    "滴入墨水后绘出扩散曲线",
+    "Al echar tinta aparece la curva de difusión"
+  ],
+  "스포이트를 눌러 잉크를 떨어뜨리고, 빨래 건조대에 바람·햇빛을 켜 보세요 · 기구를 직접 눌러도 됩니다": [
+    "Tap the dropper to add ink and switch on wind and sunlight at the drying rack · you can also tap the equipment itself",
+    "スポイトを押してインクを落とし、物干しに風と日光をつけてみましょう・器具を直接押してもかまいません",
+    "点击滴管滴入墨水，再给晾衣架开风与阳光 · 也可直接点击器材",
+    "Toca el cuentagotas para echar tinta y enciende viento y sol · también puedes tocar el material"
+  ],
+  "입자는 스스로 움직이며 농도가 높은 곳에서 낮은 곳으로 퍼져요. 온도가 높을수록 빨라지고, 확산 거리는 시간의 제곱근(√t)처럼 늘어나요.": [
+    "Particles move on their own and spread from high to low concentration. Higher temperature means faster motion, and the diffusion distance grows like the square root of time (√t).",
+    "粒子は自ら動き、濃度の高いところから低いところへ広がります。温度が高いほど速く、拡散距離は時間の平方根（√t）のように増えます。",
+    "粒子自行运动，从浓度高处向低处扩散。温度越高越快，扩散距离按时间的平方根（√t）增长。",
+    "Las partículas se mueven solas y se difunden de mayor a menor concentración. A más temperatura, más rápido; la distancia crece como la raíz del tiempo (√t)."
+  ],
+  "알코올램프": [
+    "Alcohol lamp",
+    "アルコールランプ",
+    "酒精灯",
+    "Mechero de alcohol"
+  ],
+  "냉각수 밸브": [
+    "Cooling water valve",
+    "冷却水バルブ",
+    "冷却水阀门",
+    "Válvula del agua de refrigeración"
+  ],
+  "둥근바닥 플라스크": [
+    "Round-bottom flask",
+    "丸底フラスコ",
+    "圆底烧瓶",
+    "Matraz de fondo redondo"
+  ],
+  "받기 용기": [
+    "Receiving flask",
+    "受器",
+    "接收瓶",
+    "Matraz receptor"
+  ],
+  "받기 용기 바꾸기": [
+    "Change receiving flask",
+    "受器を替える",
+    "更换接收瓶",
+    "Cambiar el matraz"
+  ],
+  "플라스크 속 에탄올": [
+    "Ethanol in the flask",
+    "フラスコ内のエタノール",
+    "烧瓶中的乙醇",
+    "Etanol en el matraz"
+  ],
+  "플라스크 속 물": [
+    "Water in the flask",
+    "フラスコ内の水",
+    "烧瓶中的水",
+    "Agua en el matraz"
+  ],
+  "에탄올 순도": [
+    "Ethanol purity",
+    "エタノール純度",
+    "乙醇纯度",
+    "Pureza de etanol"
+  ],
+  "양": [
+    "Amount",
+    "量",
+    "量",
+    "Cantidad"
+  ],
+  "받는 중": [
+    "Receiving into",
+    "受け中",
+    "正在接收",
+    "Recibiendo en"
+  ],
+  "흐르는 중": [
+    "Flowing",
+    "流れています",
+    "流动中",
+    "Fluyendo"
+  ],
+  "① {0}번": [
+    "① No. {0}",
+    "① {0}番",
+    "① {0} 号",
+    "① N.º {0}"
+  ],
+  "② {0}번": [
+    "② No. {0}",
+    "② {0}番",
+    "② {0} 号",
+    "② N.º {0}"
+  ],
+  "③ {0}번": [
+    "③ No. {0}",
+    "③ {0}番",
+    "③ {0} 号",
+    "③ N.º {0}"
+  ],
+  "식는 중": [
+    "Cooling",
+    "冷却中",
+    "冷却中",
+    "Enfriando"
+  ],
+  "에탄올 증류 중": [
+    "Distilling ethanol",
+    "エタノール蒸留中",
+    "乙醇蒸馏中",
+    "Destilando etanol"
+  ],
+  "물 증류 중": [
+    "Distilling water",
+    "水の蒸留中",
+    "水蒸馏中",
+    "Destilando agua"
+  ],
+  "🔥 알코올램프 점화": [
+    "🔥 Light the alcohol lamp",
+    "🔥 アルコールランプ点火",
+    "🔥 点燃酒精灯",
+    "🔥 Encender el mechero"
+  ],
+  "🔥 불 끄기": [
+    "🔥 Put out the flame",
+    "🔥 火を消す",
+    "🔥 熄火",
+    "🔥 Apagar la llama"
+  ],
+  "🚰 냉각수 밸브 열기": [
+    "🚰 Open the cooling water valve",
+    "🚰 冷却水バルブを開く",
+    "🚰 打开冷却水阀门",
+    "🚰 Abrir la válvula"
+  ],
+  "🚰 냉각수 잠그기": [
+    "🚰 Close the cooling water",
+    "🚰 冷却水を止める",
+    "🚰 关闭冷却水",
+    "🚰 Cerrar el agua"
+  ],
+  "알코올램프에 불을 붙였어요": [
+    "Lit the alcohol lamp",
+    "アルコールランプに火をつけました",
+    "已点燃酒精灯",
+    "Mechero encendido"
+  ],
+  "불을 껐어요": [
+    "Put out the flame",
+    "火を消しました",
+    "已熄火",
+    "Llama apagada"
+  ],
+  "냉각수 밸브를 열었어요 · 증기가 액체로 돌아옵니다": [
+    "Cooling water on · vapour condenses back to liquid",
+    "冷却水を開きました・蒸気が液体に戻ります",
+    "已开冷却水 · 蒸气冷凝成液体",
+    "Agua abierta · el vapor vuelve a líquido"
+  ],
+  "냉각수를 잠갔어요 · 증기가 그대로 빠져나가요": [
+    "Cooling water closed · vapour escapes",
+    "冷却水を止めました・蒸気がそのまま逃げます",
+    "已关冷却水 · 蒸气直接逸出",
+    "Agua cerrada · el vapor se escapa"
+  ],
+  "냉각수가 꺼져 있어 증기가 그대로 빠져나가요 · 밸브를 여세요": [
+    "Cooling water is off, so vapour escapes · open the valve",
+    "冷却水が止まっているので蒸気が逃げます・バルブを開けましょう",
+    "冷却水未开，蒸气逸出 · 请打开阀门",
+    "El agua está cerrada y el vapor se escapa · abre la válvula"
+  ],
+  "{0}번 받기 용기로 바꿨어요": [
+    "Switched to receiving flask {0}",
+    "受器 {0}番に替えました",
+    "已换到 {0} 号接收瓶",
+    "Cambiado al matraz {0}"
+  ],
+  "분리를 마쳤어요 · 회수한 양 {0} mL": [
+    "Separation finished · {0} mL recovered",
+    "分離が終わりました・回収量 {0} mL",
+    "分离完成 · 回收 {0} mL",
+    "Separación terminada · {0} mL recuperados"
+  ],
+  "불을 붙이면 가열 곡선이 그려져요": [
+    "Light the lamp and the heating curve appears",
+    "火をつけると加熱曲線が描かれます",
+    "点火后绘出加热曲线",
+    "Al encender aparece la curva"
+  ],
+  "알코올램프에 불을 붙이고, 냉각수 밸브를 열고, 78 ℃ 구간이 끝날 때 받기 용기를 바꿔 보세요": [
+    "Light the lamp, open the cooling water valve, and change the receiving flask when the 78 °C stage ends",
+    "ランプに火をつけ、冷却水バルブを開き、78 ℃の区間が終わるときに受器を替えてみましょう",
+    "点燃酒精灯、打开冷却水阀门，并在 78 ℃ 段结束时更换接收瓶",
+    "Enciende el mechero, abre la válvula y cambia el matraz al terminar el tramo de 78 °C"
+  ],
+  "에탄올은 78.3 ℃, 물은 100 ℃에서 끓어요. 끓는점이 낮은 에탄올이 먼저 기화하고, 그동안 온도가 78 ℃ 근처에서 멈춰요.": [
+    "Ethanol boils at 78.3 °C and water at 100 °C. The lower-boiling ethanol vaporises first, so the temperature stays near 78 °C while it does.",
+    "エタノールは78.3 ℃、水は100 ℃で沸騰します。沸点の低いエタノールが先に気化し、その間は温度が78 ℃付近で止まります。",
+    "乙醇在 78.3 ℃、水在 100 ℃沸腾。沸点较低的乙醇先汽化，此时温度停留在 78 ℃附近。",
+    "El etanol hierve a 78,3 °C y el agua a 100 °C. El etanol se vaporiza primero y la temperatura se mantiene cerca de 78 °C."
+  ],
+  "넣은 혼합물": [
+    "Mixture added",
+    "入れた混合物",
+    "已加入混合物",
+    "Mezcla añadida"
+  ],
+  "녹아 있는 질산 칼륨": [
+    "Dissolved KNO₃",
+    "溶けている硝酸カリウム",
+    "已溶解的硝酸钾",
+    "KNO₃ disuelto"
+  ],
+  "녹지 않은 가루": [
+    "Undissolved powder",
+    "溶けていない粉",
+    "未溶解的粉末",
+    "Polvo sin disolver"
+  ],
+  "석출한 결정": [
+    "Precipitated crystals",
+    "析出した結晶",
+    "析出的晶体",
+    "Cristales precipitados"
+  ],
+  "석출 결정": [
+    "Precipitated crystals",
+    "析出結晶",
+    "析出晶体",
+    "Cristales precipitados"
+  ],
+  "거른 결정": [
+    "Filtered crystals",
+    "ろ過した結晶",
+    "过滤得到的晶体",
+    "Cristales filtrados"
+  ],
+  "수득률": [
+    "Yield",
+    "収率",
+    "收率",
+    "Rendimiento"
+  ],
+  "혼합물 조성": [
+    "Mixture composition",
+    "混合物の組成",
+    "混合物组成",
+    "Composición de la mezcla"
+  ],
+  "혼합물 {0} g": [
+    "Mixture {0} g",
+    "混合物 {0} g",
+    "混合物 {0} g",
+    "Mezcla {0} g"
+  ],
+  "비커 · 물 {0} g": [
+    "Beaker · water {0} g",
+    "ビーカー・水 {0} g",
+    "烧杯 · 水 {0} g",
+    "Vaso · agua {0} g"
+  ],
+  "얼음 수조 ({0} ℃)": [
+    "Ice bath ({0} °C)",
+    "氷水 ({0} ℃)",
+    "冰水浴（{0} ℃）",
+    "Baño de hielo ({0} °C)"
+  ],
+  "거름종이 깔때기": [
+    "Filter funnel",
+    "ろ紙のろうと",
+    "滤纸漏斗",
+    "Embudo con filtro"
+  ],
+  "🥄 혼합물 {0} g 넣기": [
+    "🥄 Add {0} g of mixture",
+    "🥄 混合物 {0} g を入れる",
+    "🥄 加入 {0} g 混合物",
+    "🥄 Añadir {0} g de mezcla"
+  ],
+  "🔥 가열기 켜기": [
+    "🔥 Turn the hot plate on",
+    "🔥 加熱器を入れる",
+    "🔥 打开加热器",
+    "🔥 Encender la placa"
+  ],
+  "🔥 가열기 끄기": [
+    "🔥 Turn the hot plate off",
+    "🔥 加熱器を切る",
+    "🔥 关闭加热器",
+    "🔥 Apagar la placa"
+  ],
+  "🧊 얼음 수조로 옮기기": [
+    "🧊 Move into the ice bath",
+    "🧊 氷水に移す",
+    "🧊 移到冰水浴",
+    "🧊 Pasar al baño de hielo"
+  ],
+  "🔥 가열기로 되돌리기": [
+    "🔥 Move back to the hot plate",
+    "🔥 加熱器に戻す",
+    "🔥 移回加热器",
+    "🔥 Volver a la placa"
+  ],
+  "🫗 깔때기로 걸러내기": [
+    "🫗 Filter through the funnel",
+    "🫗 ろうとでろ過する",
+    "🫗 用漏斗过滤",
+    "🫗 Filtrar con el embudo"
+  ],
+  "가루 투입": [
+    "Powder added",
+    "粉を投入",
+    "已加粉末",
+    "Polvo añadido"
+  ],
+  "녹이는 중": [
+    "Dissolving",
+    "溶かしています",
+    "溶解中",
+    "Disolviendo"
+  ],
+  "결정 석출": [
+    "Crystals forming",
+    "結晶が析出",
+    "晶体析出",
+    "Formando cristales"
+  ],
+  "혼합물은 이미 넣었어요": [
+    "The mixture is already in",
+    "混合物はもう入れています",
+    "混合物已加入",
+    "La mezcla ya está dentro"
+  ],
+  "먼저 혼합물을 넣으세요": [
+    "Add the mixture first",
+    "先に混合物を入れてください",
+    "请先加入混合物",
+    "Añade primero la mezcla"
+  ],
+  "가열기를 켰어요 · 온도가 올라가면 가루가 녹아요": [
+    "Hot plate on · the powder dissolves as it heats",
+    "加熱器を入れました・温度が上がると粉が溶けます",
+    "已开加热器 · 温度上升粉末溶解",
+    "Placa encendida · el polvo se disuelve al calentar"
+  ],
+  "비커가 얼음 수조에 있어요 · 먼저 가열기로 옮기세요": [
+    "The beaker is in the ice bath · move it to the hot plate first",
+    "ビーカーが氷水にあります・先に加熱器へ移してください",
+    "烧杯在冰水浴中 · 请先移到加热器上",
+    "El vaso está en el hielo · llévalo primero a la placa"
+  ],
+  "비커를 얼음 수조로 옮겼어요 · 식으면서 결정이 자라요": [
+    "Beaker moved to the ice bath · crystals grow as it cools",
+    "ビーカーを氷水に移しました・冷えるにつれ結晶が育ちます",
+    "烧杯已移到冰水浴 · 冷却时晶体生长",
+    "Vaso al baño de hielo · los cristales crecen al enfriar"
+  ],
+  "비커를 가열기로 되돌렸어요": [
+    "Beaker moved back to the hot plate",
+    "ビーカーを加熱器に戻しました",
+    "烧杯已移回加热器",
+    "Vaso de vuelta a la placa"
+  ],
+  "아직 결정이 없어요 · 뜨거운 용액을 식혀야 결정이 생겨요": [
+    "No crystals yet · cool the hot solution first",
+    "まだ結晶がありません・熱い溶液を冷やすと結晶ができます",
+    "还没有晶体 · 需先冷却热溶液",
+    "Aún no hay cristales · enfría la disolución"
+  ],
+  "이미 걸러 냈어요 · 초기화하고 다시 해 보세요": [
+    "Already filtered · reset and try again",
+    "もうろ過しました・初期化してやり直しましょう",
+    "已过滤 · 请初始化后重试",
+    "Ya filtrado · reinicia y vuelve a intentarlo"
+  ],
+  "KNO₃ {0} g + NaCl {0} g을 넣었어요 · 물에 녹지 않은 가루가 바닥에 있어요": [
+    "Added {0} g KNO₃ and {0} g NaCl · some powder stays undissolved",
+    "KNO₃ {0} g + NaCl {0} g を入れました・溶けない粉が底にあります",
+    "已加入 KNO₃ {0} g 和 NaCl {0} g · 部分粉末未溶解",
+    "Añadidos {0} g de KNO₃ y {0} g de NaCl · queda polvo sin disolver"
+  ],
+  "거름종이에 결정을 걸러요 · 여과액에는 녹아 있는 염화 나트륨이 남아요": [
+    "Filter the crystals · dissolved sodium chloride stays in the filtrate",
+    "ろ紙で結晶をろ過します・ろ液には溶けた塩化ナトリウムが残ります",
+    "在滤纸上过滤晶体 · 滤液中留下溶解的氯化钠",
+    "Filtra los cristales · el cloruro de sodio queda en el filtrado"
+  ],
+  "결정 {0} g을 얻었어요 · 수득률 {0}%": [
+    "Collected {0} g of crystals · yield {0} %",
+    "結晶 {0} g を得ました・収率 {0} %",
+    "得到晶体 {0} g · 收率 {0}%",
+    "Obtuviste {0} g de cristales · rendimiento {0} %"
+  ],
+  "온도(℃) 0 · 40 · 80": [
+    "Temp. (°C) 0 · 40 · 80",
+    "温度(℃) 0・40・80",
+    "温度(℃) 0 · 40 · 80",
+    "Temp. (°C) 0 · 40 · 80"
+  ],
+  "시약 스푼으로 혼합물을 넣고 → 가열해 모두 녹이고 → 얼음 수조로 식혀 결정을 키우고 → 깔때기로 걸러 보세요": [
+    "Add the mixture with the spoon → heat until it all dissolves → cool in the ice bath to grow crystals → filter with the funnel",
+    "スプーンで混合物を入れ → 加熱してすべて溶かし → 氷水で冷やして結晶を育て → ろうとでろ過しましょう",
+    "用药匙加入混合物 → 加热全部溶解 → 冰水浴冷却长出晶体 → 用漏斗过滤",
+    "Añade la mezcla → calienta hasta disolver → enfría en hielo para crecer cristales → filtra con el embudo"
+  ],
+  "질산 칼륨은 80 ℃에서 100 g의 물에 169 g까지 녹지만 0 ℃에서는 13.3 g만 녹아요. 뜨거울 때 많이 녹인 뒤 식히면 녹지 못한 양이 바늘 모양 결정으로 석출돼요.": [
+    "Potassium nitrate dissolves up to 169 g in 100 g of water at 80 °C but only 13.3 g at 0 °C. Dissolve as much as possible while hot, then cool: the excess comes out as needle-shaped crystals.",
+    "硝酸カリウムは80 ℃で水100 gに169 gまで溶けますが、0 ℃では13.3 gしか溶けません。熱いうちにたくさん溶かして冷やすと、溶けきれない分が針状結晶として析出します。",
+    "硝酸钾在 80 ℃时 100 g 水中可溶 169 g，0 ℃时只能溶 13.3 g。趁热多溶再冷却，溶不下的部分就以针状晶体析出。",
+    "El nitrato de potasio disuelve hasta 169 g en 100 g de agua a 80 °C y solo 13,3 g a 0 °C. Disuelve mucho en caliente y enfría: el exceso cristaliza en agujas."
+  ],
+  "기체의 용해도 3D": [
+    "Solubility of a Gas 3D",
+    "気体の溶解度 3D",
+    "气体的溶解度 3D",
+    "Solubilidad de un gas 3D"
+  ],
+  "수조 온도": [
+    "Bath temp.",
+    "水槽の温度",
+    "水槽温度",
+    "Temp. del baño"
+  ],
+  "녹은 CO₂": [
+    "Dissolved CO₂",
+    "溶けた CO₂",
+    "溶解的 CO₂",
+    "CO₂ disuelto"
+  ],
+  "주사기 피스톤을 위아래로 끌어 압력을 바꾸고, 뚜껑을 따서 기포가 솟는 모습을 보세요": [
+    "Drag the syringe plunger up or down to change the pressure, then open the cap and watch the bubbles rise.",
+    "注射器のピストンを上下に動かして圧力を変え、ふたを開けて泡が立ち上る様子を見ましょう。",
+    "上下拖动注射器活塞改变压强，再打开瓶盖观察气泡涌出。",
+    "Arrastra el émbolo de la jeringa para cambiar la presión y abre la tapa para ver subir las burbujas."
+  ],
+  "🧪 용해 상태": [
+    "🧪 Dissolved state",
+    "🧪 溶けている状態",
+    "🧪 溶解状态",
+    "🧪 Estado de disolución"
+  ],
+  "포화 평형": [
+    "Saturated",
+    "飽和平衡",
+    "饱和平衡",
+    "Saturado"
+  ],
+  "헨리 상수 k": [
+    "Henry constant k",
+    "ヘンリー定数 k",
+    "亨利常数 k",
+    "Constante de Henry k"
+  ],
+  "이 온도·압력의 포화량": [
+    "Saturation here",
+    "この温度・圧力の飽和量",
+    "该温度、压强下的饱和量",
+    "Saturación aquí"
+  ],
+  "용해도 = k(온도) × 압력": [
+    "Solubility = k(T) × P",
+    "溶解度 = k(温度) × 圧力",
+    "溶解度 = k(温度) × 压强",
+    "Solubilidad = k(T) × P"
+  ],
+  "CO₂ 기포": [
+    "CO₂ bubbles",
+    "CO₂ の泡",
+    "CO₂ 气泡",
+    "Burbujas de CO₂"
+  ],
+  "헨리 법칙 — 온도가 일정할 때 기체의 용해도는 압력에 비례해요. 온도가 높아지면 기체가 녹기 어려워져요.": [
+    "Henry's law — at a fixed temperature the solubility of a gas is proportional to pressure. Higher temperature makes gases harder to dissolve.",
+    "ヘンリーの法則 — 温度が一定なら気体の溶解度は圧力に比例します。温度が高くなると気体は溶けにくくなります。",
+    "亨利定律——温度一定时，气体的溶解度与压强成正比。温度升高，气体更难溶解。",
+    "Ley de Henry: a temperatura constante, la solubilidad de un gas es proporcional a la presión. A mayor temperatura, cuesta más disolver gases."
+  ],
+  "주사기": [
+    "Syringe",
+    "注射器",
+    "注射器",
+    "Jeringa"
+  ],
+  "⬆️ 가압": [
+    "⬆️ More pressure",
+    "⬆️ 加圧",
+    "⬆️ 加压",
+    "⬆️ Más presión"
+  ],
+  "⬇️ 감압": [
+    "⬇️ Less pressure",
+    "⬇️ 減圧",
+    "⬇️ 减压",
+    "⬇️ Menos presión"
+  ],
+  "🧊 얼음": [
+    "🧊 Ice",
+    "🧊 氷",
+    "🧊 冰",
+    "🧊 Hielo"
+  ],
+  "♨️ 온수": [
+    "♨️ Hot water",
+    "♨️ お湯",
+    "♨️ 热水",
+    "♨️ Agua caliente"
+  ],
+  "🌡️ 실온": [
+    "🌡️ Room temp.",
+    "🌡️ 室温",
+    "🌡️ 室温",
+    "🌡️ Ambiente"
+  ],
+  "뚜껑": [
+    "Cap",
+    "ふた",
+    "瓶盖",
+    "Tapa"
+  ],
+  "🔓 뚜껑 따기": [
+    "🔓 Open the cap",
+    "🔓 ふたを開ける",
+    "🔓 打开瓶盖",
+    "🔓 Abrir la tapa"
+  ],
+  "🔒 뚜껑 닫기": [
+    "🔒 Close the cap",
+    "🔒 ふたを閉める",
+    "🔒 盖上瓶盖",
+    "🔒 Cerrar la tapa"
+  ],
+  "뚜껑 열림": [
+    "Cap open",
+    "ふた開き",
+    "瓶盖已打开",
+    "Tapa abierta"
+  ],
+  "병 속 음료": [
+    "Drink inside",
+    "中の飲み物",
+    "瓶内饮料",
+    "Bebida"
+  ],
+  "탄산음료 500 mL": [
+    "Soda 500 mL",
+    "炭酸飲料 500 mL",
+    "碳酸饮料 500 mL",
+    "Refresco 500 mL"
+  ],
+  "주사기 압력 범위": [
+    "Pressure range",
+    "注射器の圧力範囲",
+    "注射器压强范围",
+    "Rango de presión"
+  ],
+  "🍾 뚜껑을 땄어요 — 압력이 1기압으로 떨어지며 기포가 솟아요": [
+    "🍾 Cap opened — the pressure drops to 1 atm and bubbles rush out.",
+    "🍾 ふたを開けました — 圧力が1気圧に下がり泡が立ちます。",
+    "🍾 打开了瓶盖——压强降到 1 个大气压，气泡涌出。",
+    "🍾 Tapa abierta: la presión baja a 1 atm y salen burbujas."
+  ],
+  "🔒 뚜껑을 닫고 주사기로 압력을 걸었어요": [
+    "🔒 Cap closed and pressure applied with the syringe.",
+    "🔒 ふたを閉めて注射器で圧力をかけました。",
+    "🔒 盖上瓶盖，用注射器加压。",
+    "🔒 Tapa cerrada y presión aplicada con la jeringa."
+  ],
+  "🔓 뚜껑이 열려 있어 압력이 걸리지 않아요": [
+    "🔓 The cap is open, so no pressure builds up.",
+    "🔓 ふたが開いているので圧力がかかりません。",
+    "🔓 瓶盖打开着，无法加压。",
+    "🔓 La tapa está abierta, no se genera presión."
+  ],
+  "⬆️ 주사기를 눌러 압력을 높였어요": [
+    "⬆️ Pushed the syringe to raise the pressure.",
+    "⬆️ 注射器を押して圧力を上げました。",
+    "⬆️ 推压注射器，压强升高。",
+    "⬆️ Empujaste la jeringa y subió la presión."
+  ],
+  "⬇️ 주사기를 당겨 압력을 낮췄어요": [
+    "⬇️ Pulled the syringe to lower the pressure.",
+    "⬇️ 注射器を引いて圧力を下げました。",
+    "⬇️ 拉动注射器，压强降低。",
+    "⬇️ Tiraste de la jeringa y bajó la presión."
+  ],
+  "🧊 수조에 얼음을 넣어 2 °C로 식혀요": [
+    "🧊 Ice added to cool the bath to 2 °C.",
+    "🧊 氷を入れて水槽を2 ℃まで冷やします。",
+    "🧊 加入冰块，把水槽冷却到 2 ℃。",
+    "🧊 Hielo añadido: el baño baja a 2 °C."
+  ],
+  "♨️ 수조에 온수를 부어 70 °C로 데워요": [
+    "♨️ Hot water poured in to warm the bath to 70 °C.",
+    "♨️ お湯を注いで水槽を70 ℃まで温めます。",
+    "♨️ 倒入热水，把水槽加热到 70 ℃。",
+    "♨️ Agua caliente añadida: el baño sube a 70 °C."
+  ],
+  "🌡️ 수조를 실온(20 °C)으로 맞췄어요": [
+    "🌡️ Bath set back to room temperature (20 °C).",
+    "🌡️ 水槽を室温（20 ℃）に戻しました。",
+    "🌡️ 水槽恢复到室温（20 ℃）。",
+    "🌡️ Baño a temperatura ambiente (20 °C)."
+  ],
+  "과포화 · 기포 발생": [
+    "Supersaturated · bubbling",
+    "過飽和・泡発生",
+    "过饱和 · 冒泡",
+    "Sobresaturado · burbujea"
+  ],
+  "더 녹는 중": [
+    "Still dissolving",
+    "まだ溶ける途中",
+    "仍在溶解",
+    "Disolviéndose"
+  ],
+  "탄산음료": [
+    "Soda",
+    "炭酸飲料",
+    "碳酸饮料",
+    "Refresco"
+  ],
+  "이온의 이동과 전기 전도성 3D": [
+    "Ion Migration & Conductivity 3D",
+    "イオンの移動と電気伝導性 3D",
+    "离子的迁移与导电性 3D",
+    "Migración de iones y conductividad 3D"
+  ],
+  "시료를 바꾸고 전원을 켜 보세요. 스포이트로 색깔 이온을 떨어뜨리면 이동 방향이 보여요": [
+    "Change the sample and switch on the power. Add a drop of coloured ions with the dropper to see which way they move.",
+    "試料を変えて電源を入れましょう。スポイトで色のついたイオンを落とすと移動方向が見えます。",
+    "更换试样并接通电源。用滴管滴入有色离子，就能看到移动方向。",
+    "Cambia la muestra y enciende la corriente. Añade una gota de iones coloreados para ver hacia dónde se mueven."
+  ],
+  "🔌 전도성": [
+    "🔌 Conductivity",
+    "🔌 導電性",
+    "🔌 导电性",
+    "🔌 Conductividad"
+  ],
+  "녹아 있는 이온": [
+    "Dissolved ions",
+    "溶けているイオン",
+    "溶解的离子",
+    "Iones disueltos"
+  ],
+  "양이온 → (−)극": [
+    "Cations → (−)",
+    "陽イオン → (−)極",
+    "阳离子 → (−)极",
+    "Cationes → (−)"
+  ],
+  "음이온 → (+)극": [
+    "Anions → (+)",
+    "陰イオン → (+)極",
+    "阴离子 → (+)极",
+    "Aniones → (+)"
+  ],
+  "Cu²⁺ (파랑)": [
+    "Cu²⁺ (blue)",
+    "Cu²⁺（青）",
+    "Cu²⁺（蓝色）",
+    "Cu²⁺ (azul)"
+  ],
+  "MnO₄⁻ (보라)": [
+    "MnO₄⁻ (purple)",
+    "MnO₄⁻（紫）",
+    "MnO₄⁻（紫色）",
+    "MnO₄⁻ (violeta)"
+  ],
+  "(+)극 : 음이온이 모여요 · (−)극 : 양이온이 모여요": [
+    "(+) electrode gathers anions · (−) electrode gathers cations",
+    "(+)極には陰イオンが集まる・(−)極には陽イオンが集まる",
+    "(+)极聚集阴离子 · (−)极聚集阳离子",
+    "El polo (+) atrae aniones · el polo (−) atrae cationes"
+  ],
+  "설탕물처럼 분자로만 녹아 있으면 이온이 없어 전류가 흐르지 않아요. 식초는 이온이 조금 생겨 약하게 흐르고, 소금물은 이온이 많아 밝게 빛나요.": [
+    "Sugar water dissolves as molecules, so with no ions no current flows. Vinegar makes a few ions and glows dimly, while salt water has many ions and lights up brightly.",
+    "砂糖水は分子として溶けているのでイオンがなく、電流が流れません。酢はイオンが少しできて弱く流れ、食塩水はイオンが多く明るく光ります。",
+    "糖水以分子形式溶解，没有离子，电流不流通。食醋会产生少量离子而微弱导电，食盐水离子多，灯泡明亮。",
+    "El agua con azúcar se disuelve en moléculas y no tiene iones, así que no pasa corriente. El vinagre genera pocos iones y apenas luce, mientras que el agua salada tiene muchos y brilla."
+  ],
+  "시료 · 전원": [
+    "Sample · power",
+    "試料・電源",
+    "试样 · 电源",
+    "Muestra · corriente"
+  ],
+  "시료 고르기 (비커에 부어요)": [
+    "Choose a sample (pour it in)",
+    "試料を選ぶ（ビーカーに注ぐ）",
+    "选择试样（倒入烧杯）",
+    "Elige una muestra (se vierte)"
+  ],
+  "💧 증류수": [
+    "💧 Distilled water",
+    "💧 蒸留水",
+    "💧 蒸馏水",
+    "💧 Agua destilada"
+  ],
+  "🍬 설탕물": [
+    "🍬 Sugar water",
+    "🍬 砂糖水",
+    "🍬 糖水",
+    "🍬 Agua con azúcar"
+  ],
+  "🧂 소금물": [
+    "🧂 Salt water",
+    "🧂 食塩水",
+    "🧂 食盐水",
+    "🧂 Agua salada"
+  ],
+  "🍶 식초": [
+    "🍶 Vinegar",
+    "🍶 酢",
+    "🍶 食醋",
+    "🍶 Vinagre"
+  ],
+  "스포이트로 한 방울": [
+    "One drop with the dropper",
+    "スポイトで一滴",
+    "用滴管滴一滴",
+    "Una gota con el cuentagotas"
+  ],
+  "🟦 황산 구리": [
+    "🟦 Copper(II) sulfate",
+    "🟦 硫酸銅",
+    "🟦 硫酸铜",
+    "🟦 Sulfato de cobre(II)"
+  ],
+  "🟪 과망가니즈산 칼륨": [
+    "🟪 Potassium permanganate",
+    "🟪 過マンガン酸カリウム",
+    "🟪 高锰酸钾",
+    "🟪 Permanganato de potasio"
+  ],
+  "🔌 전원 켜기": [
+    "🔌 Power on",
+    "🔌 電源を入れる",
+    "🔌 接通电源",
+    "🔌 Encender"
+  ],
+  "⏹ 전원 끄기": [
+    "⏹ Power off",
+    "⏹ 電源を切る",
+    "⏹ 关闭电源",
+    "⏹ Apagar"
+  ],
+  "🔁 극 반전": [
+    "🔁 Reverse poles",
+    "🔁 極を反転",
+    "🔁 电极反转",
+    "🔁 Invertir polos"
+  ],
+  "전극": [
+    "Electrodes",
+    "電極",
+    "电极",
+    "Electrodos"
+  ],
+  "흑연 막대 2개": [
+    "2 graphite rods",
+    "黒鉛棒2本",
+    "2 根石墨棒",
+    "2 varillas de grafito"
+  ],
+  "건전지 9 V": [
+    "9 V battery",
+    "電池 9 V",
+    "9 V 电池",
+    "Pila de 9 V"
+  ],
+  "전류(mA)": [
+    "Current (mA)",
+    "電流(mA)",
+    "电流(mA)",
+    "Corriente (mA)"
+  ],
+  "설탕물": [
+    "Sugar water",
+    "砂糖水",
+    "糖水",
+    "Agua con azúcar"
+  ],
+  "식초": [
+    "Vinegar",
+    "酢",
+    "食醋",
+    "Vinagre"
+  ],
+  "소금물": [
+    "Salt water",
+    "食塩水",
+    "食盐水",
+    "Agua salada"
+  ],
+  "증류수": [
+    "Distilled water",
+    "蒸留水",
+    "蒸馏水",
+    "Agua destilada"
+  ],
+  "전구": [
+    "Bulb",
+    "電球",
+    "灯泡",
+    "Bombilla"
+  ],
+  "💧 증류수 — 이온이 없어 전류가 흐르지 않아요": [
+    "💧 Distilled water — no ions, so no current flows.",
+    "💧 蒸留水 — イオンがなく電流が流れません。",
+    "💧 蒸馏水——没有离子，电流不流通。",
+    "💧 Agua destilada: sin iones no pasa corriente."
+  ],
+  "🍬 설탕물 — 분자로 녹아 이온이 없어요": [
+    "🍬 Sugar water — dissolved as molecules, no ions.",
+    "🍬 砂糖水 — 分子として溶けてイオンがありません。",
+    "🍬 糖水——以分子形式溶解，没有离子。",
+    "🍬 Agua con azúcar: se disuelve en moléculas, sin iones."
+  ],
+  "🍶 식초 — 이온이 조금 있어 약하게 흘러요": [
+    "🍶 Vinegar — a few ions, so a weak current.",
+    "🍶 酢 — イオンが少しあり弱く流れます。",
+    "🍶 食醋——有少量离子，电流微弱。",
+    "🍶 Vinagre: pocos iones, corriente débil."
+  ],
+  "🧂 소금물 — 이온이 많아 전류가 잘 흘러요": [
+    "🧂 Salt water — many ions, so a strong current.",
+    "🧂 食塩水 — イオンが多くよく流れます。",
+    "🧂 食盐水——离子多，电流通畅。",
+    "🧂 Agua salada: muchos iones, buena corriente."
+  ],
+  "🔌 전원을 켰어요 — 전구 밝기를 보세요": [
+    "🔌 Power on — watch the bulb.",
+    "🔌 電源を入れました — 電球の明るさを見ましょう。",
+    "🔌 已接通电源——观察灯泡亮度。",
+    "🔌 Corriente encendida: mira la bombilla."
+  ],
+  "⏹ 전원을 껐어요": [
+    "⏹ Power off.",
+    "⏹ 電源を切りました。",
+    "⏹ 已关闭电源。",
+    "⏹ Corriente apagada."
+  ],
+  "전해질 · 밝음": [
+    "Electrolyte · bright",
+    "電解質・明るい",
+    "电解质 · 明亮",
+    "Electrolito · brillante"
+  ],
+  "약전해질 · 흐림": [
+    "Weak electrolyte · dim",
+    "弱電解質・暗い",
+    "弱电解质 · 暗淡",
+    "Electrolito débil · tenue"
+  ],
+  "비전해질 · 안 켜짐": [
+    "Non-electrolyte · off",
+    "非電解質・点かない",
+    "非电解质 · 不亮",
+    "No electrolito · apagado"
+  ],
+  "전원 꺼짐": [
+    "Power off",
+    "電源オフ",
+    "电源关闭",
+    "Apagado"
+  ],
+  "전원 켜짐": [
+    "Power on",
+    "電源オン",
+    "电源开启",
+    "Encendido"
+  ],
+  "🟦 황산 구리 수용액을 떨어뜨렸어요 — Cu²⁺는 파란색이에요": [
+    "🟦 Dropped copper(II) sulfate solution — Cu²⁺ is blue.",
+    "🟦 硫酸銅水溶液を落としました — Cu²⁺ は青色です。",
+    "🟦 滴入硫酸铜溶液——Cu²⁺ 呈蓝色。",
+    "🟦 Sulfato de cobre(II) añadido: el Cu²⁺ es azul."
+  ],
+  "🟪 과망가니즈산 칼륨을 떨어뜨렸어요 — MnO₄⁻는 보라색이에요": [
+    "🟪 Dropped potassium permanganate — MnO₄⁻ is purple.",
+    "🟪 過マンガン酸カリウムを落としました — MnO₄⁻ は紫色です。",
+    "🟪 滴入高锰酸钾——MnO₄⁻ 呈紫色。",
+    "🟪 Permanganato de potasio añadido: el MnO₄⁻ es violeta."
+  ],
+  "🔁 극을 바꿨어요 — 이온이 반대쪽으로 움직여요": [
+    "🔁 Poles reversed — the ions move the other way.",
+    "🔁 極を反転しました — イオンが反対側へ動きます。",
+    "🔁 已反转电极——离子向相反方向移动。",
+    "🔁 Polos invertidos: los iones van al otro lado."
+  ],
+  "금속과 산의 반응 3D": [
+    "Metals Reacting with Acid 3D",
+    "金属と酸の反応 3D",
+    "金属与酸的反应 3D",
+    "Metales y ácido 3D"
+  ],
+  "기포": [
+    "Bubbles",
+    "泡",
+    "气泡",
+    "Burbujas"
+  ],
+  "남은 금속": [
+    "Metal left",
+    "残った金属",
+    "剩余金属",
+    "Metal restante"
+  ],
+  "시약 접시의 금속 조각을 눌러 묽은 염산에 넣고, 성냥불로 수소를 확인해 보세요": [
+    "Tap a metal piece on the watch glass to drop it into the dilute acid, then test the hydrogen with the match.",
+    "時計皿の金属片を押してうすい塩酸に入れ、マッチで水素を確かめましょう。",
+    "点击表面皿上的金属片放入稀盐酸，再用火柴检验氢气。",
+    "Toca un trozo de metal para echarlo al ácido y comprueba el hidrógeno con la cerilla."
+  ],
+  "🧪 반응 상태": [
+    "🧪 Reaction state",
+    "🧪 反応の状態",
+    "🧪 反应状态",
+    "🧪 Estado de la reacción"
+  ],
+  "금속을 넣어요": [
+    "Add a metal",
+    "金属を入れましょう",
+    "请放入金属",
+    "Añade un metal"
+  ],
+  "마그네슘 Mg": [
+    "Magnesium Mg",
+    "マグネシウム Mg",
+    "镁 Mg",
+    "Magnesio Mg"
+  ],
+  "아연 Zn": [
+    "Zinc Zn",
+    "亜鉛 Zn",
+    "锌 Zn",
+    "Zinc Zn"
+  ],
+  "철 Fe": [
+    "Iron Fe",
+    "鉄 Fe",
+    "铁 Fe",
+    "Hierro Fe"
+  ],
+  "구리 Cu": [
+    "Copper Cu",
+    "銅 Cu",
+    "铜 Cu",
+    "Cobre Cu"
+  ],
+  "매우 활발": [
+    "Very vigorous",
+    "とても激しい",
+    "非常剧烈",
+    "Muy vigorosa"
+  ],
+  "활발": [
+    "Vigorous",
+    "激しい",
+    "剧烈",
+    "Vigorosa"
+  ],
+  "느리게 반응": [
+    "Slow",
+    "ゆっくり",
+    "缓慢",
+    "Lenta"
+  ],
+  "반응 없음": [
+    "No reaction",
+    "反応なし",
+    "无反应",
+    "Sin reacción"
+  ],
+  "반응 끝": [
+    "Reaction done",
+    "反応終了",
+    "反应结束",
+    "Reacción terminada"
+  ],
+  "발생한 수소": [
+    "Hydrogen produced",
+    "発生した水素",
+    "生成的氢气",
+    "Hidrógeno producido"
+  ],
+  "성냥불 확인": [
+    "Match test",
+    "マッチの確認",
+    "火柴检验",
+    "Prueba con cerilla"
+  ],
+  "금속은 반응성이 클수록 수소 기포가 빠르게 나고 온도도 많이 올라가요. 구리는 묽은 염산과 반응하지 않아요.": [
+    "The more reactive the metal, the faster the hydrogen bubbles form and the more the temperature rises. Copper does not react with dilute acid.",
+    "金属は反応性が大きいほど水素の泡が速く出て温度もよく上がります。銅はうすい塩酸と反応しません。",
+    "金属越活泼，氢气气泡产生越快，温度升高越多。铜不与稀盐酸反应。",
+    "Cuanto más reactivo es el metal, más rápido salen las burbujas y más sube la temperatura. El cobre no reacciona con el ácido diluido."
+  ],
+  "금속 · 성냥": [
+    "Metal · match",
+    "金属・マッチ",
+    "金属 · 火柴",
+    "Metal · cerilla"
+  ],
+  "금속 넣기": [
+    "Add a metal",
+    "金属を入れる",
+    "放入金属",
+    "Añadir metal"
+  ],
+  "⚪ 마그네슘": [
+    "⚪ Magnesium",
+    "⚪ マグネシウム",
+    "⚪ 镁",
+    "⚪ Magnesio"
+  ],
+  "🔘 아연": [
+    "🔘 Zinc",
+    "🔘 亜鉛",
+    "🔘 锌",
+    "🔘 Zinc"
+  ],
+  "⚫ 철": [
+    "⚫ Iron",
+    "⚫ 鉄",
+    "⚫ 铁",
+    "⚫ Hierro"
+  ],
+  "🟠 구리": [
+    "🟠 Copper",
+    "🟠 銅",
+    "🟠 铜",
+    "🟠 Cobre"
+  ],
+  "수소 확인": [
+    "Hydrogen test",
+    "水素の確認",
+    "氢气检验",
+    "Prueba del hidrógeno"
+  ],
+  "🔥 성냥불": [
+    "🔥 Match",
+    "🔥 マッチ",
+    "🔥 火柴",
+    "🔥 Cerilla"
+  ],
+  "🫙 시험관 흔들기": [
+    "🫙 Shake the tube",
+    "🫙 試験管を振る",
+    "🫙 摇动试管",
+    "🫙 Agitar el tubo"
+  ],
+  "금속 조각": [
+    "Metal pieces",
+    "金属片",
+    "金属片",
+    "Trozos de metal"
+  ],
+  "🔄 새 시험관": [
+    "🔄 New test tube",
+    "🔄 新しい試験管",
+    "🔄 新试管",
+    "🔄 Tubo nuevo"
+  ],
+  "수소(mL)": [
+    "H₂ (mL)",
+    "水素(mL)",
+    "氢气(mL)",
+    "H₂ (mL)"
+  ],
+  "시간": [
+    "Time",
+    "時間",
+    "时间",
+    "Tiempo"
+  ],
+  "묽은 염산": [
+    "Dilute HCl",
+    "うすい塩酸",
+    "稀盐酸",
+    "HCl diluido"
+  ],
+  "성냥": [
+    "Match",
+    "マッチ",
+    "火柴",
+    "Cerilla"
+  ],
+  "마그네슘": [
+    "Magnesium",
+    "マグネシウム",
+    "镁",
+    "Magnesio"
+  ],
+  "아연": [
+    "Zinc",
+    "亜鉛",
+    "锌",
+    "Zinc"
+  ],
+  "철": [
+    "Iron",
+    "鉄",
+    "铁",
+    "Hierro"
+  ],
+  "구리": [
+    "Copper",
+    "銅",
+    "铜",
+    "Cobre"
+  ],
+  "수소 확인!": [
+    "Hydrogen confirmed!",
+    "水素を確認！",
+    "已确认氢气！",
+    "¡Hidrógeno confirmado!"
+  ],
+  "아직": [
+    "Not yet",
+    "まだ",
+    "尚未",
+    "Aún no"
+  ],
+  "🔥 성냥에 불을 붙였어요 — 시험관 입구에 대 봐요": [
+    "🔥 Lit the match — hold it at the mouth of the tube.",
+    "🔥 マッチに火をつけました — 試験管の口に近づけましょう。",
+    "🔥 点燃了火柴——靠近试管口。",
+    "🔥 Cerilla encendida: acércala a la boca del tubo."
+  ],
+  "🫙 시험관을 흔들었어요 — 반응이 조금 빨라져요": [
+    "🫙 Shook the tube — the reaction speeds up a little.",
+    "🫙 試験管を振りました — 反応が少し速くなります。",
+    "🫙 摇动了试管——反应稍微加快。",
+    "🫙 Agitaste el tubo: la reacción se acelera un poco."
+  ],
+  "Cu + HCl → 반응 없음": [
+    "Cu + HCl → no reaction",
+    "Cu + HCl → 反応なし",
+    "Cu + HCl → 无反应",
+    "Cu + HCl → sin reacción"
+  ],
+  "🟠 구리를 넣었어요 — 기포가 생기는지 살펴보세요": [
+    "🟠 Added copper — see whether any bubbles form.",
+    "🟠 銅を入れました — 泡が出るか見てみましょう。",
+    "🟠 放入铜——观察是否产生气泡。",
+    "🟠 Cobre añadido: mira si aparecen burbujas."
+  ],
+  "구리는 묽은 염산과 반응하지 않아 수소가 생기지 않아요": [
+    "Copper does not react with dilute acid, so no hydrogen forms.",
+    "銅はうすい塩酸と反応しないので水素ができません。",
+    "铜不与稀盐酸反应，不会产生氢气。",
+    "El cobre no reacciona con el ácido diluido, así que no se forma hidrógeno."
+  ],
+  "아직 수소가 부족해요 — 기포가 더 모일 때까지 기다려 보세요": [
+    "Not enough hydrogen yet — wait for more bubbles.",
+    "まだ水素が足りません — 泡がもっと集まるのを待ちましょう。",
+    "氢气还不足——等气泡再多一些。",
+    "Aún falta hidrógeno: espera a que se acumulen más burbujas."
+  ],
+  "🔄 새 시험관으로 바꿨어요": [
+    "🔄 Swapped in a fresh test tube.",
+    "🔄 新しい試験管に替えました。",
+    "🔄 已换成新试管。",
+    "🔄 Tubo de ensayo nuevo."
+  ],
+  "핀셋으로 금속 조각을 집어 시험관에 넣어요 — 접시의 금속을 눌러 보세요": [
+    "Tweezers carry the metal into the tube — tap a metal on the watch glass.",
+    "ピンセットで金属片をつまんで試験管に入れます — 時計皿の金属を押しましょう。",
+    "用镊子夹取金属片放入试管——请点击表面皿上的金属。",
+    "Las pinzas llevan el metal al tubo: toca un metal del vidrio de reloj."
+  ],
+  "용해 상태": [
+    "Dissolved state",
+    "溶けている状態",
+    "溶解状态",
+    "Estado de disolución"
+  ],
+  "전도성": [
+    "Conductivity",
+    "導電性",
+    "导电性",
+    "Conductividad"
+  ],
+  "반응 상태": [
+    "Reaction state",
+    "反応の状態",
+    "反应状态",
+    "Estado de la reacción"
+  ],
+  "{0} 개/s": [
+    "{0} /s",
+    "{0} 個/s",
+    "{0} 个/s",
+    "{0} /s"
+  ],
+  "{0} 개": [
+    "{0}",
+    "{0} 個",
+    "{0} 个",
+    "{0}"
+  ],
+  "🧪 {0}을(를) 묽은 염산에 넣었어요": [
+    "🧪 Added {0} to the dilute acid.",
+    "🧪 {0} をうすい塩酸に入れました。",
+    "🧪 已把{0}放入稀盐酸。",
+    "🧪 {0} añadido al ácido diluido."
+  ],
+  "💨 {0}이(가) 모두 녹았어요": [
+    "💨 All the {0} has dissolved.",
+    "💨 {0} がすべて溶けました。",
+    "💨 {0}全部溶解了。",
+    "💨 Todo el {0} se ha disuelto."
+  ],
+  "\"퍽!\" — 수소가 탔어요 (수소 {0} mL)": [
+    "\"Pop!\" — the hydrogen burned ({0} mL).",
+    "「ポン！」— 水素が燃えました（水素 {0} mL）。",
+    "“砰！”——氢气燃烧了（氢气 {0} mL）。",
+    "«¡Pop!»: el hidrógeno ardió ({0} mL)."
+  ],
+  "산화·환원 반응 3D": [
+    "Oxidation and Reduction 3D",
+    "酸化・還元反応 3D",
+    "氧化还原反应 3D",
+    "Oxidación y reducción 3D"
+  ],
+  "기체 반응 법칙 3D": [
+    "Gas Volume Ratios 3D",
+    "気体反応の法則 3D",
+    "气体反应定律 3D",
+    "Ley de volúmenes 3D"
+  ],
+  "천연 지시약 pH 3D": [
+    "Natural Indicator pH 3D",
+    "天然指示薬 pH 3D",
+    "天然指示剂 pH 3D",
+    "Indicador natural pH 3D"
+  ],
+  "비누화 반응과 미셀 3D": [
+    "Saponification and Micelles 3D",
+    "けん化反応とミセル 3D",
+    "皂化反应与胶束 3D",
+    "Saponificación y micelas 3D"
+  ],
+  "구리판 표면": [
+    "Plate surface",
+    "銅板の表面",
+    "铜片表面",
+    "Superficie de la placa"
+  ],
+  "산화 정도": [
+    "Oxidation",
+    "酸化の度合い",
+    "氧化程度",
+    "Oxidación"
+  ],
+  "석회수": [
+    "Limewater",
+    "石灰水",
+    "石灰水",
+    "Agua de cal"
+  ],
+  "🧪 구리판 상태": [
+    "🧪 Plate state",
+    "🧪 銅板の状態",
+    "🧪 铜片状态",
+    "🧪 Estado de la placa"
+  ],
+  "붉은 구리": [
+    "Red copper",
+    "赤い銅",
+    "红色铜",
+    "Cobre rojo"
+  ],
+  "겉면": [
+    "Surface",
+    "表面",
+    "表面",
+    "Superficie"
+  ],
+  "산화 구리(II)": [
+    "Copper(II) oxide",
+    "酸化銅(II)",
+    "氧化铜(II)",
+    "Óxido de cobre(II)"
+  ],
+  "Cu (붉은 구리)": [
+    "Cu (red copper)",
+    "Cu（赤い銅）",
+    "Cu（红色铜）",
+    "Cu (cobre rojo)"
+  ],
+  "Cu (붉은색)": [
+    "Cu (red)",
+    "Cu（赤色）",
+    "Cu（红色）",
+    "Cu (rojo)"
+  ],
+  "Cu + CuO (섞임)": [
+    "Cu + CuO (mixed)",
+    "Cu + CuO（混在）",
+    "Cu + CuO（混合）",
+    "Cu + CuO (mezcla)"
+  ],
+  "CuO (검은 산화 구리)": [
+    "CuO (black copper oxide)",
+    "CuO（黒い酸化銅）",
+    "CuO（黑色氧化铜）",
+    "CuO (óxido negro)"
+  ],
+  "CuO (검은색)": [
+    "CuO (black)",
+    "CuO（黒色）",
+    "CuO（黑色）",
+    "CuO (negro)"
+  ],
+  "2Cu + O₂ → 2CuO   (산화)": [
+    "2Cu + O₂ → 2CuO   (oxidation)",
+    "2Cu + O₂ → 2CuO（酸化）",
+    "2Cu + O₂ → 2CuO（氧化）",
+    "2Cu + O₂ → 2CuO (oxidación)"
+  ],
+  "CuO + CO → Cu + CO₂   (환원)": [
+    "CuO + CO → Cu + CO₂   (reduction)",
+    "CuO + CO → Cu + CO₂（還元）",
+    "CuO + CO → Cu + CO₂（还原）",
+    "CuO + CO → Cu + CO₂ (reducción)"
+  ],
+  "2CuO + C → 2Cu + CO₂   (환원)": [
+    "2CuO + C → 2Cu + CO₂   (reduction)",
+    "2CuO + C → 2Cu + CO₂（還元）",
+    "2CuO + C → 2Cu + CO₂（还原）",
+    "2CuO + C → 2Cu + CO₂ (reducción)"
+  ],
+  "⚗ 시험관": [
+    "⚗ Test tube",
+    "⚗ 試験管",
+    "⚗ 试管",
+    "⚗ Tubo de ensayo"
+  ],
+  "시험관 온도": [
+    "Tube temperature",
+    "試験管の温度",
+    "试管温度",
+    "Temperatura del tubo"
+  ],
+  "🖐 구리판 집기": [
+    "🖐 Pick up the plate",
+    "🖐 銅板をつかむ",
+    "🖐 夹起铜片",
+    "🖐 Tomar la placa"
+  ],
+  "🖐 내려놓기": [
+    "🖐 Put it down",
+    "🖐 置く",
+    "🖐 放下",
+    "🖐 Soltar"
+  ],
+  "🔥 겉불꽃": [
+    "🔥 Outer flame",
+    "🔥 外炎",
+    "🔥 外焰",
+    "🔥 Llama exterior"
+  ],
+  "🌡 속불꽃": [
+    "🌡 Inner flame",
+    "🌡 内炎",
+    "🌡 内焰",
+    "🌡 Llama interior"
+  ],
+  "⚗ 시험관 가열": [
+    "⚗ Heat the tube",
+    "⚗ 試験管を加熱",
+    "⚗ 加热试管",
+    "⚗ Calentar el tubo"
+  ],
+  "⚗ 가열 멈추기": [
+    "⚗ Stop heating",
+    "⚗ 加熱を止める",
+    "⚗ 停止加热",
+    "⚗ Dejar de calentar"
+  ],
+  "겉 · 속불꽃": [
+    "Outer · inner",
+    "外炎・内炎",
+    "外焰 · 内焰",
+    "Exterior · interior"
+  ],
+  "겉불꽃 = 산소 충분 · 속불꽃 = 산소 부족(환원성)": [
+    "Outer flame = plenty of oxygen · inner flame = little oxygen (reducing)",
+    "外炎＝酸素が十分・内炎＝酸素不足（還元性）",
+    "外焰＝氧气充足 · 内焰＝氧气不足（还原性）",
+    "Llama exterior = oxígeno abundante · interior = poco oxígeno (reductora)"
+  ],
+  "겉불꽃": [
+    "Outer flame",
+    "外炎",
+    "外焰",
+    "Llama exterior"
+  ],
+  "속불꽃": [
+    "Inner flame",
+    "内炎",
+    "内焰",
+    "Llama interior"
+  ],
+  "구리판": [
+    "Copper plate",
+    "銅板",
+    "铜片",
+    "Placa de cobre"
+  ],
+  "산화 구리(II) + 탄소": [
+    "Copper(II) oxide + carbon",
+    "酸化銅(II)＋炭素",
+    "氧化铜(II)＋碳",
+    "Óxido de cobre(II) + carbono"
+  ],
+  "산화 구리(II)에 탄소를 섞어 가열하면 구리로 환원되고, 생긴 이산화 탄소가 석회수를 뿌옇게 흐려지게 해요.": [
+    "Heating copper(II) oxide with carbon reduces it to copper, and the carbon dioxide formed turns limewater milky.",
+    "酸化銅(II)に炭素を混ぜて加熱すると銅に還元され、生じた二酸化炭素が石灰水を白く濁らせます。",
+    "把氧化铜(II)与碳混合加热会还原成铜，生成的二氧化碳使石灰水变浑浊。",
+    "Al calentar óxido de cobre(II) con carbón se reduce a cobre y el dióxido de carbono formado enturbia el agua de cal."
+  ],
+  "구리판을 눌러 집게로 집은 뒤, 겉불꽃이나 속불꽃을 눌러 넣어 보세요": [
+    "Press the copper plate to pick it up with the tongs, then press the outer or inner flame to put it in.",
+    "銅板を押してピンセットでつかみ、外炎か内炎を押して入れましょう。",
+    "点击铜片用坩埚钳夹起，再点外焰或内焰放入。",
+    "Pulsa la placa para tomarla con las pinzas y luego pulsa la llama exterior o interior."
+  ],
+  "집게": [
+    "Tongs",
+    "ピンセット",
+    "坩埚钳",
+    "Pinzas"
+  ],
+  "들고 있음": [
+    "Holding",
+    "持っている",
+    "已夹起",
+    "En la mano"
+  ],
+  "가열 전": [
+    "Before heating",
+    "加熱前",
+    "加热前",
+    "Antes de calentar"
+  ],
+  "가열 중": [
+    "Heating",
+    "加熱中",
+    "加热中",
+    "Calentando"
+  ],
+  "맑음": [
+    "Clear",
+    "透明",
+    "澄清",
+    "Transparente"
+  ],
+  "흐려짐": [
+    "Cloudy",
+    "白濁",
+    "变浑",
+    "Turbio"
+  ],
+  "뿌옇게": [
+    "Milky",
+    "白く濁る",
+    "浑浊",
+    "Lechoso"
+  ],
+  "산화됨": [
+    "Oxidised",
+    "酸化した",
+    "已氧化",
+    "Oxidado"
+  ],
+  "산화 중": [
+    "Oxidising",
+    "酸化中",
+    "氧化中",
+    "Oxidándose"
+  ],
+  "조금 산화": [
+    "Slightly oxidised",
+    "少し酸化",
+    "轻微氧化",
+    "Algo oxidado"
+  ],
+  "넣은 기체": [
+    "Gas added",
+    "入れた気体",
+    "加入气体",
+    "Gas añadido"
+  ],
+  "반응": [
+    "Reaction",
+    "反応",
+    "反应",
+    "Reacción"
+  ],
+  "남은 기체": [
+    "Left over",
+    "残る気体",
+    "剩余气体",
+    "Gas restante"
+  ],
+  "🧪 기체 반응": [
+    "🧪 Gas reaction",
+    "🧪 気体の反応",
+    "🧪 气体反应",
+    "🧪 Reacción de gases"
+  ],
+  "대기": [
+    "Ready",
+    "待機",
+    "待机",
+    "Listo"
+  ],
+  "기체 넣음": [
+    "Gas added",
+    "気体を入れた",
+    "已加气",
+    "Gas añadido"
+  ],
+  "반응 완료": [
+    "Reaction done",
+    "反応完了",
+    "反应完成",
+    "Reacción completa"
+  ],
+  "반응 중": [
+    "Reacting",
+    "反応中",
+    "反应中",
+    "Reaccionando"
+  ],
+  "H₂ (수소)": [
+    "H₂ (hydrogen)",
+    "H₂（水素）",
+    "H₂（氢气）",
+    "H₂ (hidrógeno)"
+  ],
+  "O₂ (산소)": [
+    "O₂ (oxygen)",
+    "O₂（酸素）",
+    "O₂（氧气）",
+    "O₂ (oxígeno)"
+  ],
+  "N₂ (질소)": [
+    "N₂ (nitrogen)",
+    "N₂（窒素）",
+    "N₂（氮气）",
+    "N₂ (nitrógeno)"
+  ],
+  "Cl₂ (염소)": [
+    "Cl₂ (chlorine)",
+    "Cl₂（塩素）",
+    "Cl₂（氯气）",
+    "Cl₂ (cloro)"
+  ],
+  "반응한 부피비": [
+    "Volume ratio",
+    "反応の体積比",
+    "反应体积比",
+    "Proporción de volumen"
+  ],
+  "생성 기체": [
+    "Product gas",
+    "生成した気体",
+    "生成气体",
+    "Gas producto"
+  ],
+  "기체 넣기": [
+    "Add gas",
+    "気体を入れる",
+    "加入气体",
+    "Añadir gas"
+  ],
+  "반응 고르기": [
+    "Choose reaction",
+    "反応を選ぶ",
+    "选择反应",
+    "Elegir reacción"
+  ],
+  "⚡ 전기 스파크": [
+    "⚡ Electric spark",
+    "⚡ 電気火花",
+    "⚡ 电火花",
+    "⚡ Chispa eléctrica"
+  ],
+  "같은 온도·압력에서 기체의 부피비는 분자 수의 비와 같아요(아보가드로 법칙).": [
+    "At the same temperature and pressure, gas volumes are in the same ratio as the numbers of molecules (Avogadro's law).",
+    "同じ温度・圧力では、気体の体積比は分子数の比に等しくなります（アボガドロの法則）。",
+    "同温同压下，气体的体积比等于分子数之比（阿伏加德罗定律）。",
+    "A igual temperatura y presión, los volúmenes de gas están en la misma proporción que el número de moléculas (ley de Avogadro)."
+  ],
+  "주사기를 눌러 기체를 1 L씩 넣고, 전기 스파크를 눌러 반응시켜 보세요": [
+    "Press a syringe to add 1 L of gas, then press the electric spark to react them.",
+    "注射器を押して気体を1 Lずつ入れ、電気火花を押して反応させましょう。",
+    "点击注射器每次加入1 L 气体，再点电火花使其反应。",
+    "Pulsa una jeringa para añadir 1 L de gas y luego la chispa eléctrica para hacerlos reaccionar."
+  ],
+  "수소": [
+    "hydrogen",
+    "水素",
+    "氢气",
+    "hidrógeno"
+  ],
+  "산소": [
+    "oxygen",
+    "酸素",
+    "氧气",
+    "oxígeno"
+  ],
+  "질소": [
+    "nitrogen",
+    "窒素",
+    "氮气",
+    "nitrógeno"
+  ],
+  "염소": [
+    "chlorine",
+    "塩素",
+    "氯气",
+    "cloro"
+  ],
+  "수증기": [
+    "water vapour",
+    "水蒸気",
+    "水蒸气",
+    "vapor de agua"
+  ],
+  "암모니아": [
+    "ammonia",
+    "アンモニア",
+    "氨",
+    "amoniaco"
+  ],
+  "염화 수소": [
+    "hydrogen chloride",
+    "塩化水素",
+    "氯化氢",
+    "cloruro de hidrógeno"
+  ],
+  "없음": [
+    "None",
+    "なし",
+    "无",
+    "Ninguno"
+  ],
+  "고른 홈": [
+    "Well",
+    "選んだ穴",
+    "所选孔位",
+    "Pocillo"
+  ],
+  "지시약 색": [
+    "Indicator colour",
+    "指示薬の色",
+    "指示剂颜色",
+    "Color del indicador"
+  ],
+  "🧪 지시약 색": [
+    "🧪 Indicator colour",
+    "🧪 指示薬の色",
+    "🧪 指示剂颜色",
+    "🧪 Color del indicador"
+  ],
+  "레몬즙": [
+    "Lemon juice",
+    "レモン汁",
+    "柠檬汁",
+    "Zumo de limón"
+  ],
+  "베이킹소다": [
+    "Baking soda",
+    "重曹",
+    "小苏打",
+    "Bicarbonato"
+  ],
+  "비눗물": [
+    "Soapy water",
+    "石けん水",
+    "肥皂水",
+    "Agua jabonosa"
+  ],
+  "락스": [
+    "Bleach",
+    "漂白剤",
+    "漂白水",
+    "Lejía"
+  ],
+  "한 방울": [
+    "One drop",
+    "一滴",
+    "一滴",
+    "Una gota"
+  ],
+  "pH 측정": [
+    "pH reading",
+    "pH測定",
+    "pH 测量",
+    "Medir pH"
+  ],
+  "💧 6홈판 모두에 떨어뜨리기": [
+    "💧 Drop into all six wells",
+    "💧 6穴すべてに落とす",
+    "💧 滴入全部6孔",
+    "💧 Gotear en los seis pocillos"
+  ],
+  "🧪 pH 측정기": [
+    "🧪 pH meter",
+    "🧪 pHメーター",
+    "🧪 pH 计",
+    "🧪 Medidor de pH"
+  ],
+  "🧽 지시약 비우기": [
+    "🧽 Empty the indicator",
+    "🧽 指示薬を流す",
+    "🧽 清空指示剂",
+    "🧽 Vaciar el indicador"
+  ],
+  "지시약": [
+    "Indicator",
+    "指示薬",
+    "指示剂",
+    "Indicador"
+  ],
+  "홈마다": [
+    "Per well",
+    "穴ごとに",
+    "每个孔",
+    "Por pocillo"
+  ],
+  "1방울 = 0.05 mL": [
+    "1 drop = 0.05 mL",
+    "1滴＝0.05 mL",
+    "1滴 = 0.05 mL",
+    "1 gota = 0.05 mL"
+  ],
+  "붉은 양배추": [
+    "Red cabbage",
+    "赤キャベツ",
+    "红甘蓝",
+    "Col lombarda"
+  ],
+  "pH 측정기를 누른 뒤 홈을 누르면 pH를 재어요.": [
+    "Press the pH meter and then a well to measure its pH.",
+    "pHメーターを押してから穴を押すとpHを測れます。",
+    "按 pH 计后再点孔位即可测量 pH。",
+    "Pulsa el medidor de pH y luego un pocillo para medir su pH."
+  ],
+  "6홈판의 용액을 눌러 붉은 양배추 지시약을 한 방울씩 떨어뜨려 보세요": [
+    "Press a solution in the six-well plate to drop in red cabbage indicator one well at a time.",
+    "6穴プレートの溶液を押して、赤キャベツ指示薬を一滴ずつ落としてみましょう。",
+    "点击6孔板中的溶液，逐个滴入红甘蓝指示剂。",
+    "Pulsa una solución de la placa de seis pocillos para añadir una gota de indicador de col lombarda."
+  ],
+  "붉은 양배추의 안토시아닌은 산성에서 붉은색, 중성에서 보라색, 염기성에서 청록·노란색으로 변해요.": [
+    "Red cabbage anthocyanin is red in acid, violet near neutral and turns teal or yellow in base.",
+    "赤キャベツのアントシアニンは酸性で赤、中性で紫、塩基性で青緑・黄色に変わります。",
+    "红甘蓝的花青素在酸性中呈红色，中性呈紫色，碱性中变成青绿或黄色。",
+    "La antocianina de la col lombarda es roja en medio ácido, violeta cerca del neutro y verde azulada o amarilla en medio básico."
+  ],
+  "붉은색": [
+    "Red",
+    "赤",
+    "红色",
+    "Rojo"
+  ],
+  "자주색": [
+    "Magenta",
+    "赤紫",
+    "紫红",
+    "Magenta"
+  ],
+  "보라색": [
+    "Violet",
+    "紫",
+    "紫色",
+    "Violeta"
+  ],
+  "청보라색": [
+    "Blue-violet",
+    "青紫",
+    "蓝紫",
+    "Azul violáceo"
+  ],
+  "파란색": [
+    "Blue",
+    "青",
+    "蓝色",
+    "Azul"
+  ],
+  "청록색": [
+    "Teal",
+    "青緑",
+    "青绿",
+    "Verde azulado"
+  ],
+  "연두색": [
+    "Yellow-green",
+    "黄緑",
+    "黄绿",
+    "Verde amarillento"
+  ],
+  "노란색": [
+    "Yellow",
+    "黄",
+    "黄色",
+    "Amarillo"
+  ],
+  "6홈판 완료": [
+    "Six wells done",
+    "6穴完了",
+    "6孔完成",
+    "Seis pocillos listos"
+  ],
+  "비누 분자": [
+    "Soap molecules",
+    "石けん分子",
+    "肥皂分子",
+    "Moléculas de jabón"
+  ],
+  "미셀": [
+    "Micelles",
+    "ミセル",
+    "胶束",
+    "Micelas"
+  ],
+  "기름때": [
+    "Grease",
+    "油汚れ",
+    "油污",
+    "Grasa"
+  ],
+  "🧼 세척 상태": [
+    "🧼 Washing state",
+    "🧼 洗浄の状態",
+    "🧼 清洗状态",
+    "🧼 Estado de lavado"
+  ],
+  "시작 전": [
+    "Before start",
+    "開始前",
+    "开始前",
+    "Antes de empezar"
+  ],
+  "비누 풀었음": [
+    "Soap added",
+    "石けんを入れた",
+    "已加肥皂",
+    "Jabón añadido"
+  ],
+  "세척 중": [
+    "Washing",
+    "洗浄中",
+    "清洗中",
+    "Lavando"
+  ],
+  "거의 씻김": [
+    "Almost clean",
+    "ほぼ落ちた",
+    "几乎洗净",
+    "Casi limpio"
+  ],
+  "기름때 남은 정도": [
+    "Grease left",
+    "残った油汚れ",
+    "残留油污",
+    "Grasa restante"
+  ],
+  "💧 비누 용액 한 방울": [
+    "💧 One drop of soap solution",
+    "💧 石けん液を一滴",
+    "💧 一滴肥皂液",
+    "💧 Una gota de jabón"
+  ],
+  "🥄 유리막대로 젓기": [
+    "🥄 Stir with a glass rod",
+    "🥄 ガラス棒で混ぜる",
+    "🥄 用玻璃棒搅拌",
+    "🥄 Agitar con varilla"
+  ],
+  "비누 용액": [
+    "Soap solution",
+    "石けん液",
+    "肥皂液",
+    "Solución de jabón"
+  ],
+  "1방울 = 분자 12개": [
+    "1 drop = 12 molecules",
+    "1滴＝分子12個",
+    "1滴 = 12 个分子",
+    "1 gota = 12 moléculas"
+  ],
+  "미셀 하나": [
+    "One micelle",
+    "ミセル1つ",
+    "一个胶束",
+    "Una micela"
+  ],
+  "비누 12개": [
+    "12 soap molecules",
+    "石けん12個",
+    "12 个肥皂分子",
+    "12 moléculas de jabón"
+  ],
+  "비누가 없으면 저어도 기름이 물과 섞이지 않아요.": [
+    "Without soap, stirring does not mix oil with water.",
+    "石けんがないと、混ぜても油は水と混ざりません。",
+    "没有肥皂时，即使搅拌油也不会与水混合。",
+    "Sin jabón, agitar no mezcla el aceite con el agua."
+  ],
+  "스포이트": [
+    "Dropper",
+    "スポイト",
+    "滴管",
+    "Cuentagotas"
+  ],
+  "젓는 중": [
+    "Stirring",
+    "混ぜている",
+    "搅拌中",
+    "Agitando"
+  ],
+  "스포이트를 눌러 비누 용액을 떨어뜨리고, 유리막대로 눌러 저어 보세요": [
+    "Press the dropper to add soap solution, then press the glass rod to stir.",
+    "スポイトを押して石けん液を落とし、ガラス棒を押して混ぜましょう。",
+    "点击滴管滴入肥皂液，再点玻璃棒搅拌。",
+    "Pulsa el cuentagotas para añadir jabón y luego la varilla para agitar."
+  ],
+  "비누 분자는 친수성 머리와 소수성 꼬리로 되어 있어요. 꼬리가 기름 속으로 들어가고 머리가 물 쪽으로 나와 기름 방울을 감싸면 미셀이 돼요.": [
+    "Soap molecules have a hydrophilic head and a hydrophobic tail. The tails go into the oil and the heads stay in the water, wrapping the oil droplet into a micelle.",
+    "石けん分子は親水基の頭と疎水基の尾をもっています。尾が油の中に入り、頭が水側に出て油滴を包むとミセルになります。",
+    "肥皂分子具有亲水头和疏水尾。尾部进入油中、头部朝水一侧，把油滴包裹起来就成为胶束。",
+    "Las moléculas de jabón tienen una cabeza hidrófila y una cola hidrófoba. Las colas entran en el aceite y las cabezas quedan en el agua, envolviendo la gota en una micela."
+  ],
+  "기름때 묻은 천": [
+    "Greasy cloth",
+    "油汚れの布",
+    "沾油的布",
+    "Paño grasiento"
+  ],
+  "기름층": [
+    "Oil layer",
+    "油の層",
+    "油层",
+    "Capa de aceite"
+  ],
+  "친수성 머리": [
+    "Hydrophilic head",
+    "親水基の頭",
+    "亲水头",
+    "Cabeza hidrófila"
+  ],
+  "소수성 꼬리": [
+    "Hydrophobic tail",
+    "疎水基の尾",
+    "疏水尾",
+    "Cola hidrófoba"
+  ],
+  "미셀 (기름을 감쌈)": [
+    "Micelle (wraps oil)",
+    "ミセル（油を包む）",
+    "胶束（包裹油）",
+    "Micela (envuelve aceite)"
+  ]
+});
+
 /* ============================================================================
    Science Virtual LAB — 공용 다국어 모듈 (labs/common/i18n.js)
    ----------------------------------------------------------------------------
