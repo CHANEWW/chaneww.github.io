@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ko" data-mzoom="1.0">
+<head>
+<meta charset="UTF-8">
+<script src="/labs/common/svl-safe.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>항원-항체 반응과 백신 3D</title>
+<meta name="description" content="Y자형 항체가 항원과 특이적으로 결합하는 모습과, 백신 접종 뒤 기억세포가 생겨 2차 면역이 빠르고 강하게 일어나는 과정을 3D로 확인하는 가상실험입니다.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/labs/biology/energy/antigen_antibody_vaccine.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="항원-항체 반응과 백신 3D">
+<link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<script src="../../common/lib/three.min.js"></script>
+<script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
+<script src="../../common/lab-base.js"></script>
+<link rel="stylesheet" href="../../common/lab-base.css">
+<style>
+    :root { --accent: #30d158; }
+    .status-badge {
+        display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 11px;
+        background: rgba(48, 209, 88, .12); color: #0b6b2c; font-size: 11px; font-weight: bold;
+        border: 1px solid rgba(48, 209, 88, .26); line-height: 1.35; word-break: keep-all;
+    }
+    body.dark-mode .status-badge { background: rgba(48, 209, 88, .18); color: #9ff0b6; border-color: rgba(48, 209, 88, .4); }
+    .ab-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+    .ab-btn { white-space: normal; line-height: 1.1; font-size: 9.5px; padding: 6px 1px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px; border-radius: 11px; border: 1px solid var(--card-line); background: rgba(255,255,255,.7); color: inherit; font-family: inherit; font-size: 10.5px; font-weight: bold; cursor: pointer; }
+    .ab-btn .abicon { font-size: 17px; line-height: 1; }
+    .ab-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .ab-btn[data-ab="A"].on { background: #0a84ff; border-color: #0a84ff; }
+    .ab-btn[data-ab="B"].on { background: #bf5af2; border-color: #bf5af2; }
+    .ab-btn[data-ab="C"].on { background: #ff9f0a; border-color: #ff9f0a; }
+    .phase-row { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: bold; color: var(--dim); }
+    .phase-row b { color: inherit; }
+    .graph-canvas { height: 150px; }
+</style>
+<link rel="stylesheet" href="../../common/qr-modal.css">
+<link rel="stylesheet" href="../../common/ui-layout.css">
+<script src="../../common/i18n.js"></script>
+<script>
+(function () {
+    if (!window.SVL_I18N_DICT) window.SVL_I18N_DICT = {};
+    var D = window.SVL_I18N_DICT;
+    function add(k, en, ja, zh, es) { D[k] = [en, ja, zh, es]; }
+    add('항원-항체 반응과 백신', 'Antigen–Antibody and Vaccines', '抗原抗体反応とワクチン', '抗原—抗体反应与疫苗', 'Antígeno-anticuerpo y vacunas');
+    add('항원-항체 반응과 백신 3D', 'Antigen–Antibody and Vaccines 3D', '抗原抗体反応とワクチン 3D', '抗原—抗体反应与疫苗 3D', 'Antígeno-anticuerpo y vacunas 3D');
+    add('항체 농도', 'Antibody level', '抗体濃度', '抗体浓度', 'Nivel de anticuerpos');
+    add('기억세포', 'Memory cells', '記憶細胞', '记忆细胞', 'Células de memoria');
+    add('경과 일', 'Days', '経過日数', '天数', 'Días');
+    add('항체 특이성', 'Specificity', '抗体の特異性', '抗体特异性', 'Especificidad');
+    add('백신과 2차 면역', 'Vaccine & 2nd response', 'ワクチンと二次免疫', '疫苗与二次免疫', 'Vacuna y 2.ª respuesta');
+    add('항체 고르기', 'Choose an antibody', '抗体を選ぶ', '选择抗体', 'Elige anticuerpo');
+    add('항체 방출', 'Release antibody', '抗体を放つ', '释放抗体', 'Liberar anticuerpo');
+    add('항체 A', 'Antibody A', '抗体A', '抗体 A', 'Anticuerpo A');
+    add('항체 B', 'Antibody B', '抗体B', '抗体 B', 'Anticuerpo B');
+    add('항체 C', 'Antibody C', '抗体C', '抗体 C', 'Anticuerpo C');
+    add('바이러스', 'Virus', 'ウイルス', '病毒', 'Virus');
+    add('세균', 'Bacterium', '細菌', '细菌', 'Bacteria');
+    add('항원', 'Antigen', '抗原', '抗原', 'Antígeno');
+    add('항체', 'Antibody', '抗体', '抗体', 'Anticuerpo');
+    add('결합!', 'Bound!', '結合！', '结合！', '¡Unido!');
+    add('결합하지 못했어요', 'No binding', '結合できません', '未能结合', 'No se une');
+    add('모양이 맞는 항체만 항원에 결합해요.', 'Only an antibody whose shape fits the antigen binds.', '形が合う抗体だけが抗原に結合します。', '只有形状匹配的抗体才能与抗原结合。', 'Solo el anticuerpo cuya forma encaja se une al antígeno.');
+    add('항체는 Y자 모양이고, 양쪽 끝의 모양이 항원과 자물쇠·열쇠처럼 맞아야 결합해요.', 'Antibodies are Y-shaped; the tips must fit the antigen like a lock and key.', '抗体はY字型で、両端の形が抗原と鍵と鍵穴のように合う必要があります。', '抗体呈 Y 形，两端形状要像锁和钥匙一样与抗原匹配。', 'Los anticuerpos tienen forma de Y: sus puntas deben encajar como llave y cerradura.');
+    add('💉 백신 주입', '💉 Inject vaccine', '💉 ワクチン接種', '💉 接种疫苗', '💉 Vacuna');
+    add('🦠 병원체 주입', '🦠 Inject pathogen', '🦠 病原体を注入', '🦠 注入病原体', '🦠 Patógeno');
+    add('🔁 재침입', '🔁 Re-exposure', '🔁 再侵入', '🔁 再次入侵', '🔁 Reexposición');
+    add('1차 면역', '1st response', '一次免疫', '初次免疫', '1.ª respuesta');
+    add('2차 면역', '2nd response', '二次免疫', '二次免疫', '2.ª respuesta');
+    add('항체 농도 그래프', 'Antibody graph', '抗体濃度グラフ', '抗体浓度图表', 'Gráfica de anticuerpos');
+    add('백신을 넣었어요. 약해진 항원을 보고 항체가 조금 생기고 기억세포가 남아요.', 'Vaccine injected. The weakened antigen makes a little antibody and leaves memory cells.', 'ワクチンを接種しました。弱めた抗原により抗体が少しでき、記憶細胞が残ります。', '已接种疫苗。弱化的抗原让身体产生少量抗体，并留下记忆细胞。', 'Vacuna inyectada. El antígeno debilitado genera algo de anticuerpo y deja células de memoria.');
+    add('병원체가 들어왔어요. 처음에는 항체가 늦게, 조금만 생겨요.', 'A pathogen got in. At first antibodies appear slowly and in small numbers.', '病原体が入りました。最初は抗体が遅く、少しだけできます。', '病原体进入。初次抗体产生得慢而少。', 'Entró un patógeno. Al principio los anticuerpos aparecen tarde y en poca cantidad.');
+    add('같은 병원체가 다시 들어왔어요! 기억세포가 빠르게 많은 항체를 만들어요.', 'The same pathogen is back! Memory cells make many antibodies fast.', '同じ病原体が再び入りました！記憶細胞が素早く多くの抗体をつくります。', '同一病原体再次入侵！记忆细胞迅速产生大量抗体。', '¡El mismo patógeno volvió! Las células de memoria producen muchos anticuerpos rápido.');
+    add('백신은 미리 기억세포를 만들어 두어 2차 면역을 빠르고 강하게 해요.', 'A vaccine prepares memory cells so the second response is fast and strong.', 'ワクチンはあらかじめ記憶細胞をつくり、二次免疫を速く強くします。', '疫苗提前产生记忆细胞，使二次免疫又快又强。', 'La vacuna crea células de memoria para que la 2.ª respuesta sea rápida y fuerte.');
+    add('기억세포가 생겼어요. 다음 침입 때 빠르게 항체를 만들어요.', 'Memory cells formed. They make antibodies fast on the next invasion.', '記憶細胞ができました。次の侵入時に素早く抗体をつくります。', '记忆细胞形成了，下次入侵时能迅速产生抗体。', 'Se formaron células de memoria que actuarán rápido en la próxima invasión.');
+    add('항체가 항원에 붙어 병원체를 무력화했어요.', 'The antibody bound the antigen and neutralised the pathogen.', '抗体が抗原に結合し、病原体を無力化しました。', '抗体与抗原结合，使病原体失去活性。', 'El anticuerpo se unió y neutralizó al patógeno.');
+    add('처음 상태로 되돌렸어요', 'Back to the start', '最初の状態に戻しました', '已回到初始状态', 'Vuelto al inicio');
+    add('정면 시점으로 맞췄어요', 'Front view aligned', '正面から見る位置に戻しました', '已对齐正面视角', 'Vista frontal ajustada');
+    add('항체를 고르고 병원체를 눌러 보세요', 'Choose an antibody, then tap a pathogen', '抗体を選んで病原体を押してください', '选择抗体后点击病原体', 'Elige un anticuerpo y toca un patógeno');
+    add('백신 접종 전', 'Before vaccination', 'ワクチン接種前', '接种前', 'Antes de la vacuna');
+    add('1차 면역 진행 중', 'First response in progress', '一次免疫が進行中', '初次免疫进行中', '1.ª respuesta en curso');
+    add('1차 면역 완료', 'First response done', '一次免疫が完了', '初次免疫完成', '1.ª respuesta completada');
+    add('2차 면역 진행 중', 'Second response in progress', '二次免疫が進行中', '二次免疫进行中', '2.ª respuesta en curso');
+    add('💡 백신을 넣고 기억세포가 생긴 뒤, 같은 병원체가 다시 들어오면 어떻게 될까요?', '💡 After a vaccine makes memory cells, what happens when the same pathogen returns?', '💡 ワクチンで記憶細胞ができた後、同じ病原体が再び入るとどうなるでしょう？', '💡 疫苗产生记忆细胞后，同一病原体再次入侵会怎样？', '💡 Tras la vacuna y las células de memoria, ¿qué pasa si vuelve el mismo patógeno?');
+    add('🛡️ 면역', '🛡️ Immunity', '🛡️ 免疫', '🛡️ 免疫', '🛡️ Inmunidad');
+    add('백신과 2차 면역', 'Vaccine & 2nd', 'ワクチンと二次', '疫苗与二次', 'Vacuna y 2.ª');
+    add('항체 특이성', 'Specificity', '抗体の特異性', '抗体特异性', 'Especificidad');
+    add('1차 면역 진행 중', 'First response', '一次免疫の途中', '初次免疫进行中', '1.ª respuesta en curso');
+    add('2차 면역 진행 중', 'Second response', '二次免疫の途中', '二次免疫进行中', '2.ª respuesta en curso');
+    add('면역 완료', 'Immune', '免疫完了', '免疫完成', 'Inmune');
+    add('병원체', 'Pathogen', '病原体', '病原体', 'Patógeno');
+    add('형태가 맞지 않아요', 'Wrong shape', '形が合いません', '形状不匹配', 'Forma incorrecta');
+    add('항원 결정기', 'Antigenic determinant', '抗原決定基', '抗原决定簇', 'Determinante antigénico');
+    add('Y자 항체', 'Y-shaped antibody', 'Y字抗体', 'Y 形抗体', 'Anticuerpo en Y');
+    add('혈관', 'Blood vessel', '血管', '血管', 'Vaso sanguíneo');
+    add('1차 면역은 약 1~2주 걸리고, 2차 면역은 1~3일 만에 강하게 일어나요.', 'The first response takes 1–2 weeks; the second comes strongly within 1–3 days.', '一次免疫は1〜2週間、二次免疫は1〜3日で強く起こります。', '初次免疫约需 1~2 周，二次免疫在 1~3 天内强烈发生。', 'La 1.ª respuesta tarda 1–2 semanas; la 2.ª llega fuerte en 1–3 días.');
+    add('항체는 항원에만 결합하는 특이성이 있어요.', 'Antibodies are specific: they bind only their antigen.', '抗体は抗原にだけ結合する特異性があります。', '抗体具有特异性，只与相应抗原结合。', 'Los anticuerpos son específicos: solo unen su antígeno.');
+    add('항체 농도', 'Antibody level', '抗体濃度', '抗体浓度', 'Anticuerpos');
+    add('면역', 'Immunity', '免疫', '免疫', 'Inmunidad');
+    add('백신', 'Vaccine', 'ワクチン', '疫苗', 'Vacuna');
+    add('약독화 항원', 'Weakened antigen', '弱毒化抗原', '弱化抗原', 'Antígeno debilitado');
+    add('진행 중', 'In progress', '進行中', '进行中', 'En curso');
+    add('완료', 'Done', '完了', '完成', 'Completado');
+    add('선택', 'selected', '選択', '已选择', 'seleccionado');
+    add('백신 접종 전', 'Before vaccination', 'ワクチン接種前', '接种前', 'Antes de la vacuna');
+    add('1차 면역 진행 중', 'First response in progress', '一次免疫が進行中', '初次免疫进行中', '1.ª respuesta en curso');
+    add('1차 면역 완료', 'First response done', '一次免疫が完了', '初次免疫完成', '1.ª respuesta completada');
+    add('2차 면역 진행 중', 'Second response in progress', '二次免疫が進行中', '二次免疫进行中', '2.ª respuesta en curso');
+    add('💡 백신을 넣고 기억세포가 생긴 뒤, 같은 병원체가 다시 들어오면 어떻게 될까요?', '💡 After a vaccine makes memory cells, what happens when the same pathogen returns?', '💡 ワクチンで記憶細胞ができた後、同じ病原体が再び入るとどうなるでしょう？', '💡 疫苗产生记忆细胞后，同一病原体再次入侵会怎样？', '💡 Tras la vacuna y las células de memoria, ¿qué pasa si vuelve el mismo patógeno?');
+    add('🛡️ 면역', '🛡️ Immunity', '🛡️ 免疫', '🛡️ 免疫', '🛡️ Inmunidad');
+    add('백신과 2차 면역', 'Vaccine & 2nd', 'ワクチンと二次', '疫苗与二次', 'Vacuna y 2.ª');
+    add('항체 특이성', 'Specificity', '抗体の特異性', '抗体特异性', 'Especificidad');
+})();
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+<div class="top-left-bar">
+    <a href="/index.html" class="back-btn glass-panel" aria-label="메인 페이지로 이동" onclick="var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin+'/')===0&&/(\/|index(_3d)?\.html)(\?|#|$)/.test(r)){history.back();return false;}"><span>⬅</span> 메인</a>
+    <div class="tag-badge glass-panel">
+        <span>항원-항체 반응과 백신 3D</span>
+        <span class="tag-pill">visionOS</span>
+    </div>
+    <button class="back-btn glass-panel qr-btn" id="qrBtn" type="button" title="QR 코드" aria-label="QR 코드 보기">
+        <span class="qr-btn-icon" aria-hidden="true">📱</span><span class="qr-btn-label">QR code</span>
+    </button>
+</div>
+
+<div class="top-right-bar">
+    <div class="tr-util">
+        <button class="icon-btn glass-panel svl-util" id="themeBtn" type="button" title="야간 모드 전환" aria-label="야간 모드 전환">🌙</button>
+    </div>
+    <div class="data-card glass-panel">
+        <div class="data-item"><span class="data-label">항체 농도</span><span class="data-value" id="valAb">0</span></div>
+        <div class="data-sep"></div>
+        <div class="data-item"><span class="data-label">기억세포</span><span class="data-value" id="valMem">0</span></div>
+        <div class="data-sep"></div>
+        <div class="data-item"><span class="data-label">경과 일</span><span class="data-value" id="valDay">0일</span></div>
+    </div>
+</div>
+
+<div class="center-tooltip glass-panel" id="centerTooltip">💡 백신을 넣고 기억세포가 생긴 뒤, 같은 병원체가 다시 들어오면 어떻게 될까요?</div>
+
+<div class="bottom-control-bar">
+    <button id="btnReset" type="button">🔄 초기화</button>
+    <button id="btnAlign" type="button">🎥 시점정렬</button>
+</div>
+
+<div class="bottom-right-bar">
+    <button class="glass-panel" id="fullscreenBtn" type="button" aria-label="전체화면으로 전환" style="border:none;border-radius:999px;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:6px;">
+        <span id="fullscreenIcon">⛶</span><span id="fullscreenText">전체화면</span>
+    </button>
+</div>
+
+<div class="side-ctrl-panel glass-panel">
+    <div class="panel-title">🛡️ 면역</div>
+    <div class="seg">
+        <button class="seg-btn active" id="modeSpec" type="button">항체 특이성</button>
+        <button class="seg-btn" id="modeImm" type="button">백신과 2차 면역</button>
+    </div>
+    <div class="status-badge" id="statusBadge"><span id="statusDot">●</span><span id="statusText">항체를 고르고 병원체를 눌러 보세요</span></div>
+
+    <div id="specControls" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="panel-sub">항체 고르기</div>
+        <div class="ab-grid">
+            <button class="ab-btn on" data-ab="A" type="button"><span class="abicon">🔵</span>항체 A</button>
+            <button class="ab-btn" data-ab="B" type="button"><span class="abicon">🟣</span>항체 B</button>
+            <button class="ab-btn" data-ab="C" type="button"><span class="abicon">🟠</span>항체 C</button>
+        </div>
+        <button class="mini-btn" id="btnRelease" type="button" style="padding:9px 4px;">항체 방출</button>
+        <div class="note">항체는 Y자 모양이고, 양쪽 끝의 모양이 항원과 자물쇠·열쇠처럼 맞아야 결합해요.</div>
+    </div>
+
+    <div id="immControls" style="display:none;flex-direction:column;gap:6px;">
+        <button class="mini-btn" id="btnVaccine" type="button" style="padding:9px 4px;">💉 백신 주입</button>
+        <button class="mini-btn" id="btnPathogen" type="button" style="padding:9px 4px;">🦠 병원체 주입</button>
+        <button class="mini-btn" id="btnBoost" type="button" style="padding:9px 4px;">🔁 재침입</button>
+        <div class="phase-row"><span>1차 면역</span><b id="phase1">-</b></div>
+        <div class="phase-row"><span>2차 면역</span><b id="phase2">-</b></div>
+        <button class="mini-btn" id="btnGraph" type="button" style="padding:9px 4px;">📈 항체 농도 그래프</button>
+        <div class="note">백신은 미리 기억세포를 만들어 두어 2차 면역을 빠르고 강하게 해요.</div>
+    </div>
+</div>
+
+<div class="sub-panel glass-panel" id="panelGraph">
+    <div class="sub-head">
+        <span class="sub-panel-title">📈 항체 농도 그래프</span>
+        <button class="sub-close" id="closeGraph" type="button" aria-label="닫기">✕</button>
+    </div>
+    <canvas class="graph-canvas" id="graphCanvas"></canvas>
+    <div class="graph-legend">
+        <span><i style="background:#30d158;"></i>항체 농도</span>
+    </div>
+    <div class="note">1차 면역은 약 1~2주 걸리고, 2차 면역은 1~3일 만에 강하게 일어나요.</div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    var L = window.SVLLab, $ = L.$, clamp = L.clamp;
+    var LIGHT_BG = 0xf2f2f7, DARK_BG = 0x0b1220;
+    var state = { dark: false, mode: 'spec', ab: 'A', day: 0, level: 0, memory: 0, exposure: 0, running: false, graphOpen: false };
+    var history = [];
+
+    var container = $('canvas-container');
+    var scene = new THREE.Scene();
+    scene.background = new THREE.Color(LIGHT_BG);
+    var camera = new THREE.PerspectiveCamera(45, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 200);
+    var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+    try { SVLReal.init(renderer); } catch (e) {}
+
+    var controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = true;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 20;
+    controls.minPolarAngle = Math.PI * 0.08;
+    controls.maxPolarAngle = Math.PI * 0.52;
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+
+    var hemi = new THREE.HemisphereLight(0xffffff, 0xdbe4f2, 0.66);
+    scene.add(hemi);
+    var key = new THREE.DirectionalLight(0xffffff, 0.95);
+    key.position.set(5, 12, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = -8; key.shadow.camera.right = 8;
+    key.shadow.camera.top = 8; key.shadow.camera.bottom = -8;
+    scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.3);
+    fill.position.set(-6, 5, -5);
+    scene.add(fill);
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40),
+        new THREE.MeshStandardMaterial({ color: 0xe9eef5, roughness: 0.95 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    function M(c, r, m, e) {
+        var o = new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.6 : r, metalness: m || 0 });
+        if (e) { o.emissive = new THREE.Color(e); o.emissiveIntensity = 0.35; }
+        return o;
+    }
+
+    /* ============================================================
+       혈관 (반으로 자른 관)
+       ============================================================ */
+    var vessel = new THREE.Group();
+    vessel.position.set(0, 1.25, 0);
+    scene.add(vessel);
+    var wallMat = new THREE.MeshPhysicalMaterial({ color: 0xd96a6a, roughness: 0.45, metalness: 0.02, transparent: true, opacity: 0.14, clearcoat: 0.4, side: THREE.DoubleSide, depthWrite: false });
+    var tube = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 6.4, 36, 1, true), wallMat);
+    tube.rotation.z = Math.PI / 2;
+    vessel.add(tube);
+    var plasma = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.04, 6.2, 32, 1, true),
+        new THREE.MeshPhysicalMaterial({ color: 0xffd9d9, roughness: 0.2, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false }));
+    plasma.rotation.z = Math.PI / 2;
+    vessel.add(plasma);
+    /* 혈관 테두리 */
+    [-3.15, 3.15].forEach(function (x) {
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.05, 10, 32), M(0xd06a6a, 0.5, 0.05));
+        ring.rotation.y = Math.PI / 2;
+        ring.position.x = x;
+        vessel.add(ring);
+    });
+
+    /* ============================================================
+       항원(병원체)
+       ============================================================ */
+    function makeVirus() {
+        var g = new THREE.Group();
+        var body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 0),
+            new THREE.MeshPhysicalMaterial({ color: 0x7ac043, roughness: 0.45, metalness: 0.05, clearcoat: 0.4 }));
+        body.castShadow = true;
+        g.add(body);
+        var spikes = [];
+        var dirs = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
+            [0.7, 0.7, 0], [-0.7, 0.7, 0], [0.7, -0.7, 0], [-0.7, -0.7, 0], [0, 0.7, 0.7], [0, -0.7, -0.7]];
+        dirs.forEach(function (d) {
+            var v = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+            var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 0.22, 6), M(0x94d36a, 0.5, 0.05));
+            stem.position.copy(v).multiplyScalar(0.44);
+            stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
+            g.add(stem);
+            var knob = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), M(0xd6f5a8, 0.35, 0.05, 0x334d12));
+            knob.position.copy(v).multiplyScalar(0.57);
+            g.add(knob);
+            spikes.push(knob);
+        });
+        g.userData.spikes = spikes;
+        g.userData.kind = 'virus';
+        g.userData.match = 'A';
+        return g;
+    }
+    function makeBacterium() {
+        var g = new THREE.Group();
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.95, 20), M(0xc77dff, 0.5, 0.03, 0x4a1a70));
+        body.rotation.z = Math.PI / 2;
+        body.castShadow = true;
+        g.add(body);
+        var cap1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), M(0xc77dff, 0.5, 0.03, 0x4a1a70));
+        cap1.position.x = 0.475; g.add(cap1);
+        var cap2 = cap1.clone(); cap2.position.x = -0.475; g.add(cap2);
+        var spikes = [];
+        [[0.1, 0.24, 0], [0.32, 0.18, 0.14], [-0.15, 0.22, -0.1], [-0.4, 0.2, 0.1], [0, -0.24, 0.1]].forEach(function (p) {
+            var cube = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.10), M(0xe0b3ff, 0.4, 0.05, 0x3a0a5a));
+            cube.position.set(p[0], p[1], p[2]);
+            g.add(cube);
+            spikes.push(cube);
+        });
+        g.userData.spikes = spikes;
+        g.userData.kind = 'bacteria';
+        g.userData.match = 'B';
+        return g;
+    }
+
+    var virus = makeVirus();
+    virus.position.set(-1.1, 0.15, 0.1);
+    vessel.add(virus);
+    var bact = makeBacterium();
+    bact.position.set(1.25, -0.05, 0.15);
+    vessel.add(bact);
+    var pathogens = [virus, bact];
+    pathogens.forEach(function (p) {
+        p.traverse(function (o) { if (o.material && o.material.color) { o.userData.origColor = o.material.color.getHex(); } });
+    });
+
+    /* ============================================================
+       항체
+       ============================================================ */
+    function makeAntibody(color, tipKind, scale) {
+        var g = new THREE.Group();
+        var mat = M(color, 0.42, 0.08, color);
+        var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.55, 10), mat);
+        stem.position.y = -0.28;
+        g.add(stem);
+        var hinge = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), mat);
+        g.add(hinge);
+        [-1, 1].forEach(function (s) {
+            var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.52, 8), mat);
+            arm.position.set(s * 0.17, 0.2, 0);
+            arm.rotation.z = -s * 0.62;
+            g.add(arm);
+            var tip;
+            if (tipKind === 'sphere') tip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), mat);
+            else if (tipKind === 'cube') tip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), mat);
+            else tip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.16, 10), mat);
+            tip.position.set(s * 0.32, 0.44, 0);
+            tip.userData.tip = true;
+            g.add(tip);
+        });
+        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), M(0xffffff, 0.3, 0.05));
+        knob.position.y = -0.58;
+        g.add(knob);
+        g.scale.setScalar(scale || 1);
+        g.userData.tipKind = tipKind;
+        return g;
+    }
+    var AB = {
+        A: { color: 0x0a84ff, tip: 'sphere' },
+        B: { color: 0xbf5af2, tip: 'cube' },
+        C: { color: 0xff9f0a, tip: 'cone' }
+    };
+
+    /* 항체 진열대 (아래) */
+    var rack = new THREE.Group();
+    rack.position.set(0, 0.15, 1.0);
+    scene.add(rack);
+    var rackBase = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 0.5), M(0xdfe7f0, 0.5, 0.1));
+    rack.add(rackBase);
+    var rackAbs = {};
+    Object.keys(AB).forEach(function (k, i) {
+        var a = makeAntibody(AB[k].color, AB[k].tip, 0.9);
+        a.position.set(-0.9 + i * 0.9, 0.28, 0);
+        a.rotation.x = -0.2;
+        rack.add(a);
+        a.userData.ab = k;
+        rackAbs[k] = a;
+        var lb = L.label('항체 ' + k, { font: 30, scale: 0.2, bg: 'rgba(255,255,255,.85)' });
+        lb.position.set(-0.9 + i * 0.9, 0.86, 0);
+        rack.add(lb);
+    });
+    var abGroup = new THREE.Group();
+    vessel.add(abGroup);
+
+    /* 기억세포 */
+    var memoryGroup = new THREE.Group();
+    vessel.add(memoryGroup);
+    var memoryCells = [];
+    for (var mc = 0; mc < 10; mc++) {
+        var m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), M(0x0a84ff, 0.4, 0.05, 0x062a55));
+        var notch = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 5, 12), M(0x9fd0ff, 0.4, 0.1));
+        notch.position.set(0, 0.10, 0.06);
+        m.add(notch);
+        m.visible = false;
+        memoryGroup.add(m);
+        memoryCells.push(m);
+    }
+
+    /* 항체 입자 */
+    var abParticles = [];
+    for (var ap = 0; ap < 24; ap++) {
+        var pa = makeAntibody(AB.A.color, 'sphere', 0.55);
+        pa.visible = false;
+        abGroup.add(pa);
+        pa.userData.phase = Math.random() * Math.PI * 2;
+        pa.userData.rad = 0.25 + Math.random() * 0.55;
+        pa.userData.z = -0.3 + Math.random() * 0.6;
+        pa.userData.y = -0.5 + Math.random() * 1.0;
+        abParticles.push(pa);
+    }
+    function refreshAbColors() {
+        abParticles.forEach(function (pa) {
+            var k = state.ab;
+            pa.traverse(function (o) { if (o.material && o.material.emissive) { o.material.color.setHex(AB[k].color); o.material.emissive.setHex(AB[k].color); } });
+        });
+    }
+
+    /* 주사기 */
+    var syringe = new THREE.Group();
+    syringe.position.set(-3.6, 1.7, 0.2);
+    scene.add(syringe);
+    var syBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 14),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, roughness: 0.08, clearcoat: 0.8 }));
+    syBarrel.rotation.z = Math.PI / 2;
+    syringe.add(syBarrel);
+    var syLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 10), M(0x30d158, 0.3, 0.05, 0x0d4a1e));
+    syLiquid.rotation.z = Math.PI / 2;
+    syLiquid.position.x = -0.1;
+    syringe.add(syLiquid);
+    var syNeedle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.006, 0.5, 6), M(0xcfd8e2, 0.2, 0.9));
+    syNeedle.rotation.z = Math.PI / 2;
+    syNeedle.position.x = 0.55;
+    syringe.add(syNeedle);
+    var syPlunger = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), M(0x8a939e, 0.4, 0.5));
+    syPlunger.rotation.z = Math.PI / 2;
+    syPlunger.position.x = 0.45;
+    syringe.add(syPlunger);
+
+    /* 라벨 */
+    function label(text, x, y, z) {
+        var sp = L.label(text, { font: 30, scale: 0.21, bg: 'rgba(255,255,255,.84)', depthTest: false });
+        sp.position.set(x, y, z);
+        scene.add(sp);
+        return sp;
+    }
+    label('혈관', -3.35, 2.6, 0.2);
+    label('항원 결정기', -2.15, 2.05, 0.6);
+
+    /* ============================================================
+       특이성 동작
+       ============================================================ */
+    var flying = [];
+    function releaseAntibody(k, target) {
+        k = k || state.ab;
+        var ab = makeAntibody(AB[k].color, AB[k].tip, 0.9);
+        var start = new THREE.Vector3(-3.0, 0.3, 0.5);
+        vessel.add(ab);
+        ab.position.copy(start);
+        var tgt = target || (k === 'A' ? virus : (k === 'B' ? bact : virus));
+        var end = tgt.getWorldPosition(new THREE.Vector3());
+        vessel.worldToLocal(end);
+        end.y += 0.55;
+        flying.push({ mesh: ab, t0: performance.now(), dur: 900, from: start.clone(), to: end.clone(), target: tgt, kind: k, phase: 0 });
+    }
+    function updateFlying(now) {
+        for (var i = flying.length - 1; i >= 0; i--) {
+            var f = flying[i];
+            var t = (now - f.t0) / f.dur;
+            if (t >= 1) {
+                if (f.phase === 0) {
+                    f.phase = 1;
+                    var match = f.target.userData.match === f.kind;
+                    if (match) {
+                        f.mesh.position.copy(f.to);
+                        f.mesh.rotation.z = Math.random() * 0.4 - 0.2;
+                        f.mesh.scale.setScalar(0.95);
+                        f.target.userData.bound = true;
+                        setStatus('결합!', L.tr('항체 ' + f.kind));
+                        L.toast('항체가 항원에 붙어 병원체를 무력화했어요.');
+                        f.target.traverse(function (o) {
+                            if (o.material && o.material.color) {
+                                o.material.color.lerp(new THREE.Color(0x9aa3ad), 0.55);
+                                if (o.material.emissive) o.material.emissiveIntensity = 0.05;
+                            }
+                        });
+                        /* 병원체 가라앉기 */
+                        f.target.userData.sink = 0;
+                    } else {
+                        setStatus('결합하지 못했어요', L.tr('항체 ' + f.kind));
+                        L.toast('모양이 맞는 항체만 항원에 결합해요.');
+                        f.mesh.userData.bounce = 0;
+                    }
+                }
+                if (f.phase === 1) {
+                    var b = (f.mesh.userData.bounce || 0) + 0.04;
+                    f.mesh.userData.bounce = b;
+                    if (f.target.userData.bound) {
+                        flying.splice(i, 1);
+                    } else {
+                        f.mesh.position.y += 0.012;
+                        f.mesh.position.z += 0.02;
+                        if (b > 1) { vessel.remove(f.mesh); flying.splice(i, 1); }
+                    }
+                }
+                continue;
+            }
+            var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            f.mesh.position.lerpVectors(f.from, f.to, e);
+            f.mesh.position.y += Math.sin(t * Math.PI) * 0.35;
+            f.mesh.rotation.y = t * 6;
+        }
+    }
+
+    /* ============================================================
+       면역 반응
+       ============================================================ */
+    function startExposure(kind) {
+        if (state.exposure === 0 || kind === 'boost') {
+            state.exposure++;
+            if (kind === 'vaccine') {
+                state.level = 4;
+                L.toast('백신을 넣었어요. 약해진 항원을 보고 항체가 조금 생기고 기억세포가 남아요.');
+            } else {
+                state.level = 6;
+                L.toast(kind === 'boost' ? '같은 병원체가 다시 들어왔어요! 기억세포가 빠르게 많은 항체를 만들어요.' : '병원체가 들어왔어요. 처음에는 항체가 늦게, 조금만 생겨요.');
+            }
+            state.running = true;
+            state.startDay = state.day;
+            state.kind = kind;
+            if (state.exposure === 1) $('phase1').textContent = '진행 중';
+            else $('phase2').textContent = '진행 중';
+        }
+    }
+    var expMarker = [];
+    function stepImm(dt) {
+        if (!state.running) return;
+        state.day += dt;
+        var since = state.day - state.startDay;
+        var target, rate;
+        if (state.exposure === 1) { target = state.kind === 'vaccine' ? 34 : 38; rate = 0.20; }
+        else { target = 100; rate = 1.3; }
+        state.level += (target - state.level) * clamp(rate * dt, 0, 0.5);
+        if (state.exposure === 1) state.memory = clamp(state.memory + dt * 3.6, 0, 45);
+        else state.memory = clamp(state.memory + dt * 12, 0, 100);
+        if (since > 14 && state.exposure === 1) state.running = false;
+        if (since > 6 && state.exposure >= 2) state.running = false;
+        /* 항체 입자 수 */
+        var n = Math.round(state.level / 100 * abParticles.length);
+        abParticles.forEach(function (p, i) { p.visible = i < n; });
+        memoryCells.forEach(function (m, i) { m.visible = i < Math.round(state.memory / 100 * memoryCells.length); });
+        /* 항원 수 */
+        var pathCount = state.exposure >= 1 ? 1 : 0;
+        virus.visible = state.mode === 'imm' ? state.exposure > 0 : true;
+    }
+
+    function updateImmMarkers() {
+        $('phase1').textContent = state.exposure >= 1 ? (state.level > 30 ? '완료' : '진행 중') : '-';
+        $('phase2').textContent = state.exposure >= 2 ? (state.level > 80 ? '완료' : '진행 중') : '-';
+        $('valAb').textContent = Math.round(state.level);
+        $('valMem').textContent = Math.round(state.memory) + '%';
+        $('valDay').textContent = Math.round(state.day) + '일';
+        if (state.exposure === 1) setStatus(state.level > 30 ? '1차 면역 완료' : '1차 면역 진행 중', '');
+        else if (state.exposure >= 2) setStatus(state.level > 80 ? '면역 완료' : '2차 면역 진행 중', '');
+    }
+
+    /* ============================================================
+       모드 · UI
+       ============================================================ */
+    function setMode(m) {
+        state.mode = m;
+        $('modeSpec').classList.toggle('active', m === 'spec');
+        $('modeImm').classList.toggle('active', m === 'imm');
+        $('specControls').style.display = m === 'spec' ? 'flex' : 'none';
+        $('immControls').style.display = m === 'imm' ? 'flex' : 'none';
+        rack.visible = m === 'spec';
+        syringe.visible = m === 'imm';
+        abParticles.forEach(function (p) { p.visible = m === 'imm' && p.visible; });
+        memoryGroup.visible = m === 'imm';
+        virus.visible = true; bact.visible = m === 'spec';
+        if (m === 'spec') {
+            setStatus('항체를 고르고 병원체를 눌러 보세요', '');
+            $('valAb').textContent = '0'; $('valMem').textContent = '0'; $('valDay').textContent = '0일';
+        } else {
+            setStatus('백신 접종 전', '');
+            virus.position.set(-1.1, 0.15, 0.1);
+            pathogens.forEach(function (p) { p.userData.bound = false; p.traverse(function (o) { if (o.material && o.material.color && o.userData.origColor != null) o.material.color.setHex(o.userData.origColor); }); });
+        }
+        fitCamera();
+    }
+    $('modeSpec').addEventListener('click', function () { setMode('spec'); });
+    $('modeImm').addEventListener('click', function () { setMode('imm'); });
+
+    document.querySelectorAll('.ab-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            state.ab = b.getAttribute('data-ab');
+            document.querySelectorAll('.ab-btn').forEach(function (x) { x.classList.toggle('on', x === b); });
+            refreshAbColors();
+            setStatus(L.tr('항체 ' + state.ab) + ' ' + L.tr('선택'), '');
+        });
+    });
+    $('btnRelease').addEventListener('click', function () { releaseAntibody(state.ab); });
+
+    function setStatus(text, data) {
+        $('statusText').textContent = text;
+        $('statusDot').style.color = '#30d158';
+    }
+
+    $('btnVaccine').addEventListener('click', function () { startExposure('vaccine'); L.toast('백신을 넣었어요. 약해진 항원을 보고 항체가 조금 생기고 기억세포가 남아요.'); });
+    $('btnPathogen').addEventListener('click', function () { startExposure('pathogen'); });
+    $('btnBoost').addEventListener('click', function () { startExposure('boost'); });
+    $('btnGraph').addEventListener('click', function () {
+        state.graphOpen = !state.graphOpen;
+        $('panelGraph').classList.toggle('show', state.graphOpen);
+        if (state.graphOpen) drawGraph();
+    });
+    $('closeGraph').addEventListener('click', function () { state.graphOpen = false; $('panelGraph').classList.remove('show'); });
+
+    var chart = L.chart($('graphCanvas'));
+    function drawGraph() {
+        var maxX = Math.max(20, Math.ceil(state.day));
+        chart.set({
+            xMin: 0, xMax: maxX, yMin: 0, yMax: 110,
+            xTicks: [0, Math.round(maxX / 2), maxX],
+            yTicks: [0, 25, 50, 75, 100],
+            xLabel: '경과 일', yLabel: '항체 농도',
+            refs: [{ y: 50, color: '#c7d2e0', label: '' }],
+            series: [{ color: '#30d158', width: 2.4, data: history }]
+        });
+    }
+
+    /* ============================================================
+       3D 클릭
+       ============================================================ */
+    var raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+    var downPt = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', function (e) { downPt.x = e.clientX; downPt.y = e.clientY; });
+    renderer.domElement.addEventListener('pointerup', function (e) {
+        if (Math.abs(e.clientX - downPt.x) > 6 || Math.abs(e.clientY - downPt.y) > 6) return;
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        if (state.mode === 'spec') {
+            var hits = raycaster.intersectObjects([virus, bact], true);
+            if (hits.length) {
+                var o = hits[0].object;
+                var target = null;
+                while (o) { if (o === virus) target = virus; if (o === bact) target = bact; o = o.parent; }
+                if (target) releaseAntibody(state.ab, target);
+            }
+        } else {
+            var h2 = raycaster.intersectObject(syringe, true);
+            if (h2.length) { startExposure(state.exposure === 0 ? 'vaccine' : 'boost'); }
+        }
+    });
+
+    /* ============================================================
+       카메라 · 테마 · 초기화
+       ============================================================ */
+    var CAM_TARGET = new THREE.Vector3(0, 1.4, 0);
+    function fitCamera() {
+        var aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        var portrait = aspect < 1;
+        var vfov = camera.fov * Math.PI / 180;
+        var needW = portrait ? 6.4 : 9.2;
+        var needH = portrait ? 3.4 : 3.2;
+        var dW = (needW / 2) / (Math.tan(vfov / 2) * aspect);
+        var dH = (needH / 2) / Math.tan(vfov / 2);
+        var dist = Math.max(dW, dH);
+        var mz = parseFloat(document.documentElement.getAttribute('data-mzoom')) || 1;
+        dist = clamp(dist / mz, 4, 20);
+        CAM_TARGET.set(0, 1.2, 0);
+        var dir = new THREE.Vector3(0, 0.28, 1).normalize().multiplyScalar(dist);
+        camera.position.copy(CAM_TARGET).add(dir);
+        controls.target.copy(CAM_TARGET);
+        controls.update();
+    }
+    window.svlFitCamera = fitCamera;
+
+    function applyTheme(dark) {
+        state.dark = dark;
+        SVLReal.applyBg(scene, dark ? DARK_BG : LIGHT_BG);
+        floor.material.color.setHex(dark ? 0x151d2b : 0xe9eef5);
+        hemi.intensity = dark ? 0.42 : 0.66;
+        key.intensity = dark ? 0.7 : 0.95;
+        drawGraph();
+    }
+    L.theme($('themeBtn'), applyTheme);
+    applyTheme(L.isDark ? L.isDark() : false);
+    L.fullscreen($('fullscreenBtn'), $('fullscreenText'), $('fullscreenIcon'), function () { setTimeout(fitCamera, 60); });
+    L.bindResetAlign(function () {
+        state.day = 0; state.level = 0; state.memory = 0; state.exposure = 0; state.running = false;
+        history = [];
+        abParticles.forEach(function (p) { p.visible = false; });
+        memoryCells.forEach(function (m) { m.visible = false; });
+        flying.forEach(function (f) { vessel.remove(f.mesh); });
+        flying = [];
+        virus.position.set(-1.1, 0.15, 0.1);
+        pathogens.forEach(function (p) {
+            p.userData.bound = false;
+            p.visible = true;
+            p.traverse(function (o) { if (o.material && o.material.color && o.userData.origColor != null) o.material.color.setHex(o.userData.origColor); });
+        });
+        $('valAb').textContent = '0'; $('valMem').textContent = '0'; $('valDay').textContent = '0일';
+        $('phase1').textContent = '-'; $('phase2').textContent = '-';
+        drawGraph();
+        L.toast('처음 상태로 되돌렸어요');
+    }, function () { fitCamera(); L.toast('정면 시점으로 맞췄어요'); });
+
+    window.addEventListener('resize', function () {
+        camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        fitCamera();
+    });
+    window.addEventListener('orientationchange', function () { setTimeout(fitCamera, 260); });
+
+    /* ============================================================
+       루프
+       ============================================================ */
+    var clock = new THREE.Clock();
+    var acc = 0;
+    function animate() {
+        requestAnimationFrame(animate);
+        var raw = Math.min(0.05, clock.getDelta());
+        var t = clock.elapsedTime;
+        updateFlying(performance.now());
+        if (state.mode === 'imm') {
+            /* 1초 = 2일 */
+            stepImm(raw * 2);
+            acc += raw;
+            if (acc > 0.25) {
+                acc = 0;
+                history.push([state.day, state.level]);
+                if (history.length > 400) history.shift();
+                updateImmMarkers();
+                if (state.graphOpen) drawGraph();
+            }
+        }
+        /* 항체 입자 떠다니기 */
+        abParticles.forEach(function (p, i) {
+            if (!p.visible) return;
+            var ph = t * 0.6 + p.userData.phase;
+            p.position.set(-0.5 + Math.sin(ph) * 2.6, 0.15 + Math.sin(ph * 1.3) * 0.55, 0.1 + Math.cos(ph) * 0.5);
+            p.rotation.y = ph * 0.5;
+            p.rotation.z = Math.sin(ph) * 0.2;
+        });
+        /* 기억세포 자리 */
+        memoryCells.forEach(function (m, i) {
+            if (!m.visible) return;
+            var a = i / memoryCells.length * Math.PI * 2 + t * 0.15;
+            m.position.set(Math.cos(a) * 2.4, -0.55 + Math.sin(i * 1.7) * 0.15, Math.sin(a) * 0.45 + 0.1);
+            m.rotation.y = a;
+        });
+        /* 병원체 흔들림 */
+        [virus, bact].forEach(function (p, i) {
+            if (!p.visible) return;
+            p.rotation.y = t * 0.35 + i;
+            p.rotation.x = Math.sin(t * 0.7 + i) * 0.15;
+            if (p.userData.bound) p.position.y = Math.max(-0.9, p.position.y - 0.004);
+        });
+        if (syringe.visible) syringe.rotation.z = Math.sin(t * 0.8) * 0.05;
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    L.langReload();
+    L.onLang(function () { setMode(state.mode); updateImmMarkers(); });
+    setMode('spec');
+    drawGraph();
+    animate();
+    setTimeout(function () { L.toast('항체를 고르고 병원체를 눌러 결합하는지 확인해 보세요'); }, 900);
+})();
+</script>
+<script src="../../common/feedback.js" defer></script>
+<script src="../../common/lib/qrcode.min.js" defer></script>
+<script src="../../common/qr-modal.js" defer></script>
+<script src="../../common/ui-layout.js" defer></script>
+<script src="/labs/common/analytics.js" defer></script>
+</body>
+</html>
