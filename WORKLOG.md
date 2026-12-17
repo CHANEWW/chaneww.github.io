@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-17 22:18 · d4267e1 · PARK
+젤리톡 자동화 규칙: 과학이야기 주제 선정 방향 추가 (유명한 일화 우선)
+- `jellytalk/index.html`
+- `jellytalk/sw.js`
+
 ### 2026-12-15 10:17 · 0999716 · PARK
 복무 달력: 오전/오후 표기 시 시간 구간 추론해 상단/하단 색칠
 - `dashboard/bokmu.html`
@@ -341,7 +346,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 ### 2026-12-08 04:32 · 0be9210 · Claude
 가상실험 롤러코스터: 출발·일시정지를 트랙 설계 패널로 이동(하단은 초기화·시점정렬만), 공중 비행 중에도 일시정지 가능
 - `labs/physics/mechanics/roller_coaster.html`
-
-### 2026-12-08 04:26 · dfa1541 · Claude
-메인: 히어로 제목·설명 글자 125% 확대(모바일 값 유지)
-- `index.html`
