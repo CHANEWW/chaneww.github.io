@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 01:36 · e6fa4b3 · CHANEWW
+Fix 9 cross-review issues across biology 3D virtual labs (#11-20)
+- `README.md`
+- `data/labs.json`
+- `index.html`
+- `labs/biology/diversity/food_web_pyramid.html`
+- `labs/biology/energy/antigen_antibody_vaccine.html`
+- `labs/biology/energy/enzyme_activity.html`
+- `labs/biology/energy/heart_valve_bp.html`
+- `labs/biology/energy/osmosis_cells.html`
+- … 외 6개 파일
+
 ### 2026-12-17 23:50 · 958f339 · CHANEWW
 가상실험: 화학 10종(확산·증류·재결정·기체용해도·이온·금속산·산화환원·기체반응·지시약·미셀) 추가
 - `README.md`
@@ -358,7 +370,3 @@ dashboard: add per-date full view and navigation for country analytics logs
 - `dashboard/index.html`
 - `dashboard/sw.js`
 - `docs/analytics_worker.js`
-
-### 2026-12-09 12:26 · 1dcbb0c · CHANEWW
-메인: 오픈소스(MIT License) 안내 문구를 푸터에서 제작 정보 맨 아래로 옮기고 11px로 작게 표시
-- `index.html`
