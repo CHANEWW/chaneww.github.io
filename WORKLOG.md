@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 13:41 · 8f96f9f · CHANEWW
+가상실험: 심장 판막 — 1024×768에서 '우심실' 이름표가 심전도 카드에 가리지 않게 이동
+- `labs/biology/energy/heart_valve_bp.html`
+
 ### 2026-12-18 13:34 · 243aaab · CHANEWW
 가상실험: 심장 판막·혈압·맥박 — 단면 셰이더 미리 컴파일(첫 클릭 멈춤 완화)
 - `labs/biology/energy/heart_valve_bp.html`
@@ -369,8 +373,3 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 - `desk/index.html`
 - `desk/styles.css`
 - `desk/sw.js`
-
-### 2026-12-12 15:07 · b388ee8 · CHANEWW
-피클로드: PIN 없이 개수·최신 멘션 ID만 보는 공개 GET /pulse 추가 (Worker v4)
-- `desk/README.md`
-- `docs/pickle_desk_worker.js`
