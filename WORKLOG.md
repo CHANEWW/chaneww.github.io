@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 13:30 · d0f47ca · CHANEWW
+[가상실험] 심장 판막·혈압·맥박: 순환계의 사실적 해부 심장 모형(4개 판막·단면·관상동맥) 이식
+- `labs/biology/energy/heart_valve_bp.html`
+
 ### 2026-12-18 12:37 · 55c792f · CHANEWW
 feat(student): rename '우리 반 학생 앱' to '나만의 웹앱 만들기'
 - `student/apps/10101_fortune.html`
@@ -376,7 +380,3 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 - `desk/styles.css`
 - `desk/sw.js`
 - `docs/pickle_desk_worker.js`
-
-### 2026-12-11 21:57 · 135fbaa · CHANEWW
-chore: replace remaining author name with CHANEWW in WORKLOG
-- `WORKLOG.md`
