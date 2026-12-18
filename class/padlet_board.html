@@ -872,20 +872,86 @@ body.dark-mode .cmt-form input{background:rgba(0,0,0,.26); border-color:rgba(255
         var f = m.querySelector('input,textarea,button');
         if (f && window.innerWidth > 760) setTimeout(function () { try { f.focus(); } catch (e) {} }, 40);
     }
-    function closeModal(id) {
-        var m = $('#' + id);
-        if (m) m.classList.remove('open');
+    /* 글쓰기 모달(#composer) 이탈 확인: 열 때의 입력 상태를 기억해 두고 달라졌으면 닫기 전에 묻는다 */
+    var composerSnap = null;
+    var composerConfirmOpen = false;
+
+    function composerState() {
+        var colWrap = $('#cpColWrap');
+        return {
+            title: $('#cpT').value || '',
+            body: $('#cpB').value || '',
+            photo: S.composePhoto || '',
+            link: $('#cpLink').value || '',
+            color: S.composeColor || 'yellow',
+            name: $('#cpName').value || '',
+            anon: !!$('#cpAnon').checked,
+            col: (colWrap && !colWrap.hidden) ? ($('#cpCol').value || '') : ''
+        };
     }
-    function closeAllModals() { $$('.modal.open').forEach(function (m) { m.classList.remove('open'); }); }
+    function isComposerDirty() {
+        if (!composerSnap) return false;
+        if (!S.composeId) {
+            /* 새 글: 제목·내용·사진·링크 중 하나라도 적었으면 dirty */
+            return !!(($('#cpT').value || '').trim() || ($('#cpB').value || '').trim() ||
+                S.composePhoto || ($('#cpLink').value || '').trim());
+        }
+        var cur = composerState(), was = composerSnap;
+        return cur.title !== was.title || cur.body !== was.body || cur.photo !== was.photo ||
+            cur.link !== was.link || cur.color !== was.color || cur.name !== was.name ||
+            cur.anon !== was.anon || cur.col !== was.col;
+    }
+    function requestComposerClose() {
+        if (composerConfirmOpen || $('.modal.open.confirm-guard')) return;
+        composerConfirmOpen = true;
+        askConfirm('작성 중인 내용이 있습니다. 저장하지 않고 닫을까요?', function () {
+            composerConfirmOpen = false;
+            closeModal('composer', true);
+        }, '닫기', {
+            guard: true,
+            noLabel: '계속 쓰기',
+            onNo: function () { composerConfirmOpen = false; }
+        });
+    }
+    function closeModal(id, force) {
+        var m = $('#' + id);
+        if (id === 'composer' && m && m.classList.contains('open') && !force && isComposerDirty()) {
+            requestComposerClose();
+            return;
+        }
+        if (m) m.classList.remove('open');
+        if (id === 'composer') composerSnap = null;
+    }
+    function closeAllModals(force) {
+        $$('.modal.open').forEach(function (m) {
+            if (m.classList.contains('confirm-guard')) { if (m._cancel) m._cancel(); return; }
+            if (m.id === 'composer' && !force) { closeModal('composer', false); return; }
+            m.classList.remove('open');
+        });
+    }
     document.addEventListener('click', function (e) {
         var c = e.target.closest ? e.target.closest('[data-close]') : null;
         if (c) { closeModal(c.getAttribute('data-close')); return; }
-        if (e.target.classList && e.target.classList.contains('modal')) e.target.classList.remove('open');
+        if (e.target.classList && e.target.classList.contains('modal')) {
+            /* 확인 모달은 자기 취소 처리로 닫히므로 여기서 건드리지 않는다 */
+            if (!e.target.id || e.target.classList.contains('confirm-guard')) return;
+            closeModal(e.target.id);
+        }
     });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' || e.key === 'Esc') {
+            var guard = $('.modal.open.confirm-guard');
+            if (guard) { if (guard._cancel) guard._cancel(); else guard.remove(); return; }
             if ($('.modal.open')) closeAllModals();
             else if ($('#teachPanel').classList.contains('open')) $('#teachPanel').classList.remove('open');
+        }
+    });
+    window.addEventListener('beforeunload', function (e) {
+        var cp = $('#composer');
+        if (cp && cp.classList.contains('open') && isComposerDirty()) {
+            e.preventDefault();
+            e.returnValue = '';
+            return '';
         }
     });
 
@@ -1908,6 +1974,8 @@ body.dark-mode .cmt-form input{background:rgba(0,0,0,.26); border-color:rgba(255
             sel.value = want;
         }
         $('#cpSave').textContent = c ? '저장' : '올리기';
+        composerConfirmOpen = false;
+        composerSnap = composerState();
         openModal('composer');
         if (window.innerWidth > 760) setTimeout(function () { $('#cpT').focus(); }, 60);
     }
@@ -2006,7 +2074,7 @@ body.dark-mode .cmt-form input{background:rgba(0,0,0,.26); border-color:rgba(255
             if (!anon && !S.name) S.name = name;
             toast('카드를 올렸습니다');
         }
-        closeModal('composer');
+        closeModal('composer', true);
     }
 
     /* =========================================================
@@ -2106,19 +2174,26 @@ body.dark-mode .cmt-form input{background:rgba(0,0,0,.26); border-color:rgba(255
         openModal('joinModal');
     }
 
-    function askConfirm(text, onYes, okLabel) {
+    function askConfirm(text, onYes, okLabel, opts) {
+        opts = opts || {};
         var w = document.createElement('div');
-        w.className = 'modal open';
+        w.className = 'modal open' + (opts.guard ? ' confirm-guard' : '');
         w.innerHTML = '<div class="sheet narrow">' +
             '<div class="sheet-head"><h2>확인</h2></div>' +
             '<p class="sheet-note">' + esc(text) + '</p>' +
-            '<div class="sheet-foot"><button class="btn ghost" data-no type="button">취소</button>' +
+            '<div class="sheet-foot"><button class="btn ghost" data-no type="button">' + esc(opts.noLabel || '취소') + '</button>' +
             '<button class="btn danger" data-yes type="button">' + esc(okLabel || '삭제') + '</button></div></div>';
         document.body.appendChild(w);
+        w._cancel = function () {
+            if (!w.parentNode) return;
+            w.remove();
+            if (opts.onNo) { try { opts.onNo(); } catch (e) {} }
+        };
         w.addEventListener('click', function (e) {
-            if (e.target === w || (e.target.closest && e.target.closest('[data-no]'))) { w.remove(); return; }
+            if (e.target === w || (e.target.closest && e.target.closest('[data-no]'))) { w._cancel(); return; }
             if (e.target.closest && e.target.closest('[data-yes]')) { w.remove(); onYes(); }
         });
+        return w;
     }
 
     /* ---------------- 백업 · 복원 · 인쇄 ---------------- */
