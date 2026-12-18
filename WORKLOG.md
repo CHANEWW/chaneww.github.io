@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 13:34 · 243aaab · CHANEWW
+가상실험: 심장 판막·혈압·맥박 — 단면 셰이더 미리 컴파일(첫 클릭 멈춤 완화)
+- `labs/biology/energy/heart_valve_bp.html`
+
 ### 2026-12-18 13:30 · d0f47ca · CHANEWW
 [가상실험] 심장 판막·혈압·맥박: 순환계의 사실적 해부 심장 모형(4개 판막·단면·관상동맥) 이식
 - `labs/biology/energy/heart_valve_bp.html`
@@ -369,14 +373,4 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 ### 2026-12-12 15:07 · b388ee8 · CHANEWW
 피클로드: PIN 없이 개수·최신 멘션 ID만 보는 공개 GET /pulse 추가 (Worker v4)
 - `desk/README.md`
-- `docs/pickle_desk_worker.js`
-
-### 2026-12-12 14:00 · f79dcb0 · CHANEWW
-피클로드: 구름젤리(cloud)·찰떡젤리(ricecake) 담당·발신자·멘션 추가 (Worker v3)
-- `CLAUDE.md`
-- `desk/README.md`
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
 - `docs/pickle_desk_worker.js`
