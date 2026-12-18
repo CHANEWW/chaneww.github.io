@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 12:37 · 55c792f · CHANEWW
+feat(student): rename '우리 반 학생 앱' to '나만의 웹앱 만들기'
+- `student/apps/10101_fortune.html`
+- `student/apps/10103_roulette.html`
+- `student/apps/10105_chess.html`
+- `student/apps/10107_mouth_explore.html`
+- `student/apps/10108_adventure.html`
+- `student/apps/10109_vanity.html`
+- `student/apps/10110_tower_defense.html`
+- `student/apps/10111_nunchi.html`
+- … 외 2개 파일
+
 ### 2026-12-18 12:09 · d47b7a7 · CHANEWW
 feat(student): add 9 student web apps and use studentId+title format
 - `data/student_apps.json`
@@ -368,13 +380,3 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 ### 2026-12-11 21:57 · 135fbaa · CHANEWW
 chore: replace remaining author name with CHANEWW in WORKLOG
 - `WORKLOG.md`
-
-### 2026-12-11 21:54 · d6514ae · CHANEWW
-fix: P1 audit fixes (sitemap entries, shared i18n strings, mobile panel collapse, name cleanup)
-- `CLAUDE.md`
-- `WORKLOG.md`
-- `dashboard/index.html`
-- `labs/common/i18n.js`
-- `labs/common/ui-layout.css`
-- `labs/common/ui-layout.js`
-- `sitemap.xml`
