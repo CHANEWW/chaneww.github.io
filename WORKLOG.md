@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 10:24 · 34d988d · CHANEWW
+학생 앱 모음 공간(student/index.html·data/student_apps.json) 추가, 푸터 연도 3연속 클릭 숨은 입구
+- `data/student_apps.json`
+- `index.html`
+- `student/index.html`
+
 ### 2026-12-18 09:22 · 4b5aff8 · CHANEWW
 실시간 공유 보드: 카드 작성 중 이탈 확인 장치(닫기 확인·beforeunload) 추가
 - `class/padlet_board.html`
@@ -363,8 +369,4 @@ fix: P1 audit fixes (sitemap entries, shared i18n strings, mobile panel collapse
 
 ### 2026-12-10 15:24 · cc65c15 · CHANEWW
 main: restore hero title font size to original 42px
-- `index.html`
-
-### 2026-12-10 13:29 · 6bb1bd4 · CHANEWW
-main: restore hero description font size to original 15px
 - `index.html`
