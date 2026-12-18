@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 09:22 · 4b5aff8 · CHANEWW
+실시간 공유 보드: 카드 작성 중 이탈 확인 장치(닫기 확인·beforeunload) 추가
+- `class/padlet_board.html`
+
 ### 2026-12-18 01:36 · e6fa4b3 · CHANEWW
 Fix 9 cross-review issues across biology 3D virtual labs (#11-20)
 - `README.md`
@@ -364,9 +368,3 @@ main: restore hero title font size to original 42px
 ### 2026-12-10 13:29 · 6bb1bd4 · CHANEWW
 main: restore hero description font size to original 15px
 - `index.html`
-
-### 2026-12-10 13:21 · f208cb9 · CHANEWW
-dashboard: add per-date full view and navigation for country analytics logs
-- `dashboard/index.html`
-- `dashboard/sw.js`
-- `docs/analytics_worker.js`
