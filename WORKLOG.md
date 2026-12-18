@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-18 12:09 · d47b7a7 · CHANEWW
+feat(student): add 9 student web apps and use studentId+title format
+- `data/student_apps.json`
+- `student/apps/10101_fortune.html`
+- `student/apps/10103_roulette.html`
+- `student/apps/10105_chess.html`
+- `student/apps/10107_mouth_explore.html`
+- `student/apps/10108_adventure.html`
+- `student/apps/10109_vanity.html`
+- `student/apps/10110_tower_defense.html`
+- … 외 3개 파일
+
 ### 2026-12-18 10:24 · 34d988d · CHANEWW
 학생 앱 모음 공간(student/index.html·data/student_apps.json) 추가, 푸터 연도 3연속 클릭 숨은 입구
 - `data/student_apps.json`
@@ -366,7 +378,3 @@ fix: P1 audit fixes (sitemap entries, shared i18n strings, mobile panel collapse
 - `labs/common/ui-layout.css`
 - `labs/common/ui-layout.js`
 - `sitemap.xml`
-
-### 2026-12-10 15:24 · cc65c15 · CHANEWW
-main: restore hero title font size to original 42px
-- `index.html`
