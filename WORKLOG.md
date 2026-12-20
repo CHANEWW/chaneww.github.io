@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-20 15:01 · 85b37e7 · 박찬우
+가상게임: 사이언스 브롤 — 로비 카드 가독성 개편·브롤러별 캐릭터 도안·WASD/방향키 키 가이드(누르면 불 켜짐)·배경/벽/덤불/비네팅/꼬리·먼지 이펙트·재미 요소 추가
+- `game/science_brawl.html`
+
 ### 2026-12-20 11:06 · bd4c678 · CHANEWW
 feat(game): add Science Brawl — Brawl Stars-style 2.5D science arena game (3 modes, 6 brawlers, Supabase Realtime multiplayer, hall of fame hook)
 - `README.md`
@@ -368,12 +372,3 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 - `index_3d.html`
 - `scripts/sync_labs.py`
 - `sitemap.xml`
-
-### 2026-12-12 18:15 · cafe44e · PARK
-피클로드: pulse 보강(해시·미답 멘션)·blocked/30분 미진전·규약 고정/정정 연결 (Worker v5, sw v6)
-- `desk/README.md`
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
-- `docs/pickle_desk_worker.js`
