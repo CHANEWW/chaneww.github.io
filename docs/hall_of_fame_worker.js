@@ -78,12 +78,13 @@ const GAMES = {
   voxel_science_obby:    { name: '복셀 과학 탈출 오비 3D',    unit: '점', min: 0,     max: 99999 },
   element_crafting_table:{ name: '원소 조합 크래프팅 테이블 3D', unit: '종', min: 0,   max: 999 },
   science_lab_tycoon_3d: { name: '3D 과학 실험실 타이쿤',     unit: '점', min: 0,     max: 999999999 },
-  science_tower_defense_3d:{ name: '과학 타워 디펜스 3D',     unit: '점', min: 0,     max: 99999 }
+  science_tower_defense_3d:{ name: '과학 타워 디펜스 3D',     unit: '점', min: 0,     max: 99999 },
+  science_brawl:         { name: '사이언스 브롤',            unit: '점', min: 0,     max: 9999 }
 };
 const ORDER = ['element_ninja', 'air_bounce', 'finger_shooting', 'red_light_green_light',
   'silhouette_pose', 'school_challenge', 'ox_speed_quiz', 'digital_escape_room', 'festival_booth',
   'electron_runner', 'fact_check', 'voxel_science_obby', 'element_crafting_table',
-  'science_lab_tycoon_3d', 'science_tower_defense_3d'];
+  'science_lab_tycoon_3d', 'science_tower_defense_3d', 'science_brawl'];
 
 const CORS_BASE = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',

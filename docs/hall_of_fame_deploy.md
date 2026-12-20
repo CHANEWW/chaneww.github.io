@@ -83,4 +83,4 @@ curl -X POST -H "X-Admin-Key: $ADMIN_KEY" -H 'Content-Type: application/json' \
 
 ## 5. 게임 키
 
-`element_ninja`, `air_bounce`, `finger_shooting`, `red_light_green_light`, `silhouette_pose`, `school_challenge`, `ox_speed_quiz`, `digital_escape_room`, `festival_booth`, `electron_runner`, `fact_check` — `hall-of-fame.js` 의 `GAMES`/`ORDER` 와 같아야 합니다. 새 게임을 추가하면 Worker 의 `GAMES`/`ORDER` 도 함께 넣고 다시 배포하세요.
+`element_ninja`, `air_bounce`, `finger_shooting`, `red_light_green_light`, `silhouette_pose`, `school_challenge`, `ox_speed_quiz`, `digital_escape_room`, `festival_booth`, `electron_runner`, `fact_check`, `voxel_science_obby`, `element_crafting_table`, `science_lab_tycoon_3d`, `science_tower_defense_3d`, `science_brawl` — `hall-of-fame.js` 의 `GAMES`/`ORDER` 와 같아야 합니다. 새 게임을 추가하면 Worker 의 `GAMES`/`ORDER` 도 함께 넣고 다시 배포하세요.

@@ -1,11 +1,11 @@
 /* ============================================================
    Science Virtual LAB — 게임 명예의 전당 (hall-of-fame.js)
    ------------------------------------------------------------
-   🎮 게임 탭 15종이 함께 쓰는 공용 순위 모듈 (TOP 10)
+   🎮 게임 탭 16종이 함께 쓰는 공용 순위 모듈 (TOP 10)
 
    1) 게임 화면: 우측 상단 [🏆] 버튼 + 시작/결과 화면의 [🏆 명예의 전당] 버튼
    2) 게임이 끝나면 결과 카드에 닉네임 입력 + [🏆 기록 등록] 줄이 나타남
-   3) 메인(index.html) 게임 탭: [🏆 명예의 전당] 카드 → 15개 게임 순위 모아보기
+   3) 메인(index.html) 게임 탭: [🏆 명예의 전당] 카드 → 16개 게임 순위 모아보기
 
    ■ 연동 스위치
      아래 HALL_OF_FAME_WEBAPP_URL 이 Cloudflare Worker(svl-hall-of-fame) 주소입니다.
@@ -49,12 +49,13 @@
         voxel_science_obby: { name: '복셀 과학 탈출 오비 3D', icon: '🏔️', unit: '점', tab: '복셀 과학 탈출 오비 3D' },
         element_crafting_table: { name: '원소 조합 크래프팅 테이블 3D', icon: '⚗️', unit: '종', tab: '원소 조합 크래프팅 테이블 3D' },
         science_lab_tycoon_3d: { name: '3D 과학 실험실 타이쿤', icon: '🏛️', unit: '점', tab: '3D 과학 실험실 타이쿤' },
-        science_tower_defense_3d: { name: '과학 타워 디펜스 3D', icon: '🛡️', unit: '점', tab: '과학 타워 디펜스 3D' }
+        science_tower_defense_3d: { name: '과학 타워 디펜스 3D', icon: '🛡️', unit: '점', tab: '과학 타워 디펜스 3D' },
+        science_brawl: { name: '사이언스 브롤', icon: '🧪', unit: '점', tab: '사이언스 브롤' }
     };
     var ORDER = ['element_ninja', 'air_bounce', 'finger_shooting', 'red_light_green_light',
         'silhouette_pose', 'school_challenge', 'ox_speed_quiz', 'digital_escape_room', 'festival_booth',
         'electron_runner', 'fact_check', 'voxel_science_obby', 'element_crafting_table',
-        'science_lab_tycoon_3d', 'science_tower_defense_3d'];
+        'science_lab_tycoon_3d', 'science_tower_defense_3d', 'science_brawl'];
 
     /* 게임별 한 줄 설명 — 모달 위쪽 안내에 표시 */
     var HINT = {
@@ -72,7 +73,8 @@
         voxel_science_obby: '완주 시간·코인 합산 점수(클수록 좋아요)',
         element_crafting_table: '발견한 원소·화합물 도감 수',
         science_lab_tycoon_3d: '누적 연구 포인트 점수',
-        science_tower_defense_3d: '클리어 웨이브·남은 생명 합산 점수'
+        science_tower_defense_3d: '클리어 웨이브·남은 생명 합산 점수',
+        science_brawl: '쇼다운·에너지 그랩·보스 파이트 승리 점수(높을수록 좋아요)'
     };
 
     function isLive() {
@@ -502,7 +504,8 @@
         voxel_science_obby: 'game/voxel_science_obby.html',
         element_crafting_table: 'game/element_crafting_table.html',
         science_lab_tycoon_3d: 'game/science_lab_tycoon_3d.html',
-        science_tower_defense_3d: 'game/science_tower_defense_3d.html'
+        science_tower_defense_3d: 'game/science_tower_defense_3d.html',
+        science_brawl: 'game/science_brawl.html'
     };
     var PREFIX = (function () {
         /* hall-of-fame.js 는 labs/common/ 에 있으므로 사이트 뿌리는 ../../ */
