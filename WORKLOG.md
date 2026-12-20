@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-20 15:03 · 30b3604 · 박찬우
+가상게임: 사이언스 브롤 — 한글 입력 상태(ㅈㅁㄴㅇ)·Caps Lock에서도 WASD 이동되도록 물리 키(e.code)로 인식
+- `game/science_brawl.html`
+
 ### 2026-12-20 15:01 · 85b37e7 · 박찬우
 가상게임: 사이언스 브롤 — 로비 카드 가독성 개편·브롤러별 캐릭터 도안·WASD/방향키 키 가이드(누르면 불 켜짐)·배경/벽/덤불/비네팅/꼬리·먼지 이펙트·재미 요소 추가
 - `game/science_brawl.html`
@@ -361,14 +365,3 @@ chore: order WORKLOG entries by time
 ### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
 ci: add scripts/smoke_test.py (static audit + Playwright sweep)
 - `scripts/smoke_test.py`
-
-### 2026-12-12 18:46 · c1ad924 · CHANEWW
-data: single-source lab catalog in data/labs.json + sync_labs.py
-- `CLAUDE.md`
-- `README.md`
-- `class/worksheet_archive.html`
-- `data/labs.json`
-- `index.html`
-- `index_3d.html`
-- `scripts/sync_labs.py`
-- `sitemap.xml`
