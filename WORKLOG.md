@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-20 11:06 · bd4c678 · CHANEWW
+feat(game): add Science Brawl — Brawl Stars-style 2.5D science arena game (3 modes, 6 brawlers, Supabase Realtime multiplayer, hall of fame hook)
+- `README.md`
+- `data/labs.json`
+- `docs/hall_of_fame_deploy.md`
+- `docs/hall_of_fame_worker.js`
+- `game/science_brawl.html`
+- `game/science_brawl.webmanifest`
+- `index.html`
+- `index_3d.html`
+- … 외 2개 파일
+
 ### 2026-12-18 13:41 · 8f96f9f · CHANEWW
 가상실험: 심장 판막 — 1024×768에서 '우심실' 이름표가 심전도 카드에 가리지 않게 이동
 - `labs/biology/energy/heart_valve_bp.html`
@@ -365,11 +377,3 @@ data: single-source lab catalog in data/labs.json + sync_labs.py
 - `desk/styles.css`
 - `desk/sw.js`
 - `docs/pickle_desk_worker.js`
-
-### 2026-12-12 17:59 · 607bfa1 · CHANEWW
-피클로드: 공유 대화방을 최신 글 위로 정렬하고 입력창을 목록 위로 옮김 (sw v5)
-- `desk/README.md`
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
