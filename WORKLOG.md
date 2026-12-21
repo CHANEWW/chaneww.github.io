@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-22 07:14 · ea9380d · CHANEWW
+젤리톡 자동화 규칙: 유튜브 쇼츠 본편 동시 공개 규칙 반영
+- `jellytalk/index.html`
+- `jellytalk/sw.js`
+
 ### 2026-12-20 15:03 · 30b3604 · 박찬우
 가상게임: 사이언스 브롤 — 한글 입력 상태(ㅈㅁㄴㅇ)·Caps Lock에서도 WASD 이동되도록 물리 키(e.code)로 인식
 - `game/science_brawl.html`
@@ -361,7 +366,3 @@ sync: README bullet falls back to title/desc for new labs
 ### 2026-12-12 19:14 · a7f8fa8 · CHANEWW
 chore: order WORKLOG entries by time
 - `WORKLOG.md`
-
-### 2026-12-12 19:12 · 3ecc0f5 · CHANEWW
-ci: add scripts/smoke_test.py (static audit + Playwright sweep)
-- `scripts/smoke_test.py`
