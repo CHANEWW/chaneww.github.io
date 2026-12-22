@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-22 09:47 · 4eec205 · CHANEWW
+chore(class): 2차고사 내용 정리·겨울방학식(2027-01-13) D-Day 반영, 학사일정 시험 일정 숨김
+- `class/our_class.html`
+- `class/school_today.html`
+- `dashboard/index.html`
+- `data/labs.json`
+
 ### 2026-12-22 07:14 · ea9380d · CHANEWW
 젤리톡 자동화 규칙: 유튜브 쇼츠 본편 동시 공개 규칙 반영
 - `jellytalk/index.html`
@@ -362,7 +369,3 @@ ci: add smoke-test workflow (labs.json sync, static audit, Playwright sweep)
 ### 2026-12-12 19:19 · 12ddfef · CHANEWW
 sync: README bullet falls back to title/desc for new labs
 - `scripts/sync_labs.py`
-
-### 2026-12-12 19:14 · a7f8fa8 · CHANEWW
-chore: order WORKLOG entries by time
-- `WORKLOG.md`
