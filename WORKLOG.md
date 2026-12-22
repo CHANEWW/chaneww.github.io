@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-22 09:49 · 131fc34 · CHANEWW
+chore: labs.json 동기화(index.html·index_3d.html) — 2차시험 범위 문구 제거 반영
+- `index.html`
+- `index_3d.html`
+
 ### 2026-12-22 09:47 · 4eec205 · CHANEWW
 chore(class): 2차고사 내용 정리·겨울방학식(2027-01-13) D-Day 반영, 학사일정 시험 일정 숨김
 - `class/our_class.html`
@@ -365,7 +370,3 @@ docs: fix stale folder counts in README structure map; smoke_test checks them
 ### 2026-12-12 19:21 · de9755b · PARK
 ci: add smoke-test workflow (labs.json sync, static audit, Playwright sweep)
 - `.github/workflows/smoke-test.yml`
-
-### 2026-12-12 19:19 · 12ddfef · CHANEWW
-sync: README bullet falls back to title/desc for new labs
-- `scripts/sync_labs.py`
