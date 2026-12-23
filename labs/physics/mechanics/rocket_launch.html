@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="ko" data-mzoom="0.6">
+<head>
+<meta charset="UTF-8">
+<script src="/labs/common/svl-safe.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>로켓 제작·발사 3D</title>
+<meta name="description" content="연료·엔진·탑재물을 골라 로켓을 조립하고 날씨 조건 속에서 발사해 궤도 진입과 1단 착륙에 도전합니다.">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/labs/physics/mechanics/rocket_launch.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="로켓 제작·발사 3D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff" as="font" type="font/woff" crossorigin>
+<script src="../../common/lib/three.min.js"></script>
+<script src="../../common/lib/OrbitControls.js"></script>
+<script src="../../common/realism.js"></script>
+<script src="rocket_physics.js"></script>
+<style>
+    @font-face {
+        font-family: 'SeoulNamsan';
+        src: local('SeoulNamsan M'), local('SeoulNamsanM'), local('서울남산체 M'),
+             url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff') format('woff');
+        font-weight: 400; font-style: normal; font-display: swap;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    body, html {
+        margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+        font-family: 'SeoulNamsan', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #ffffff;
+        color: #1c1c1e; touch-action: none;
+        transition: background-color .35s ease, color .35s ease;
+    }
+    body.dark-mode { background: #0c1017; color: #f2f5fa; }
+
+    #canvas-container { position: absolute; inset: 0; z-index: 1; touch-action: none; }
+    #canvas-container canvas { display: block; }
+
+    .glass-panel {
+        background: rgba(255, 255, 255, 0.74);
+        backdrop-filter: blur(22px) saturate(180%);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+        border: 1px solid rgba(255, 255, 255, 0.78);
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(16, 32, 64, 0.10);
+        z-index: 10;
+    }
+    body.dark-mode .glass-panel {
+        background: rgba(20, 26, 38, 0.76);
+        border-color: rgba(255, 255, 255, 0.12);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        color: #eef3fa;
+    }
+
+    .top-left-bar { position: absolute; top: calc(18px + env(safe-area-inset-top)); left: calc(20px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 10px; z-index: 10; }
+    .back-btn {
+        display: flex; align-items: center; gap: 6px; padding: 8px 16px;
+        font-size: 14px; font-weight: bold; color: #1c1c1e; text-decoration: none;
+        cursor: pointer; transition: all .2s ease;
+    }
+    body.dark-mode .back-btn { color: #eaf1ff; }
+    button.back-btn { font-family: inherit; border: none; }
+
+    .tag-badge { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 14px; font-weight: bold; }
+    .title-text { font-size: 14px; font-weight: bold; letter-spacing: -0.3px; white-space: nowrap; }
+    .tag-pill {
+        background: rgba(10, 132, 255, 0.15); color: #0a7cff;
+        padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;
+    }
+
+    .top-right-bar {
+        position: absolute; top: calc(18px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right));
+        display: flex; flex-direction: column; align-items: flex-end; gap: 10px; z-index: 10;
+    }
+    .data-card { display: flex; align-items: center; gap: 16px; padding: 10px 20px; }
+    .data-item { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
+    .data-label { font-size: 11px; color: #8e8e93; font-weight: bold; }
+    .data-value { font-size: 15px; font-weight: bold; color: #1c1c1e; white-space: nowrap; }
+    body.dark-mode .data-value { color: #f2f5fa; }
+    .icon-btn {
+        width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+        border-radius: 50%; cursor: pointer; border: none; font-size: 16px;
+        background: rgba(255, 255, 255, 0.74); backdrop-filter: blur(20px); transition: all .2s;
+    }
+    body.dark-mode .icon-btn { background: rgba(40, 46, 60, 0.8); color: #fff; }
+
+    .graph-panel { padding: 10px 14px; width: 268px; display: flex; flex-direction: column; gap: 6px; }
+    .graph-header { font-size: 11px; font-weight: bold; color: #1c1c1e; display: flex; justify-content: space-between; align-items: center; }
+    body.dark-mode .graph-header { color: #eef3fa; }
+    canvas.graph-canvas { width: 100%; height: 92px; background: rgba(255, 255, 255, 0.55); border-radius: 10px; border: 1px solid rgba(0, 0, 0, 0.05); }
+    body.dark-mode canvas.graph-canvas { background: rgba(0, 0, 0, 0.28); }
+    .graph-legend { display: flex; gap: 12px; font-size: 10px; color: #8e8e93; font-weight: bold; }
+    .graph-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+
+    .center-tooltip {
+        position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+        padding: 8px 18px; font-size: 13px; color: #5b6472; border-radius: 30px;
+        pointer-events: none; z-index: 5; white-space: nowrap; transition: opacity .4s ease;
+    }
+    body.dark-mode .center-tooltip { color: #b8c4d6; }
+
+    .result-badge {
+        position: absolute; top: calc(12% + 44px); left: 50%; transform: translateX(-50%) translateY(-6px);
+        padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: bold;
+        color: #0b7a3b; background: rgba(48, 209, 88, 0.18); border: 1px solid rgba(48, 209, 88, 0.35);
+        opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .35s ease; z-index: 6; white-space: nowrap;
+    }
+    .result-badge.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    body.dark-mode .result-badge { color: #7bf5a8; background: rgba(48, 209, 88, 0.16); }
+
+    .bottom-control-bar {
+        position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+        display: flex; align-items: center; gap: 6px; padding: 8px; z-index: 10;
+    }
+    .control-tab-btn {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 8px 13px; min-width: 62px; border-radius: 14px; border: none; background: transparent;
+        color: #1c1c1e; font-size: 11.5px; font-weight: bold; font-family: inherit; cursor: pointer; transition: all .2s;
+    }
+    body.dark-mode .control-tab-btn { color: #eef3fa; }
+    .control-tab-btn.active { background: #007aff; color: #fff; box-shadow: 0 4px 12px rgba(0, 122, 255, .3); }
+    .control-tab-btn span:first-child { font-size: 17px; line-height: 1.2; }
+
+    .sub-panel { right: 20px;
+        position: absolute; bottom: calc(98px + env(safe-area-inset-bottom)); left: auto; transform: none;
+        padding: 18px 20px; width: 340px; display: none; flex-direction: column; gap: 13px; z-index: 10;
+        max-height: 62vh; overflow-y: auto;
+    }
+    .sub-panel.show { display: flex; }
+    .slider-row { display: flex; flex-direction: column; gap: 5px; }
+    .slider-header { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: bold; }
+    .slider-header span:last-child { color: #0a7cff; }
+    input[type="range"] { width: 100%; accent-color: #007aff; height: 22px; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: bold; gap: 10px; }
+    .switch { position: relative; width: 44px; height: 26px; flex: 0 0 auto; }
+    .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; z-index: 2; cursor: pointer; }
+    .switch .track { position: absolute; inset: 0; background: #d5d9e2; border-radius: 999px; transition: .2s; }
+    .switch .track:after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22); transition: .2s; }
+    .switch input:checked + .track { background: #007aff; }
+    .switch input:checked + .track:after { transform: translateX(18px); }
+    body.dark-mode .switch .track { background: #3a4354; }
+
+    .quick-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .quick-btn {
+        border: none; background: rgba(0, 122, 255, .1); color: #0a7cff; font-family: inherit;
+        font-size: 11.5px; font-weight: bold; padding: 7px 11px; border-radius: 10px; cursor: pointer; transition: all .2s;
+    }
+    .quick-btn:hover { background: rgba(0, 122, 255, .18); }
+    body.dark-mode .quick-btn { background: rgba(10, 132, 255, .18); color: #7ec2ff; }
+
+    .summary-box { font-size: 11.5px; line-height: 1.55; color: #5b6472; background: rgba(0, 122, 255, .07); border-radius: 12px; padding: 9px 12px; }
+    body.dark-mode .summary-box { color: #aebdd2; background: rgba(10, 132, 255, .12); }
+    .summary-box b { color: #0a7cff; }
+    body.dark-mode .summary-box b { color: #7ec2ff; }
+    .panel-title { font-size: 12px; font-weight: bold; color: #8e8e93; display: flex; justify-content: space-between; align-items: center; }
+
+    .bottom-right-bar { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom)); right: calc(20px + env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; z-index: 10; }
+
+    /* 원리 모달 */
+    .modal-overlay {
+        position: fixed; inset: 0; background: rgba(10, 16, 28, 0.45); backdrop-filter: blur(4px);
+        display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-card { width: 520px; max-width: 100%; max-height: 84vh; overflow-y: auto; padding: 20px 22px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+    .modal-title { font-size: 17px; font-weight: bold; }
+    .modal-sub { font-size: 11.5px; color: #8e8e93; font-weight: bold; margin-top: 3px; }
+    .modal-close { border: none; background: rgba(120, 130, 150, .12); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 14px; color: inherit; flex: 0 0 auto; }
+    .modal-body { font-size: 12.5px; line-height: 1.7; color: #3c4350; display: flex; flex-direction: column; gap: 12px; }
+    body.dark-mode .modal-body { color: #cdd7e6; }
+    .modal-body b { color: #0a7cff; }
+    .modal-body .formula { background: rgba(0,0,0,.05); border-radius: 10px; padding: 8px 12px; font-size: 13px; text-align: center; letter-spacing: .2px; }
+    body.dark-mode .modal-body .formula { background: rgba(255,255,255,.07); }
+
+/* @@MOBILE-BASE v1@@ */
+/* ============================================================
+   모바일 반응형 보정 (세로/가로) — 자동 생성 블록
+   ============================================================ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, canvas { max-width: 100%; }
+
+/* ---------- 모바일 세로 (폭 900px 이하) ---------- */
+@media (max-width: 900px) {
+    /* 1행: [메인][제목]  ...  [전체화면 아이콘] */
+    .top-left-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        left: 8px !important;
+        right: 56px !important;
+        gap: 6px !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        overflow: hidden;
+    }
+    .top-left-bar .back-btn,
+    .top-left-bar > a {
+        flex: 0 0 auto;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        gap: 4px !important;
+        white-space: nowrap;
+    }
+    .top-left-bar .tag-badge {
+        flex: 0 1 auto;
+        min-width: 0;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        gap: 5px !important;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .top-left-bar .tag-badge > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .tag-pill { font-size: 9px !important; padding: 1px 6px !important; flex: 0 0 auto; }
+
+    /* 2행: [데이터 카드 .............][테마] */
+    .top-right-bar {
+        top: calc(max(8px, env(safe-area-inset-top)) + 40px) !important;
+        left: 8px !important;
+        right: 8px !important;
+        gap: 6px !important;
+        justify-content: flex-end !important;
+        flex-wrap: nowrap !important;
+    }
+    .data-card {
+        flex: 1 1 0%;
+        min-width: 0;
+        gap: 4px !important;
+        padding: 6px 8px !important;
+        justify-content: space-around !important;
+        overflow: hidden;
+    }
+    .data-card { flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; }
+    .data-item { min-width: 0; flex-direction: column !important; align-items: center !important; gap: 0 !important; }
+    .data-item > * { white-space: nowrap; }
+    .voltmeter-display { font-size: 24px !important; }
+    .data-label { font-size: 9px !important; white-space: nowrap; line-height: 1.2; }
+    .data-value { font-size: 12.5px !important; white-space: nowrap; line-height: 1.25; }
+    .icon-btn { width: 34px !important; height: 34px !important; min-width: 34px; font-size: 15px !important; flex: 0 0 auto; }
+
+    /* 전체화면: 1행 우측 아이콘 버튼 (글자는 숨김) */
+    .bottom-right-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        right: 8px !important;
+        left: auto !important;
+        z-index: 20;
+    }
+    .bottom-right-bar button,
+    .bottom-right-bar .back-btn {
+        padding: 6px 9px !important;
+        font-size: 14px !important;
+        gap: 4px !important;
+        line-height: 1;
+    }
+    .bottom-right-bar #fullscreenText,
+    .bottom-right-bar .fs-text { display: none !important; }
+
+    /* 안내 문구 */
+    .center-tooltip, #guide-tooltip {
+        top: calc(max(8px, env(safe-area-inset-top)) + 88px) !important;
+        left: 8px !important;
+        right: 8px !important;
+        transform: none !important;
+        margin: 0 auto;
+        width: auto !important;
+        max-width: none !important;
+        font-size: 11.5px !important;
+        padding: 7px 12px !important;
+        white-space: normal !important;
+        line-height: 1.45;
+        text-align: center;
+        z-index: 15 !important;
+    }
+
+    /* 하단 컨트롤 바: 화면 폭 전체, 한 줄 유지 */
+    .bottom-control-bar {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        transform: none !important;
+        width: 100% !important;
+        border-radius: 18px 18px 0 0 !important;
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
+        gap: 2px !important;
+        justify-content: space-around !important;
+        flex-wrap: nowrap !important;
+        overflow: visible;
+    }
+    .control-tab-btn {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 5px 2px !important;
+        font-size: 10.5px !important;
+        gap: 1px !important;
+        border-radius: 12px !important;
+        white-space: nowrap !important;
+        line-height: 1.15;
+    }
+    .control-tab-btn span { white-space: nowrap !important; }
+    .control-tab-btn span:first-child { font-size: 15px !important; line-height: 1.1; }
+
+    /* 슬라이더 등 서브 패널 */
+    .sub-panel {
+        left: 8px !important;
+        right: 8px !important;
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        transform: none !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 46vh;
+        overflow-y: auto;
+        padding: 13px 14px !important;
+        gap: 10px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .sub-panel-title { font-size: 11px !important; }
+    .slider-header { font-size: 11px !important; }
+    .control-row { gap: 5px !important; flex-wrap: wrap; }
+    .toggle-btn, .mode-btn, .quick-btn, .example-item, .preset-btn { font-size: 11px !important; }
+    input[type="range"] { height: 22px; }
+
+    /* 팝업(모달)이 화면을 넘지 않도록 */
+    .modal-overlay { padding: 12px !important; align-items: center !important; }
+    .modal-card {
+        max-height: 88vh !important;
+        overflow-y: auto !important;
+        width: auto !important;
+        max-width: 100% !important;
+        padding: 16px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .modal-title { font-size: 15px !important; }
+    .modal-body { font-size: 12px !important; }
+    .example-title { font-size: 11.5px !important; }
+    .example-desc { font-size: 11px !important; line-height: 1.5 !important; }
+}
+
+@media (max-width: 430px) {
+    /* 아주 좁은 화면에서는 장식용 배지를 숨겨 제목 자리를 확보 */
+    .tag-pill { display: none !important; }
+}
+
+/* ---------- 모바일 가로 (높이 500px 이하) ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+    .top-left-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        left: 6px !important;
+        right: auto !important;
+        max-width: 46vw;
+        gap: 5px !important;
+    }
+    .top-left-bar .back-btn,
+    .top-left-bar > a,
+    .top-left-bar .tag-badge {
+        padding: 4px 9px !important;
+        font-size: 11px !important;
+        height: 30px;
+    }
+    .tag-pill { display: none !important; }
+
+    .top-right-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        right: 88px !important;
+        left: auto !important;
+        gap: 5px !important;
+    }
+    .data-card { padding: 4px 9px !important; gap: 9px !important; flex: 0 0 auto; }
+    .data-label { font-size: 8.5px !important; }
+    .data-value { font-size: 11.5px !important; }
+    .icon-btn { width: 28px !important; height: 28px !important; min-width: 28px; font-size: 13px !important; }
+
+    .bottom-right-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        right: 6px !important;
+        z-index: 20;
+    }
+    .bottom-right-bar button,
+    .bottom-right-bar .back-btn { padding: 4px 8px !important; font-size: 13px !important; }
+    .bottom-right-bar #fullscreenText,
+    .bottom-right-bar .fs-text { display: none !important; }
+
+    .center-tooltip, #guide-tooltip {
+        top: auto !important;
+        bottom: 56px !important;
+        left: 50% !important;
+        right: auto !important;
+        transform: none !important;
+        width: max-content !important;
+        max-width: 44vw !important;
+        font-size: 10px !important;
+        padding: 4px 9px !important;
+        line-height: 1.3;
+    }
+
+    /* 가로 모드에서 각종 패널을 구석으로 모아 3D 화면을 가리지 않게 한다 */
+    .side-panel { top: 44px !important; right: 8px !important; left: auto !important; width: 214px !important; padding: 7px 9px !important; gap: 4px !important; }
+    .side-title { font-size: 10.5px !important; }
+    .side-scale { font-size: 8.5px !important; }
+    .meter-panel { left: 8px !important; bottom: 40px !important; top: auto !important; width: 190px !important; padding: 6px 8px !important; gap: 3px !important; }
+    .meter-title { font-size: 9.5px !important; }
+    .action-panel { top: auto !important; bottom: 40px !important; right: 8px !important; left: auto !important; grid-template-columns: repeat(2, 44px) !important; gap: 4px !important; }
+    .side-btn { width: 44px !important; height: 44px !important; font-size: 8.5px !important; border-radius: 12px !important; gap: 1px !important; }
+    .energy-panel { left: 8px !important; bottom: 40px !important; top: auto !important; width: 176px !important; padding: 6px 8px !important; gap: 4px !important; }
+    .energy-title, .panel-note { font-size: 9px !important; line-height: 1.3 !important; }
+    .info-panel { right: 8px !important; bottom: 40px !important; top: auto !important; min-width: 128px !important; padding: 6px 8px !important; gap: 2px !important; }
+    .info-row { font-size: 9.5px !important; gap: 8px !important; }
+    .view-panel { left: 8px !important; bottom: 40px !important; top: auto !important; padding: 6px 8px !important; }
+    .phase-panel { left: 8px !important; bottom: 40px !important; top: auto !important; padding: 6px 8px !important; }
+    .graph-panel { max-height: 40vh; width: 182px !important; }
+    .legend, .panel-note { font-size: 9px !important; }
+
+    .bottom-control-bar {
+        left: 50% !important;
+        right: auto !important;
+        bottom: 4px !important;
+        transform: none !important;
+        width: auto !important;
+        max-width: calc(100vw - 12px);
+        border-radius: 14px !important;
+        padding: 4px 8px !important;
+        gap: 3px !important;
+    }
+    .control-tab-btn {
+        flex: 0 0 auto !important;
+        min-width: 46px !important;
+        padding: 3px 7px !important;
+        font-size: 10px !important;
+        gap: 0 !important;
+    }
+    .control-tab-btn span:first-child { font-size: 13px !important; }
+    .sub-panel.show { display: flex; }
+    .slider-row { display: flex; flex-direction: column; gap: 5px; }
+    .slider-header { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: bold; }
+    .slider-header span:last-child { color: #0a7cff; }
+    input[type="range"] { width: 100%; accent-color: #007aff; height: 22px; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: bold; gap: 10px; }
+    .switch { position: relative; width: 44px; height: 26px; flex: 0 0 auto; }
+    .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; z-index: 2; cursor: pointer; }
+    .switch .track { position: absolute; inset: 0; background: #d5d9e2; border-radius: 999px; transition: .2s; }
+    .switch .track:after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22); transition: .2s; }
+    .switch input:checked + .track { background: #007aff; }
+    .switch input:checked + .track:after { transform: translateX(18px); }
+    body.dark-mode .switch .track { background: #3a4354; }
+
+    .quick-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .quick-btn {
+        border: none; background: rgba(0, 122, 255, .1); color: #0a7cff; font-family: inherit;
+        font-size: 11.5px; font-weight: bold; padding: 7px 11px; border-radius: 10px; cursor: pointer; transition: all .2s;
+    }
+    .quick-btn:hover { background: rgba(0, 122, 255, .18); }
+    body.dark-mode .quick-btn { background: rgba(10, 132, 255, .18); color: #7ec2ff; }
+
+    .summary-box { font-size: 11.5px; line-height: 1.55; color: #5b6472; background: rgba(0, 122, 255, .07); border-radius: 12px; padding: 9px 12px; }
+    body.dark-mode .summary-box { color: #aebdd2; background: rgba(10, 132, 255, .12); }
+    .summary-box b { color: #0a7cff; }
+    body.dark-mode .summary-box b { color: #7ec2ff; }
+    .panel-title { font-size: 12px; font-weight: bold; color: #8e8e93; display: flex; justify-content: space-between; align-items: center; }
+
+    .bottom-right-bar { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom)); right: calc(20px + env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; z-index: 10; }
+
+    /* 원리 모달 */
+    .modal-overlay {
+        position: fixed; inset: 0; background: rgba(10, 16, 28, 0.45); backdrop-filter: blur(4px);
+        display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-card { width: 520px; max-width: 100%; max-height: 84vh; overflow-y: auto; padding: 20px 22px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+    .modal-title { font-size: 17px; font-weight: bold; }
+    .modal-sub { font-size: 11.5px; color: #8e8e93; font-weight: bold; margin-top: 3px; }
+    .modal-close { border: none; background: rgba(120, 130, 150, .12); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 14px; color: inherit; flex: 0 0 auto; }
+    .modal-body { font-size: 12.5px; line-height: 1.7; color: #3c4350; display: flex; flex-direction: column; gap: 12px; }
+    body.dark-mode .modal-body { color: #cdd7e6; }
+    .modal-body b { color: #0a7cff; }
+    .modal-body .formula { background: rgba(0,0,0,.05); border-radius: 10px; padding: 8px 12px; font-size: 13px; text-align: center; letter-spacing: .2px; }
+    body.dark-mode .modal-body .formula { background: rgba(255,255,255,.07); }
+
+/* @@MOBILE-BASE v1@@ */
+/* ============================================================
+   모바일 반응형 보정 (세로/가로) — 자동 생성 블록
+   ============================================================ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, canvas { max-width: 100%; }
+
+/* ---------- 모바일 세로 (폭 900px 이하) ---------- */
+@media (max-width: 900px) {
+    /* 1행: [메인][제목]  ...  [전체화면 아이콘] */
+    .top-left-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        left: 8px !important;
+        right: 56px !important;
+        gap: 6px !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        overflow: hidden;
+    }
+    .top-left-bar .back-btn,
+    .top-left-bar > a {
+        flex: 0 0 auto;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        gap: 4px !important;
+        white-space: nowrap;
+    }
+    .top-left-bar .tag-badge {
+        flex: 0 1 auto;
+        min-width: 0;
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        gap: 5px !important;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .top-left-bar .tag-badge > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .tag-pill { font-size: 9px !important; padding: 1px 6px !important; flex: 0 0 auto; }
+
+    /* 2행: [데이터 카드 .............][테마] */
+    .top-right-bar {
+        top: calc(max(8px, env(safe-area-inset-top)) + 40px) !important;
+        left: 8px !important;
+        right: 8px !important;
+        gap: 6px !important;
+        justify-content: flex-end !important;
+        flex-wrap: nowrap !important;
+    }
+    .data-card {
+        flex: 1 1 0%;
+        min-width: 0;
+        gap: 4px !important;
+        padding: 6px 8px !important;
+        justify-content: space-around !important;
+        overflow: hidden;
+    }
+    .data-card { flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; }
+    .data-item { min-width: 0; flex-direction: column !important; align-items: center !important; gap: 0 !important; }
+    .data-item > * { white-space: nowrap; }
+    .voltmeter-display { font-size: 24px !important; }
+    .data-label { font-size: 9px !important; white-space: nowrap; line-height: 1.2; }
+    .data-value { font-size: 12.5px !important; white-space: nowrap; line-height: 1.25; }
+    .icon-btn { width: 34px !important; height: 34px !important; min-width: 34px; font-size: 15px !important; flex: 0 0 auto; }
+
+    /* 전체화면: 1행 우측 아이콘 버튼 (글자는 숨김) */
+    .bottom-right-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        right: 8px !important;
+        left: auto !important;
+        z-index: 20;
+    }
+    .bottom-right-bar button,
+    .bottom-right-bar .back-btn {
+        padding: 6px 9px !important;
+        font-size: 14px !important;
+        gap: 4px !important;
+        line-height: 1;
+    }
+    .bottom-right-bar #fullscreenText,
+    .bottom-right-bar .fs-text { display: none !important; }
+
+    /* 안내 문구 */
+    .center-tooltip, #guide-tooltip {
+        top: calc(max(8px, env(safe-area-inset-top)) + 88px) !important;
+        left: 8px !important;
+        right: 8px !important;
+        transform: none !important;
+        margin: 0 auto;
+        width: auto !important;
+        max-width: none !important;
+        font-size: 11.5px !important;
+        padding: 7px 12px !important;
+        white-space: normal !important;
+        line-height: 1.45;
+        text-align: center;
+        z-index: 15 !important;
+    }
+
+    /* 하단 컨트롤 바: 화면 폭 전체, 한 줄 유지 */
+    .bottom-control-bar {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        transform: none !important;
+        width: 100% !important;
+        border-radius: 18px 18px 0 0 !important;
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
+        gap: 2px !important;
+        justify-content: space-around !important;
+        flex-wrap: nowrap !important;
+        overflow: visible;
+    }
+    .control-tab-btn {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 5px 2px !important;
+        font-size: 10.5px !important;
+        gap: 1px !important;
+        border-radius: 12px !important;
+        white-space: nowrap !important;
+        line-height: 1.15;
+    }
+    .control-tab-btn span { white-space: nowrap !important; }
+    .control-tab-btn span:first-child { font-size: 15px !important; line-height: 1.1; }
+
+    /* 슬라이더 등 서브 패널 */
+    .sub-panel {
+        left: 8px !important;
+        right: 8px !important;
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        transform: none !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 46vh;
+        overflow-y: auto;
+        padding: 13px 14px !important;
+        gap: 10px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .sub-panel-title { font-size: 11px !important; }
+    .slider-header { font-size: 11px !important; }
+    .control-row { gap: 5px !important; flex-wrap: wrap; }
+    .toggle-btn, .mode-btn, .quick-btn, .example-item, .preset-btn { font-size: 11px !important; }
+    input[type="range"] { height: 22px; }
+
+    /* 팝업(모달)이 화면을 넘지 않도록 */
+    .modal-overlay { padding: 12px !important; align-items: center !important; }
+    .modal-card {
+        max-height: 88vh !important;
+        overflow-y: auto !important;
+        width: auto !important;
+        max-width: 100% !important;
+        padding: 16px !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .modal-title { font-size: 15px !important; }
+    .modal-body { font-size: 12px !important; }
+    .example-title { font-size: 11.5px !important; }
+    .example-desc { font-size: 11px !important; line-height: 1.5 !important; }
+}
+
+@media (max-width: 430px) {
+    /* 아주 좁은 화면에서는 장식용 배지를 숨겨 제목 자리를 확보 */
+    .tag-pill { display: none !important; }
+}
+
+/* ---------- 모바일 가로 (높이 500px 이하) ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+    .top-left-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        left: 6px !important;
+        right: auto !important;
+        max-width: 46vw;
+        gap: 5px !important;
+    }
+    .top-left-bar .back-btn,
+    .top-left-bar > a,
+    .top-left-bar .tag-badge {
+        padding: 4px 9px !important;
+        font-size: 11px !important;
+        height: 30px;
+    }
+    .tag-pill { display: none !important; }
+
+    .top-right-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        right: 88px !important;
+        left: auto !important;
+        gap: 5px !important;
+    }
+    .data-card { padding: 4px 9px !important; gap: 9px !important; flex: 0 0 auto; }
+    .data-label { font-size: 8.5px !important; }
+    .data-value { font-size: 11.5px !important; }
+    .icon-btn { width: 28px !important; height: 28px !important; min-width: 28px; font-size: 13px !important; }
+
+    .bottom-right-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        right: 6px !important;
+        z-index: 20;
+    }
+    .bottom-right-bar button,
+    .bottom-right-bar .back-btn { padding: 4px 8px !important; font-size: 13px !important; }
+    .bottom-right-bar #fullscreenText,
+    .bottom-right-bar .fs-text { display: none !important; }
+
+    .center-tooltip, #guide-tooltip {
+        top: auto !important;
+        bottom: 56px !important;
+        left: 50% !important;
+        right: auto !important;
+        transform: none !important;
+        width: max-content !important;
+        max-width: 44vw !important;
+        font-size: 10px !important;
+        padding: 4px 9px !important;
+        line-height: 1.3;
+    }
+
+    /* 가로 모드에서 각종 패널을 구석으로 모아 3D 화면을 가리지 않게 한다 */
+    .side-panel { top: 44px !important; right: 8px !important; left: auto !important; width: 214px !important; padding: 7px 9px !important; gap: 4px !important; }
+    .side-title { font-size: 10.5px !important; }
+    .side-scale { font-size: 8.5px !important; }
+    .meter-panel { left: 8px !important; bottom: 40px !important; top: auto !important; width: 190px !important; padding: 6px 8px !important; gap: 3px !important; }
+    .meter-title { font-size: 9.5px !important; }
+    .action-panel { top: auto !important; bottom: 40px !important; right: 8px !important; left: auto !important; grid-template-columns: repeat(2, 44px) !important; gap: 4px !important; }
+    .side-btn { width: 44px !important; height: 44px !important; font-size: 8.5px !important; border-radius: 12px !important; gap: 1px !important; }
+    .energy-panel { left: 8px !important; bottom: 40px !important; top: auto !important; width: 176px !important; padding: 6px 8px !important; gap: 4px !important; }
+    .energy-title, .panel-note { font-size: 9px !important; line-height: 1.3 !important; }
+    .info-panel { right: 8px !important; bottom: 40px !important; top: auto !important; min-width: 128px !important; padding: 6px 8px !important; gap: 2px !important; }
+    .info-row { font-size: 9.5px !important; gap: 8px !important; }
+    .view-panel { left: 8px !important; bottom: 40px !important; top: auto !important; padding: 6px 8px !important; }
+    .phase-panel { left: 8px !important; bottom: 40px !important; top: auto !important; padding: 6px 8px !important; }
+    .graph-panel { max-height: 40vh; width: 182px !important; }
+    .legend, .panel-note { font-size: 9px !important; }
+
+    .bottom-control-bar {
+        left: 50% !important;
+        right: auto !important;
+        bottom: 4px !important;
+        transform: none !important;
+        width: auto !important;
+        max-width: calc(100vw - 12px);
+        border-radius: 14px !important;
+        padding: 4px 8px !important;
+        gap: 3px !important;
+    }
+    .control-tab-btn {
+        flex: 0 0 auto !important;
+        min-width: 46px !important;
+        padding: 3px 7px !important;
+        font-size: 10px !important;
+        gap: 0 !important;
+    }
+    .control-tab-btn span:first-child { font-size: 13px !important; }
+      .sub-panel {
+
+          right: 20px !important;
+
+          left: auto !important;
+
+          bottom: 72px !important;
+
+          transform: none !important;
+
+          width: min(400px, calc(100vw - 24px)) !important;
+
+          max-width: min(400px, calc(100vw - 24px)) !important;
+
+          max-height: 62vh;
+
+          overflow-y: auto;
+
+          padding: 9px 12px !important;
+
+          gap: 6px !important;
+
+      }
+ }
+    .sub-panel .slider-row { gap: 3px !important; }
+    .slider-header { font-size: 10.5px !important; }
+
+    .modal-overlay { padding: 8px !important; }
+    .modal-card {
+        max-height: 94vh !important;
+        overflow-y: auto !important;
+        width: auto !important;
+        max-width: min(460px, 96vw) !important;
+        padding: 12px 14px !important;
+    }
+    .modal-title { font-size: 14px !important; }
+    .modal-body { font-size: 11.5px !important; }
+    .example-desc { font-size: 11px !important; line-height: 1.45 !important; }
+}
+
+/* ---------- 몰입(의사 전체화면) 모드 ---------- */
+html.pseudo-fs .top-left-bar .tag-badge,
+html.pseudo-fs .top-right-bar,
+html.pseudo-fs .center-tooltip,
+html.pseudo-fs #guide-tooltip { display: none !important; }
+html.pseudo-fs .top-left-bar { right: 56px !important; }
+html.pseudo-fs #fullscreenBtn,
+html.pseudo-fs .bottom-right-bar { display: flex !important; }
+
+/* ---------- 전체화면 시 캔버스 채움 ---------- */
+body.is-fullscreen #canvas-container,
+body.is-fullscreen #webgl-container { width: 100vw !important; height: 100vh !important; }
+
+@media (max-width: 900px) and (min-height: 501px) {
+    #bTheme { top: max(8px, env(safe-area-inset-top)) !important; right: 46px !important; padding: 5px 9px !important; font-size: 11px !important; }
+    #top-left-wrap { left: 8px !important; top: max(8px, env(safe-area-inset-top)) !important; gap: 6px !important; height: 34px !important; }
+    #top-left-wrap .back-btn { padding: 0 10px !important; font-size: 12px !important; }
+    #hint { top: calc(max(8px, env(safe-area-inset-top)) + 46px) !important; font-size: 10.5px !important; padding: 6px 12px !important; white-space: normal !important; }
+    #boardHelp { display: none !important; }
+    #bar { left: 8px !important; right: 8px !important; bottom: calc(4px + env(safe-area-inset-bottom)) !important; transform: none !important; width: auto !important; flex-wrap: wrap !important; justify-content: center !important; padding: 6px !important; gap: 5px !important; border-radius: 14px !important; }
+    .cbtn { font-size: 11px !important; padding: 6px 10px !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    #bTheme { top: max(6px, env(safe-area-inset-top)) !important; right: 42px !important; padding: 3px 7px !important; font-size: 10px !important; }
+    #top-left-wrap { left: 6px !important; top: max(6px, env(safe-area-inset-top)) !important; gap: 5px !important; height: 28px !important; }
+    #top-left-wrap .back-btn { padding: 0 8px !important; font-size: 10.5px !important; }
+    #hint { top: calc(max(6px, env(safe-area-inset-top)) + 36px) !important; font-size: 10px !important; padding: 4px 10px !important; }
+    #boardHelp { display: none !important; }
+    #bar { left: 50% !important; right: auto !important; bottom: 3px !important; transform: none !important; width: auto !important; flex-wrap: nowrap !important; padding: 3px 6px !important; gap: 4px !important; border-radius: 12px !important; }
+    .cbtn { font-size: 9.5px !important; padding: 3px 7px !important; }
+}
+
+/* @@/MOBILE-BASE@@ */
+
+/* ===== 우측 하단 조절 패널 (전체화면 버튼 위) ===== */
+.side-ctrl-panel {
+    position: absolute;
+    right: 20px;
+    bottom: 72px;
+    width: 230px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 30;
+    border-radius: 18px;
+}
+.side-ctrl-panel .panel-title { font-size: 12.5px; font-weight: 800; color: #334155; letter-spacing: -0.2px; }
+.side-ctrl-panel .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.side-ctrl-panel .control-tab-btn {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 8px 6px; font-size: 12px; font-weight: bold; border-radius: 12px;
+    min-width: 0; white-space: nowrap;
+}
+.side-ctrl-panel .control-tab-btn span:first-child { font-size: 15px; line-height: 1; }
+.side-ctrl-panel .control-tab-btn { flex-direction: row; }
+.side-ctrl-panel .bar-sep { display: none; }
+body.dark-mode .side-ctrl-panel .control-tab-btn, body.night .side-ctrl-panel .control-tab-btn,
+body.dark .side-ctrl-panel .control-tab-btn { color: #e6edf9; }
+
+@media (max-width: 768px) {
+    .side-ctrl-panel {
+        right: 8px;
+        left: 8px;
+        bottom: calc(76px + env(safe-area-inset-bottom));
+        width: auto;
+        padding: 8px;
+        gap: 6px;
+    }
+    .side-ctrl-panel .ctrl-grid { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+    .side-ctrl-panel .control-tab-btn { padding: 7px 4px; font-size: 10.5px; }
+    .side-ctrl-panel .panel-title { font-size: 11px; }
+}
+    </style>
+<link rel="stylesheet" href="../../common/qr-modal.css">
+<link rel="stylesheet" href="../../common/ui-layout.css">
+<style>
+#flash{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0}
+#countdown{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font-size:clamp(48px,12vw,130px);font-weight:900;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.55);z-index:6;pointer-events:none;white-space:nowrap}
+.result-badge{white-space:normal;text-align:center;max-width:min(560px,90vw);width:max-content;background:rgba(15,23,42,.82);color:#fff;border-color:rgba(255,255,255,.25)}
+.result-badge.good{background:rgba(11,122,59,.92);color:#fff}
+.result-badge.bad{background:rgba(190,30,45,.92);color:#fff}
+body.dark-mode .result-badge{color:#fff}
+.sub-panel>*{flex:0 0 auto}
+.field{display:flex;flex-direction:column;gap:6px}
+.fl{font-size:12.5px;font-weight:bold}
+.seg{display:flex;gap:5px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;border:none;background:rgba(0,122,255,.1);color:#0a7cff;font-family:inherit;font-size:11.5px;font-weight:bold;padding:7px 8px;border-radius:10px;cursor:pointer}
+.seg.wrap button{flex:1 1 40%}
+.seg button.active{background:#007aff;color:#fff}
+body.dark-mode .seg button:not(.active){background:rgba(10,132,255,.2);color:#8cc8ff}
+.spec{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.spec div{display:flex;justify-content:space-between;gap:10px}
+.spec span{color:#8e8e93}
+.spec b{text-align:right}
+.sub-panel textarea{width:100%;font-family:inherit;font-size:12.5px;border-radius:10px;border:1px solid rgba(120,130,150,.35);padding:8px 10px;background:rgba(255,255,255,.8);color:#1c1c1e;resize:vertical;user-select:text;-webkit-user-select:text}
+body.dark-mode .sub-panel textarea{background:rgba(0,0,0,.3);color:#f2f5fa}
+.go-btn{border:none;background:#007aff;color:#fff;font-family:inherit;font-size:14px;font-weight:bold;padding:11px;border-radius:12px;cursor:pointer}
+.records{display:flex;flex-direction:column;gap:8px}
+.rec{font-size:11.5px;line-height:1.55;border-radius:12px;padding:8px 10px;background:rgba(120,130,150,.1);border-left:4px solid #ff453a}
+.rec.ok{border-left-color:#30d158}
+.rec .warn{color:#c2410c}
+#r-graph{height:100px}
+@media (min-width:901px){body .sub-panel{max-height:calc(100vh - 250px) !important}}
+@media (max-width:1300px){body:has(.sub-panel.show) #guide-tooltip{display:none}}
+@media (max-width:900px){#guide-tooltip{display:none !important}}
+@media (max-width:900px) and (min-height:501px){body .sub-panel{bottom:calc(128px + env(safe-area-inset-bottom)) !important;max-height:42vh !important}body .bottom-control-bar{width:auto !important;right:52px !important;left:6px !important}}
+#r-hint[hidden]{display:none}
+</style>
+    <script src="../../common/i18n.js"></script>
+    <script src="rocket_launch.i18n.js"></script>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="flash"></div>
+
+<div class="top-left-bar">
+    <a href="/index.html" class="glass-panel back-btn" onclick="var r=document.referrer;if(history.length>1&&r&&r.indexOf(location.origin+'/')===0&&/(\/|index(_3d)?\.html)(\?|#|$)/.test(r)){history.back();return false;}"><span>⬅</span> 메인</a>
+    <div class="glass-panel tag-badge">
+        <span class="title-text">로켓 제작·발사 3D</span>
+        <span class="tag-pill">visionOS</span>
+    </div>
+    <button class="glass-panel back-btn qr-btn" id="qrBtn" type="button" title="QR 코드" aria-label="QR 코드 보기"><span class="qr-btn-icon" aria-hidden="true">📱</span> <span class="qr-btn-label">QR code</span></button>
+</div>
+
+<div class="top-right-bar">
+    <div class="tr-util">
+        <button class="icon-btn glass-panel" id="theme-toggle" type="button">🌙</button>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+        <div class="glass-panel data-card">
+            <div class="data-item"><span class="data-label">시간</span><span class="data-value" id="val-time">0 s</span></div>
+            <div class="data-item"><span class="data-label">고도</span><span class="data-value" id="val-alt">0 m</span></div>
+            <div class="data-item"><span class="data-label">속력</span><span class="data-value" id="val-speed">0 m/s</span></div>
+            <div class="data-item"><span class="data-label">남은 연료</span><span class="data-value" id="val-fuel">–</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="glass-panel center-tooltip" id="guide-tooltip">로켓을 조립하고 날씨를 확인한 뒤 발사해 보세요</div>
+<div id="countdown"></div>
+<div class="result-badge" id="event-badge"></div>
+
+<div class="glass-panel sub-panel show" id="build-panel">
+    <div class="panel-title"><span>🔧 로켓 조립</span></div>
+    <div class="field"><span class="fl">임무</span>
+        <div class="seg" data-key="mission">
+            <button type="button" data-v="1">① 100 km 도달</button>
+            <button type="button" data-v="2">② 궤도 진입</button>
+            <button type="button" data-v="3">③ 궤도 + 1단 착륙</button>
+        </div>
+    </div>
+    <div class="field"><span class="fl">연료 종류</span>
+        <div class="seg" data-key="fuel">
+            <button type="button" data-v="kerosene">케로신</button>
+            <button type="button" data-v="methane">메테인</button>
+            <button type="button" data-v="hydrogen">수소</button>
+            <button type="button" data-v="solid">고체 연료</button>
+        </div>
+        <div class="summary-box" id="fuel-info"></div>
+    </div>
+    <div class="slider-row"><div class="slider-header"><span>1단 연료</span><span id="t-fuel1"></span></div><input type="range" data-key="fuel1" min="20" max="450" step="5"></div>
+    <div class="slider-row"><div class="slider-header"><span>1단 엔진 수</span><span id="t-engines"></span></div><input type="range" data-key="engines" min="1" max="9" step="1"></div>
+    <div class="slider-row"><div class="slider-header"><span>2단 연료 (0 = 2단 없음)</span><span id="t-fuel2"></span></div><input type="range" data-key="fuel2" min="0" max="130" step="5"></div>
+    <div class="slider-row"><div class="slider-header"><span>탑재물(위성) 질량</span><span id="t-payload"></span></div><input type="range" data-key="payload" min="1" max="30" step="1"></div>
+    <div class="slider-row"><div class="slider-header"><span>비행 중 기울이는 정도</span><span id="t-turn"></span></div><input type="range" data-key="turn" min="0" max="100" step="5"></div>
+    <div class="slider-row" id="row-reserve"><div class="slider-header"><span>착륙용으로 남길 1단 연료</span><span id="t-reserve"></span></div><input type="range" data-key="reserve" min="0" max="30" step="1"></div>
+    <div class="field"><span class="fl">머리 모양</span>
+        <div class="seg" data-key="nose"><button type="button" data-v="sharp">뾰족</button><button type="button" data-v="round">둥글게</button><button type="button" data-v="flat">평평</button></div>
+    </div>
+    <div class="field"><span class="fl">꼬리날개</span>
+        <div class="seg" data-key="fins"><button type="button" data-v="none">없음</button><button type="button" data-v="small">작게</button><button type="button" data-v="large">크게</button></div>
+    </div>
+    <div class="toggle-row"><span>격자 날개 (귀환 자세 조절)</span><label class="switch"><input type="checkbox" data-key="gridfins"><span class="track"></span></label></div>
+    <div class="toggle-row"><span>착륙 다리</span><label class="switch"><input type="checkbox" data-key="legs"><span class="track"></span></label></div>
+    <div class="toggle-row"><span>공기가 세게 밀 때 추력 줄이기</span><label class="switch"><input type="checkbox" data-key="throttleQ"><span class="track"></span></label></div>
+    <div class="spec">
+        <div><span>전체 질량</span><b id="s-mass"></b></div>
+        <div><span>로켓의 무게</span><b id="s-weight"></b></div>
+        <div><span>이륙 추력</span><b id="s-thrust"></b></div>
+        <div><span>로켓 높이</span><b id="s-height"></b></div>
+    </div>
+    <textarea id="hypo" rows="2" placeholder="나의 예상: 무엇을 바꾸었고, 결과가 어떻게 될까요?"></textarea>
+    <button type="button" class="go-btn" id="btn-go2">🚀 이대로 발사하기</button>
+</div>
+
+<div class="glass-panel sub-panel" id="weather-panel">
+    <div class="panel-title"><span>🌤 발사장 날씨 (고흥 나로우주센터)</span></div>
+    <div class="seg wrap" id="wx-list">
+        <button type="button" data-w="clear">맑은 봄날</button>
+        <button type="button" data-w="winter">겨울 한파</button>
+        <button type="button" data-w="jet">강한 상층풍</button>
+        <button type="button" data-w="storm">장마철 뇌우</button>
+        <button type="button" data-w="typhoon">태풍 접근</button>
+        <button type="button" data-w="live">🛰️ 오늘 실제 날씨</button>
+    </div>
+    <div class="spec">
+        <div><span>기온</span><b id="w-temp"></b></div>
+        <div><span>기압</span><b id="w-press"></b></div>
+        <div><span>지상 바람</span><b id="w-wind"></b></div>
+        <div><span>높이 11 km 바람</span><b id="w-jet"></b></div>
+        <div><span>하늘</span><b id="w-sky"></b></div>
+    </div>
+    <div class="summary-box" id="w-note">발사할지 연기할지는 여러분이 판단해요. 비교 실험을 할 때는 날씨를 바꾸지 마세요.</div>
+</div>
+
+<div class="glass-panel sub-panel" id="record-panel">
+    <div class="panel-title"><span>📒 발사 기록</span></div>
+    <div id="record-list" class="records"></div>
+    <div class="quick-row">
+        <button type="button" class="quick-btn" id="btn-copy">표 복사하기</button>
+        <button type="button" class="quick-btn" id="btn-clear">기록 지우기</button>
+    </div>
+</div>
+
+<div class="glass-panel sub-panel" id="result-panel">
+    <div class="panel-title"><span id="r-title"></span></div>
+    <canvas id="r-graph" class="graph-canvas" width="600" height="220"></canvas>
+    <div class="graph-legend"><span><i style="background:#0a84ff;"></i><span>고도 - 시간</span></span><span><i style="background:#ff375f;"></i><span>속력 - 시간</span></span></div>
+    <div class="spec" id="r-spec"></div>
+    <div class="summary-box" id="r-hypo"></div>
+    <textarea id="reason" rows="3" placeholder="결과의 원인은 무엇일까요? 장면과 수치를 근거로 써 보세요."></textarea>
+    <div class="summary-box" id="r-hint" hidden></div>
+    <div class="quick-row">
+        <button type="button" class="quick-btn" id="btn-hint">💡 힌트 보기</button>
+        <button type="button" class="quick-btn" id="btn-replay">🔁 다시 보기</button>
+        <button type="button" class="quick-btn" id="btn-redesign">🔧 다시 설계하기</button>
+    </div>
+</div>
+
+<div class="glass-panel modal-overlay" id="help-modal">
+    <div class="glass-panel modal-card">
+        <div class="modal-header">
+            <div>
+                <div class="modal-title">🚀 로켓은 어떻게 날까?</div>
+                <div class="modal-sub">역학</div>
+            </div>
+            <button class="modal-close" id="modal-close" type="button">✕</button>
+        </div>
+        <div class="modal-body">
+            <div><b>1. 작용과 반작용</b><br><span>로켓이 가스를 아래로 세게 뿜으면, 가스는 로켓을 위로 밀어요. 이 힘이 추력이에요.</span></div>
+            <div><b>2. 뜨는 조건</b><br><span>추력이 로켓의 무게보다 커야 땅에서 떠요.</span></div>
+            <div class="formula"><span>무게 = 질량 × 9.8</span></div>
+            <div><b>3. 연료와 질량</b><br><span>연료를 많이 실으면 오래 가속하지만, 그만큼 무거워져요.</span></div>
+            <div><b>4. 단 분리</b><br><span>다 쓴 연료통과 엔진을 버리면 남은 로켓이 가벼워져 더 빨라져요.</span></div>
+            <div><b>5. 궤도</b><br><span>높이 올라가기만 하면 다시 떨어져요. 옆으로 1초에 약 7.8 km를 가야 지구를 계속 돌아요.</span></div>
+            <div><b>6. 공기와 바람</b><br><span>빠를수록, 공기가 진할수록 공기가 로켓을 세게 밀어요. 상층의 강한 바람은 로켓을 부러뜨릴 수 있어요.</span></div>
+            <div><span>이 실험은 원리를 배우기 위해 단순화한 모형이에요.</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="glass-panel side-ctrl-panel">
+    <div class="panel-title">🎛 실험 조절</div>
+    <div class="ctrl-grid">
+        <button class="control-tab-btn" id="btn-play" type="button"><span>🚀</span><span>발사</span></button>
+        <button class="control-tab-btn active" id="tab-build" type="button"><span>🔧</span><span>조립</span></button>
+        <button class="control-tab-btn" id="tab-weather" type="button"><span>🌤</span><span>날씨</span></button>
+        <button class="control-tab-btn" id="tab-record" type="button"><span>📒</span><span>기록</span></button>
+        <button class="control-tab-btn" id="btn-help" type="button"><span>📖</span><span>원리</span></button>
+    </div>
+</div>
+
+<div class="glass-panel bottom-control-bar">
+    <button class="control-tab-btn" id="btn-reset" type="button"><span>🔄</span><span>초기화</span></button>
+    <button class="control-tab-btn" id="btn-align" type="button"><span>📷</span><span>시점</span></button>
+    <button class="control-tab-btn" id="btn-speed" type="button"><span>⏩</span><span id="lbl-speed">1배</span></button>
+    <button class="control-tab-btn" id="btn-sound" type="button"><span id="ico-sound">🔊</span><span>소리</span></button>
+</div>
+
+<div class="bottom-right-bar">
+    <button id="fullscreenBtn" class="glass-panel back-btn" type="button">
+        <span id="fullscreenIcon">⛶</span>
+        <span id="fullscreenText">전체화면</span>
+    </button>
+</div>
+
+<script>
+/* ============================================================
+   로켓 제작·발사 3D — 화면, 3D 장면, 비행 재생
+   물리 계산은 rocket_physics.js (RocketPhysics)
+   ============================================================ */
+(function () {
+'use strict';
+var P = window.RocketPhysics;
+function $(id) { return document.getElementById(id); }
+function T(k) {
+    var a = arguments;
+    if (window.SVL_I18N && window.SVL_I18N.tr) return window.SVL_I18N.tr.apply(null, a);
+    return String(k).replace(/\{(\d+)\}/g, function (m, n) { return a[+n + 1]; });
+}
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function fmt(v, d) { return Number(v).toLocaleString('en-US', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); }
+function fmtAlt(h) { return h < 1000 ? fmt(h) + ' m' : fmt(h / 1000, h < 100000 ? 1 : 0) + ' km'; }
+
+var DEFAULT = { mission: 1, fuel: 'kerosene', fuel1: 100, fuel2: 0, engines: 1, payload: 3, turn: 0, reserve: 10, nose: 'round', fins: 'none', gridfins: false, legs: false, throttleQ: false };
+var design = Object.assign({}, DEFAULT);
+var WEATHER = {
+    clear:   { temp: 16, pressure: 1016, wind: 3,  jet: 25, storm: false, sky: '맑음' },
+    winter:  { temp: -7, pressure: 1030, wind: 9,  jet: 55, storm: false, sky: '맑고 매우 추움' },
+    jet:     { temp: 6,  pressure: 1020, wind: 6,  jet: 95, storm: false, sky: '맑음' },
+    storm:   { temp: 24, pressure: 1003, wind: 8,  jet: 30, storm: true,  sky: '천둥·번개와 비' },
+    typhoon: { temp: 26, pressure: 965,  wind: 33, jet: 40, storm: false, sky: '강풍과 비' }
+};
+var wxKey = 'clear', wx = WEATHER.clear;
+var FUEL_NAME = { kerosene: '케로신', methane: '메테인', hydrogen: '수소', solid: '고체 연료' };
+var WX_NAME = { clear: '맑은 봄날', winter: '겨울 한파', jet: '강한 상층풍', storm: '장마철 뇌우', typhoon: '태풍 접근', live: '오늘 실제 날씨' };
+var records = [];
+try { records = JSON.parse(sessionStorage.getItem('svl_rocket_records') || '[]'); } catch (e) {}
+
+/* ---------------- 3D 장면 ---------------- */
+var container = $('canvas-container');
+var scene = new THREE.Scene();
+var camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 60000);
+var renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+if (window.SVLReal) SVLReal.init(renderer);
+var controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 25;
+controls.maxDistance = 900;
+window.camera = camera;
+
+scene.background = new THREE.Color(0x9fd0f5);
+scene.fog = new THREE.Fog(0x9fd0f5, 700, 5000);
+var hemi = new THREE.HemisphereLight(0xdfefff, 0x5a6650, 0.75); scene.add(hemi);
+var sun = new THREE.DirectionalLight(0xfff3df, 1.0);
+sun.position.set(120, 200, 140); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+var sc = sun.shadow.camera; sc.left = -120; sc.right = 120; sc.top = 160; sc.bottom = -40; sc.far = 600;
+scene.add(sun);
+
+function metal(k, o) { return window.SVLReal ? SVLReal.metal(k, o) : new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.8, roughness: 0.4 }); }
+function mat(c, r) { return new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.6 : r, metalness: 0.05 }); }
+function mesh(geo, m, x, y, z, parent) {
+    var o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0);
+    o.castShadow = true; if (parent) parent.add(o); return o;
+}
+
+/* ----- 발사장 (고도가 오르면 아래로 멀어진다) ----- */
+var ground = new THREE.Group(); scene.add(ground);
+(function () {
+    var sea = mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.25, metalness: 0.3 }), 0, -6, 0, ground);
+    sea.rotation.x = -Math.PI / 2; sea.castShadow = false;
+    var land = mesh(new THREE.CylinderGeometry(340, 380, 6, 48), mat(0x5d7a45, 1), -60, -3.2, -40, ground);
+    land.receiveShadow = true;
+    var pad = mesh(new THREE.CylinderGeometry(34, 36, 1.2, 40), window.SVLReal ? SVLReal.concrete({ tint: 0xb9bcc0, repeat: [4, 4] }) : mat(0xb9bcc0), 0, -0.6, 0, ground);
+    pad.receiveShadow = true;
+    mesh(new THREE.BoxGeometry(12, 0.4, 40), mat(0x33363b), 0, 0.02, 0, ground);
+    for (var i = 0; i < 14; i++) {
+        var a = i * 1.7, rr = 150 + (i % 4) * 45;
+        var hill = mesh(new THREE.ConeGeometry(rnd(30, 60), rnd(14, 34), 7), mat(0x48693a, 1), Math.cos(a) * rr - 80, 4, -Math.abs(Math.sin(a) * rr) - 90, ground);
+        hill.castShadow = false;
+    }
+    mesh(new THREE.BoxGeometry(34, 14, 18), mat(0xe8ebef), -110, 7, -60, ground);
+    mesh(new THREE.BoxGeometry(35, 2, 19), mat(0x1d4ed8), -110, 15, -60, ground);
+    [[-40, 40], [44, -34]].forEach(function (p) {
+        mesh(new THREE.CylinderGeometry(6, 6, 9, 20), mat(0xf1f3f5, 0.3), p[0], 4.5, p[1], ground);
+        mesh(new THREE.SphereGeometry(6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf1f3f5, 0.3), p[0], 9, p[1], ground);
+    });
+})();
+/* 발사탑 */
+var tower = new THREE.Group(); tower.position.set(-9.5, 0, 0); ground.add(tower);
+(function () {
+    var m = mat(0xb8432f, 0.5);
+    [[-2, -2], [2, -2], [-2, 2], [2, 2]].forEach(function (p) { mesh(new THREE.BoxGeometry(0.6, 70, 0.6), m, p[0], 35, p[1], tower); });
+    for (var y = 5; y <= 70; y += 7) {
+        mesh(new THREE.BoxGeometry(4.6, 0.35, 0.35), m, 0, y, -2, tower); mesh(new THREE.BoxGeometry(4.6, 0.35, 0.35), m, 0, y, 2, tower);
+        mesh(new THREE.BoxGeometry(0.35, 0.35, 4.6), m, -2, y, 0, tower); mesh(new THREE.BoxGeometry(0.35, 0.35, 4.6), m, 2, y, 0, tower);
+        var br = mesh(new THREE.BoxGeometry(0.25, 8, 0.25), m, 0, y - 3.5, 2, tower); br.rotation.z = (y / 7) % 2 < 1 ? 0.62 : -0.62;
+    }
+    mesh(new THREE.CylinderGeometry(0.15, 0.15, 16, 8), metal('steel'), 0, 78, 0, tower);
+})();
+/* 바람 자루 */
+var sockPole = new THREE.Group(); sockPole.position.set(24, 0, 14); ground.add(sockPole);
+mesh(new THREE.CylinderGeometry(0.25, 0.25, 14, 8), metal('steel'), 0, 7, 0, sockPole);
+var sock = new THREE.Group(); sock.position.y = 14; sockPole.add(sock);
+(function () {
+    var c = mesh(new THREE.CylinderGeometry(0.5, 1.3, 6, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xff7a18, side: THREE.DoubleSide }), 3, 0, 0, sock);
+    c.rotation.z = Math.PI / 2;
+})();
+
+/* 구름 · 별 · 지구 */
+function softTex(inner, outer) {
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    r.addColorStop(0, inner); r.addColorStop(1, outer); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+}
+var puffTex = softTex('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+var clouds = new THREE.Group(); scene.add(clouds);
+var cloudMat = new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0.8, depthWrite: false });
+for (var ci = 0; ci < 130; ci++) {
+    var s = new THREE.Sprite(cloudMat);
+    s.position.set(rnd(-900, 900), rnd(260, 420), rnd(-800, 250));
+    s.scale.set(rnd(90, 230), rnd(40, 80), 1); clouds.add(s);
+}
+var starGeo = new THREE.BufferGeometry(), starPos = [];
+for (var si = 0; si < 1500; si++) {
+    var v = new THREE.Vector3(rnd(-1, 1), rnd(-0.3, 1), rnd(-1, 1)).normalize().multiplyScalar(20000);
+    starPos.push(v.x, v.y, v.z);
+}
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }));
+scene.add(stars);
+function earthTexture() {
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    var g = c.getContext('2d'); g.fillStyle = '#1c5c99'; g.fillRect(0, 0, 1024, 512);
+    var i;
+    for (i = 0; i < 260; i++) {
+        g.fillStyle = i % 3 ? 'rgba(72,128,70,.8)' : 'rgba(176,150,100,.8)';
+        g.beginPath(); g.ellipse(rnd(0, 1024), rnd(60, 450), rnd(8, 48), rnd(6, 28), rnd(0, 3), 0, 7); g.fill();
+    }
+    for (i = 0; i < 520; i++) {
+        g.fillStyle = 'rgba(255,255,255,' + rnd(0.12, 0.45) + ')';
+        g.beginPath(); g.ellipse(rnd(0, 1024), rnd(0, 512), rnd(10, 46), rnd(3, 11), rnd(-0.4, 0.4), 0, 7); g.fill();
+    }
+    return new THREE.CanvasTexture(c);
+}
+var earth = new THREE.Group(); scene.add(earth); earth.visible = false;
+var earthBall = new THREE.Mesh(new THREE.SphereGeometry(5000, 96, 64), new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.9, fog: false }));
+earth.add(earthBall);
+earth.add(new THREE.Mesh(new THREE.SphereGeometry(5070, 96, 64), new THREE.MeshBasicMaterial({ color: 0x6fc3ff, transparent: true, opacity: 0.22, side: THREE.BackSide, fog: false })));
+
+/* 비 */
+var rainGeo = new THREE.BufferGeometry(), rainPos = new Float32Array(1200 * 6);
+for (var ri = 0; ri < 1200; ri++) {
+    var rx = rnd(-200, 200), ry = rnd(0, 180), rz = rnd(-200, 200);
+    rainPos.set([rx, ry, rz, rx, ry + 2.6, rz], ri * 6);
+}
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+var rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xcfe4ff, transparent: true, opacity: 0.55 }));
+scene.add(rain); rain.visible = false;
+
+/* 착륙 바지선 */
+var barge = new THREE.Group(); scene.add(barge); barge.visible = false;
+(function () {
+    var sea = mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshStandardMaterial({ color: 0x1a557d, roughness: 0.2, metalness: 0.35 }), 0, -5, 0, barge);
+    sea.rotation.x = -Math.PI / 2; sea.castShadow = false;
+    var deck = mesh(new THREE.BoxGeometry(60, 4, 36), mat(0x3b4048, 0.8), 0, -2, 0, barge); deck.receiveShadow = true;
+    var ring = mesh(new THREE.RingGeometry(10, 11.4, 48), new THREE.MeshBasicMaterial({ color: 0xffd60a, side: THREE.DoubleSide }), 0, 0.05, 0, barge);
+    ring.rotation.x = -Math.PI / 2;
+    mesh(new THREE.BoxGeometry(8, 0.1, 1.2), mat(0xffffff), 0, 0.06, 0, barge);
+    mesh(new THREE.BoxGeometry(1.2, 0.1, 8), mat(0xffffff), 0, 0.07, 0, barge);
+})();
+
+/* ---------------- 로켓 조립 ---------------- */
+var rocket = new THREE.Group(); scene.add(rocket);
+var parts = {};
+var BOOST_COLOR = 0xf4f5f7;
+function buildRocket() {
+    while (rocket.children.length) rocket.remove(rocket.children[0]);
+    var b = P.build(design);
+    var R = design.fuel === 'hydrogen' ? 2.6 : 2.0;
+    var h1 = 14 + 34 * Math.sqrt(b.m1p / 450);
+    var h2 = b.m2p > 0 ? 6 + 12 * Math.sqrt(b.m2p / 130) : 0;
+    var white = mat(BOOST_COLOR, 0.35), black = mat(0x202329, 0.5), steel = metal('steel', { roughness: 0.35 });
+    var s1 = new THREE.Group(), s2 = new THREE.Group(), top = new THREE.Group();
+    rocket.add(s1, s2, top);
+    var tankColor = design.fuel === 'hydrogen' ? mat(0xe8853a, 0.7) : design.fuel === 'solid' ? mat(0xd9dde2, 0.45) : white;
+    mesh(new THREE.CylinderGeometry(R, R, h1, 36), tankColor, 0, 2.6 + h1 / 2, 0, s1);
+    mesh(new THREE.CylinderGeometry(R * 1.01, R * 1.01, 1.4, 36), black, 0, 2.6 + h1 - 0.7, 0, s1);
+    mesh(new THREE.CylinderGeometry(R * 1.012, R * 1.012, 0.5, 36), mat(0x1d4ed8), 0, 2.6 + h1 * 0.55, 0, s1);
+    mesh(new THREE.CylinderGeometry(R * 1.02, R * 1.02, 1.6, 36), black, 0, 3.4, 0, s1);
+    var nozzles = [];
+    var spots = [[0, 0]];
+    var ring = b.n - (b.n % 2 === 1 ? 1 : 0);
+    if (b.n % 2 === 0) spots = [];
+    for (var i = 0; i < ring; i++) { var a = i / ring * Math.PI * 2; spots.push([Math.cos(a) * R * 0.66, Math.sin(a) * R * 0.66]); }
+    var nr = b.n > 5 ? 0.42 : b.n > 2 ? 0.55 : 0.8;
+    spots.forEach(function (p) {
+        mesh(new THREE.CylinderGeometry(nr * 0.55, nr, 1.8, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.9, roughness: 0.35, side: THREE.DoubleSide }), p[0], 1.7, p[1], s1);
+        nozzles.push(new THREE.Vector3(p[0], 0.8, p[1]));
+    });
+    if (design.fins !== 'none') {
+        var fs = design.fins === 'large' ? 1.8 : 1;
+        for (i = 0; i < 4; i++) {
+            var sh = new THREE.Shape();
+            sh.moveTo(0, 0); sh.lineTo(2.4 * fs, -0.6); sh.lineTo(2.4 * fs, 1.2 * fs); sh.lineTo(0, 4.4 * fs); sh.closePath();
+            var fin = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: false }), mat(0x1d4ed8, 0.4), 0, 3, 0, s1);
+            var fa = i * Math.PI / 2 + Math.PI / 4;
+            fin.position.set(Math.cos(fa) * R, 3, -Math.sin(fa) * R); fin.rotation.y = fa;
+        }
+    }
+    var grids = [], legs = [];
+    for (i = 0; i < 4; i++) {
+        var ga = i * Math.PI / 2;
+        if (design.gridfins) {
+            var g = new THREE.Group(); g.position.set(Math.cos(ga) * (R + 0.9), 2.6 + h1 - 2, -Math.sin(ga) * (R + 0.9)); g.rotation.y = ga; s1.add(g);
+            for (var k = -1; k <= 1; k++) {
+                mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), steel, 0, 0, k * 0.55, g);
+                mesh(new THREE.BoxGeometry(0.12, 0.12, 1.3), steel, k * 0.8, 0, 0, g);
+            }
+            grids.push(g);
+        }
+        if (design.legs) {
+            var la = ga + Math.PI / 4;
+            var lg = new THREE.Group(); lg.position.set(Math.cos(la) * R, 2.8, -Math.sin(la) * R); lg.rotation.y = la; s1.add(lg);
+            var arm = new THREE.Group(); lg.add(arm);
+            mesh(new THREE.BoxGeometry(0.5, 4.2, 0.9), black, 0.3, 2.1, 0, arm);
+            mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.3, 14), steel, 0.3, 4.2, 0, arm);
+            legs.push(arm);
+        }
+    }
+    var y = 2.6 + h1;
+    var R2 = R * 0.96, joint = y;
+    if (h2) {
+        mesh(new THREE.CylinderGeometry(R2, R, 2, 36), black, 0, y + 1, 0, s1);
+        mesh(new THREE.CylinderGeometry(0.4, 1.1, 2, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x55585e, metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide }), 0, y + 1, 0, s2);
+        mesh(new THREE.CylinderGeometry(R2, R2, h2, 36), white, 0, y + 2 + h2 / 2, 0, s2);
+        mesh(new THREE.CylinderGeometry(R2 * 1.012, R2 * 1.012, 0.4, 36), mat(0xd4380d), 0, y + 2 + h2 * 0.6, 0, s2);
+        y += 2 + h2;
+    }
+    /* 위성 + 페어링(반쪽 2개) */
+    var sat = new THREE.Group(); sat.position.y = y + 2.4; top.add(sat);
+    var sz = 0.8 + Math.cbrt(design.payload) * 0.35;
+    mesh(new THREE.BoxGeometry(sz, sz * 1.2, sz), metal('gold', { roughness: 0.4 }), 0, 0, 0, sat);
+    var wings = [];
+    [-1, 1].forEach(function (d) {
+        var w = new THREE.Group(); w.position.x = d * sz / 2; sat.add(w);
+        mesh(new THREE.BoxGeometry(4, sz * 0.8, 0.08), mat(0x16317a, 0.25), d * 2.1, 0, 0, w);
+        w.scale.x = 0.05; wings.push(w);
+    });
+    sat.visible = false;
+    var halves = [];
+    var pts = [], nh = design.nose === 'sharp' ? 8 : design.nose === 'round' ? 5.5 : 1.2;
+    pts.push(new THREE.Vector2(R2, 0), new THREE.Vector2(R2 * 1.08, 1), new THREE.Vector2(R2 * 1.08, 4.4));
+    for (i = 1; i <= 12; i++) {
+        var u = i / 12;
+        var rr = design.nose === 'sharp' ? R2 * 1.08 * (1 - Math.pow(u, 1.25)) : design.nose === 'round' ? R2 * 1.08 * Math.sqrt(Math.max(0, 1 - u * u)) : R2 * 1.08 * (1 - 0.12 * u);
+        pts.push(new THREE.Vector2(rr, 4.4 + nh * u));
+    }
+    if (design.nose === 'flat') pts.push(new THREE.Vector2(0, 4.4 + nh));
+    [0, Math.PI].forEach(function (st) {
+        var half = new THREE.Group(); half.position.y = y; top.add(half);
+        mesh(new THREE.LatheGeometry(pts, 24, st, Math.PI), new THREE.MeshStandardMaterial({ color: BOOST_COLOR, roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0, half);
+        halves.push(half);
+    });
+    parts = { s1: s1, s2: s2, top: top, sat: sat, wings: wings, halves: halves, nozzles: nozzles, legs: legs, grids: grids, R: R, h1: h1, h2: h2, joint: joint, height: y + 4.4 + nh };
+    setLegs(0);
+}
+function setLegs(u) { parts.legs.forEach(function (a) { a.rotation.z = -u * 2.35; }); }
+
+/* 낙하산 캡슐 */
+var chute = new THREE.Group(); scene.add(chute); chute.visible = false;
+(function () {
+    mesh(new THREE.CylinderGeometry(1.2, 2.6, 3, 24), mat(0xdfe3e8, 0.4), 0, 0, 0, chute);
+    var canopy = mesh(new THREE.SphereGeometry(9, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), new THREE.MeshStandardMaterial({ color: 0xff5a1f, side: THREE.DoubleSide }), 0, 8, 0, chute);
+    canopy.scale.y = 0.75;
+    var lg = new THREE.BufferGeometry(), p = [];
+    for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2; p.push(0, 1.5, 0, Math.cos(a) * 8.6, 9.8, Math.sin(a) * 8.6); }
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    chute.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x444444 })));
+})();
+
+/* ---------------- 입자(불꽃·연기·폭발) ---------------- */
+var fireTex = softTex('rgba(255,255,230,1)', 'rgba(255,120,0,0)');
+var particles = [], pool = [];
+function spawn(tex, color, add, pos, vel, life, s0, s1, op, grav) {
+    var sp = pool.pop();
+    if (!sp) sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    var m = sp.material;
+    m.map = tex; m.color.set(color); m.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; m.needsUpdate = true;
+    sp.position.copy(pos); scene.add(sp);
+    particles.push({ sp: sp, v: vel.clone(), t: 0, life: life, s0: s0, s1: s1, op: op, grav: grav || 0 });
+}
+function stepParticles(dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+        var p = particles[i]; p.t += dt;
+        if (p.t >= p.life || particles.length > 900 && i < particles.length - 900) { scene.remove(p.sp); pool.push(p.sp); particles.splice(i, 1); continue; }
+        var u = p.t / p.life;
+        p.v.y -= p.grav * dt;
+        p.sp.position.addScaledVector(p.v, dt);
+        if (world.h < 3 && p.sp.position.y < 0.5 && ground.visible) { p.sp.position.y = 0.5; p.v.y = Math.abs(p.v.y) * 0.1; p.v.x *= 1.04; p.v.z *= 1.04; }
+        var sc2 = lerp(p.s0, p.s1, u); p.sp.scale.set(sc2, sc2, 1);
+        p.sp.material.opacity = p.op * (1 - u);
+    }
+}
+var debris = [];
+function flyPart(obj, vel, spin) {
+    scene.attach(obj);
+    debris.push({ o: obj, v: vel, w: spin });
+}
+function stepDebris(dt) {
+    debris.forEach(function (d) {
+        d.v.y -= 9.8 * dt * 2;
+        d.o.position.addScaledVector(d.v, dt);
+        d.o.rotation.x += d.w.x * dt; d.o.rotation.y += d.w.y * dt; d.o.rotation.z += d.w.z * dt;
+        if (world.h < 3 && d.o.position.y < -2 && ground.visible) { d.v.set(0, 0, 0); d.w.set(0, 0, 0); d.o.position.y = -2; }
+    });
+}
+function clearFx() {
+    particles.forEach(function (p) { scene.remove(p.sp); pool.push(p.sp); }); particles = [];
+    debris.forEach(function (d) { scene.remove(d.o); }); debris = [];
+    if (bolt) { scene.remove(bolt); bolt = null; }
+}
+var shake = 0, bolt = null;
+var boomLight = new THREE.PointLight(0xff9a3c, 0, 600); scene.add(boomLight);
+var engineLight = new THREE.PointLight(0xffa040, 0, 180); scene.add(engineLight);
+function flash(color, a) {
+    var f = $('flash'); f.style.transition = 'none'; f.style.background = color; f.style.opacity = a;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { f.style.transition = 'opacity .8s'; f.style.opacity = 0; }); });
+}
+function explode(center, size) {
+    var i, v;
+    for (i = 0; i < 130; i++) {
+        v = new THREE.Vector3(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(6, 45) * size);
+        spawn(fireTex, i % 3 ? 0xff8a1e : 0xfff0b0, true, center, v, rnd(0.6, 2.2), 6 * size, rnd(16, 30) * size, 1, 4);
+    }
+    for (i = 0; i < 70; i++) {
+        v = new THREE.Vector3(rnd(-1, 1), rnd(-0.2, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(4, 20) * size);
+        spawn(puffTex, 0x2b2b2e, false, center, v, rnd(2.5, 5), 8 * size, rnd(24, 44) * size, 0.85, -1);
+    }
+    boomLight.position.copy(center); boomLight.intensity = 8; shake = 1.6; flash('#ffb35c', 0.65);
+    Sound.boom();
+}
+function breakRocket(power) {
+    [parts.s1, parts.s2, parts.top].forEach(function (g) {
+        g.children.slice().forEach(function (c) {
+            flyPart(c, new THREE.Vector3(rnd(-1, 1), rnd(-0.3, 1), rnd(-1, 1)).multiplyScalar(power), new THREE.Vector3(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)));
+        });
+    });
+}
+
+/* ---------------- 소리 ---------------- */
+var Sound = (function () {
+    var ctx, rumble, gain, on = true;
+    function init() {
+        if (ctx) return;
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ctx = new AC();
+        var buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0), last = 0;
+        for (var i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+        rumble = ctx.createBufferSource(); rumble.buffer = buf; rumble.loop = true;
+        var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+        gain = ctx.createGain(); gain.gain.value = 0;
+        rumble.connect(lp); lp.connect(gain); gain.connect(ctx.destination); rumble.start();
+    }
+    function tone(f, dur, vol, delay, type) {
+        if (!ctx || !on) return;
+        var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + (delay || 0);
+        o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur);
+    }
+    return {
+        init: function () { init(); if (ctx && ctx.state === 'suspended') ctx.resume(); },
+        engine: function (v) { if (gain) gain.gain.setTargetAtTime(on ? v : 0, ctx.currentTime, 0.12); },
+        beep: function (f) { tone(f, 0.18, 0.15); },
+        boom: function () { tone(70, 1.4, 0.8, 0, 'sawtooth'); tone(45, 2, 0.9, 0.05, 'triangle'); },
+        thunder: function () { tone(1800, 0.12, 0.4, 0, 'square'); tone(55, 1.8, 0.9, 0.1, 'sawtooth'); },
+        clunk: function () { tone(180, 0.25, 0.35, 0, 'square'); },
+        fanfare: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.45, 0.18, i * 0.18, 'triangle'); }); },
+        toggle: function () { on = !on; if (!on) this.engine(0); return on; }
+    };
+})();
+
+/* ---------------- 하늘·환경 ---------------- */
+var world = { h: 0, x: 0 };
+var SKY_STOPS = [[0, 0x9fd0f5], [8000, 0x5ea4e8], [25000, 0x23569e], [55000, 0x0a1838], [100000, 0x02040c]];
+var cA = new THREE.Color(), cB = new THREE.Color();
+function skyColor(h) {
+    var night = document.body.classList.contains('dark-mode');
+    var i = 0; while (i < SKY_STOPS.length - 2 && h > SKY_STOPS[i + 1][0]) i++;
+    cA.set(SKY_STOPS[i][1]); cB.set(SKY_STOPS[i + 1][1]);
+    cA.lerp(cB, clamp((h - SKY_STOPS[i][0]) / (SKY_STOPS[i + 1][0] - SKY_STOPS[i][0]), 0, 1));
+    var bad = wxKey === 'storm' || wxKey === 'typhoon' || (wx.storm);
+    if (bad && h < 12000) cA.lerp(cB.set(0x4a5463), 0.85 * (1 - h / 12000));
+    if (night && h < 30000) cA.lerp(cB.set(0x0b1530), 0.7 * (1 - h / 30000));
+    return cA;
+}
+function setEnvironment(h, x, mode) {
+    world.h = h; world.x = x;
+    var c = skyColor(h);
+    scene.background.copy(c); scene.fog.color.copy(c);
+    scene.fog.near = 700 + h; scene.fog.far = 5000 + h * 6;
+    ground.visible = mode !== 'sea' && h < 9000;
+    ground.position.set(-Math.min(x, 3000), -h, 0);
+    barge.visible = mode === 'sea' && h < 9000;
+    barge.position.set(0, -h, 0);
+    clouds.visible = h < 3000 || mode === 'sea' && h < 9000;
+    clouds.position.y = mode === 'sea' ? 1200 - h : -h;
+    var badWx = wx.storm || wx.wind > 20;
+    cloudMat.color.set(badWx ? 0x5b6472 : 0xffffff);
+    cloudMat.opacity = badWx ? 0.95 : 0.7;
+    stars.material.opacity = clamp((h - 25000) / 40000, 0, 1);
+    earth.visible = h >= 9000;
+    if (earth.visible) {
+        var u = clamp((h - 9000) / 190000, 0, 1);
+        earth.position.y = -5000 - 50 - 140 * Math.sqrt(u);
+        earth.rotation.z = -0.35 - x / 6371000 * 6;
+        earth.rotation.x = 0.3;
+    }
+    rain.visible = (wx.storm || wxKey === 'typhoon') && h < 2500;
+    hemi.intensity = badWx && h < 9000 ? 0.55 : 0.75;
+    sun.intensity = badWx && h < 9000 ? 0.45 : 1.0;
+}
+function stepWeather(dt) {
+    var a = rainGeo.attributes.position.array, sl = wx.wind * 0.6 * dt;
+    if (rain.visible) {
+        for (var i = 0; i < a.length; i += 6) {
+            var dy = 90 * dt; a[i + 1] -= dy; a[i + 4] -= dy; a[i] += sl; a[i + 3] += sl;
+            if (a[i + 1] < 0) { a[i + 1] += 180; a[i + 4] += 180; }
+            if (a[i] > 200) { a[i] -= 400; a[i + 3] -= 400; }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+    }
+    var lift = clamp(wx.wind / 18, 0.08, 1);
+    sock.rotation.z = -(1 - lift) * 1.35 + Math.sin(performance.now() / 130) * 0.02 * wx.wind / 6;
+    clouds.children.forEach(function (s) { s.position.x += (1 + wx.wind * 0.6) * dt; if (s.position.x > 900) s.position.x -= 1800; });
+}
+
+/* ---------------- 카메라 ---------------- */
+var viewMode = 'pad', focusY = 30;
+function homeCamera() {
+    var H = viewMode === 'sea' ? parts.h1 + 4 : parts.height || 40;
+    var vf = camera.fov * Math.PI / 180;
+    var d = clamp(H * 1.5 / (2 * Math.tan(vf / 2)) * Math.max(1, 1.1 / camera.aspect), 70, 420);
+    focusY = H * 0.55;
+    controls.target.set(0, focusY, 0);
+    camera.position.set(d * 0.42, focusY + d * 0.12, d * 0.9);
+}
+
+/* ---------------- 비행 재생 ---------------- */
+var flight = null;   // { sim, phase, t, i, ei, state, timer }
+var userSpeed = 1;
+var idle = true;
+
+function sampleAt(list, t) {
+    var lo = 0, hi = list.length - 1;
+    if (t >= list[hi].t) return list[hi];
+    while (lo < hi - 1) { var m = (lo + hi) >> 1; if (list[m].t <= t) lo = m; else hi = m; }
+    var a = list[lo], b = list[hi], u = (t - a.t) / Math.max(1e-6, b.t - a.t), o = {};
+    for (var k in a) o[k] = typeof a[k] === 'number' ? lerp(a[k], b[k], u) : a[k];
+    return o;
+}
+function timeWarp(t, events) {
+    var near = 99;
+    events.forEach(function (e) { var d = e.t - t; if (d > -2 && Math.abs(d) < Math.abs(near)) near = d; });
+    if (t < 9) return 1.2;
+    if (Math.abs(near) < 2.5) return 1.3;
+    if (Math.abs(near) < 8) return 4;
+    return 14;
+}
+function badge(text, cls) {
+    var b = $('event-badge');
+    b.textContent = text; b.className = 'result-badge show' + (cls ? ' ' + cls : '');
+    clearTimeout(badge._t); badge._t = setTimeout(function () { b.className = 'result-badge'; }, 2600);
+}
+
+function launch() {
+    if (flight && flight.state !== 'done') return;
+    Sound.init();
+    resetScene();
+    var sim = P.simulate(design, wx);
+    var rec = {
+        d: Object.assign({}, design), wx: wxKey, hypo: $('hypo').value.trim(), reason: '',
+        ok: sim.result.ok, cause: sim.result.cause, land: sim.result.booster ? sim.result.booster.cause : '',
+        alt: sim.result.maxAlt, v: sim.result.maxV
+    };
+    flight = { sim: sim, rec: rec, phase: 'count', t: 0, ei: 0, state: 'run', timer: 4.2, count: 4 };
+    idle = false;
+    showPanel(null);
+    $('guide-tooltip').style.opacity = 0;
+}
+
+function resetScene() {
+    clearFx(); buildRocket();
+    rocket.position.set(0, 0, 0); rocket.rotation.set(0, 0, 0); rocket.visible = true;
+    chute.visible = false; viewMode = 'pad'; shake = 0;
+    setEnvironment(0, 0, 'pad'); Sound.engine(0);
+    $('countdown').textContent = ''; $('event-badge').className = 'result-badge';
+    flight = null; idle = true;
+    updateHud(0, 0, 0, null);
+    homeCamera();
+}
+
+function updateHud(t, h, v, fuel) {
+    $('val-time').textContent = fmt(t) + ' s';
+    $('val-alt').textContent = fmtAlt(h);
+    $('val-speed').textContent = fmt(v) + ' m/s';
+    $('val-fuel').textContent = fuel == null ? '–' : fmt(fuel) + ' t';
+}
+
+function nozzleWorld(p) { return rocket.localToWorld(p.clone()); }
+function exhaust(list, baseY, thr, h, power) {
+    if (thr <= 0) return;
+    var dir = new THREE.Vector3(0, -1, 0).applyQuaternion(rocket.quaternion);
+    var vac = clamp(h / 70000, 0, 1);
+    var col = design.fuel === 'hydrogen' ? 0x8ec9ff : design.fuel === 'methane' ? 0xc58cff : 0xff8c2a;
+    var each = list.length > 5 ? 1 : 2;
+    list.forEach(function (n) {
+        var p = nozzleWorld(new THREE.Vector3(n.x, baseY, n.z));
+        for (var i = 0; i < each; i++) {
+            var v = dir.clone().multiplyScalar(rnd(40, 70));
+            v.x += rnd(-3, 3) * (1 + vac * 5); v.z += rnd(-3, 3) * (1 + vac * 5);
+            spawn(fireTex, i ? col : 0xfff2c0, true, p, v, rnd(0.16, 0.34) * (1 + vac), 2.2 * thr * power, (5 + vac * 16) * power, 0.95, 0);
+        }
+    });
+    var base = nozzleWorld(new THREE.Vector3(0, baseY, 0));
+    engineLight.position.copy(base); engineLight.intensity = 2.5 * thr;
+    if (h < 25000) {
+        var smokeV = dir.clone().multiplyScalar(rnd(25, 45));
+        smokeV.x += rnd(-7, 7); smokeV.z += rnd(-7, 7);
+        var col2 = design.fuel === 'hydrogen' ? 0xffffff : design.fuel === 'solid' ? 0xd8d2c8 : 0xbfbfc4;
+        spawn(puffTex, col2, false, base.clone().addScaledVector(dir, 8), smokeV, rnd(1.6, 3.2), 4, rnd(16, 28), design.fuel === 'hydrogen' ? 0.25 : 0.55, -1);
+        if (h < 60) for (var k = 0; k < 2; k++) {
+            var a = rnd(0, 6.28);
+            spawn(puffTex, 0xe4e4e4, false, new THREE.Vector3(Math.cos(a) * 4, 1 - h, Math.sin(a) * 4), new THREE.Vector3(Math.cos(a) * rnd(14, 34), rnd(0, 6), Math.sin(a) * rnd(14, 34)), rnd(2, 4), 6, rnd(20, 36), 0.7, -1);
+        }
+    }
+}
+
+/* 비행 중 사건 */
+function onEvent(e) {
+    var F = flight, center = rocket.localToWorld(new THREE.Vector3(0, parts.height * 0.45, 0));
+    switch (e.type) {
+    case 'ignite': badge(T('🔥 엔진 점화')); break;
+    case 'sep':
+        badge(T('🧩 1단 분리')); Sound.clunk(); F.sepTime = 0;
+        flyPart(parts.s1, new THREE.Vector3(1.5, 2, 0.5), new THREE.Vector3(0, 0, 0.25));
+        break;
+    case 'ignite2': badge(T('🔥 2단 엔진 점화')); break;
+    case 'fairing':
+        badge(T('🛰️ 덮개(페어링) 분리')); Sound.clunk(); parts.sat.visible = true;
+        parts.halves.forEach(function (h, i) { flyPart(h, new THREE.Vector3(i ? -8 : 8, 6, i ? -4 : 4), new THREE.Vector3(0, 0, i ? 1.2 : -1.2)); });
+        break;
+    case 'meco': badge(T('⛽ 연료를 모두 사용했어요')); break;
+    case 'seco': badge(T('⛽ 연료를 모두 사용했어요')); break;
+    case 'orbit':
+        badge(T('🌍 궤도 진입'), 'good'); Sound.fanfare(); parts.sat.visible = true;
+        parts.halves.forEach(function (h, i) { if (h.parent === parts.top) flyPart(h, new THREE.Vector3(i ? -8 : 8, 6, 0), new THREE.Vector3(0, 0, i ? 1 : -1)); });
+        F.deploy = 0; finishPhase(6); break;
+    case 'abort':
+        badge(T('🛑 이륙하지 못하고 발사 중단'), 'bad'); Sound.engine(0); finishPhase(3.5); break;
+    case 'tower':
+        badge(T('💥 발사탑 충돌'), 'bad'); explode(new THREE.Vector3(-6, 30, 0), 1.3); breakRocket(16); finishPhase(4.5); break;
+    case 'lightning': {
+        badge(T('⚡ 번개에 맞았어요'), 'bad');
+        var pts = [], top = center.clone(); top.y += parts.height * 0.55;
+        var p = top.clone().add(new THREE.Vector3(rnd(-60, 60), 320, rnd(-30, 30)));
+        for (var i = 0; i <= 14; i++) pts.push(p.clone().lerp(top, i / 14).add(new THREE.Vector3(i && i < 14 ? rnd(-9, 9) : 0, 0, i && i < 14 ? rnd(-6, 6) : 0)));
+        bolt = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 60, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, fog: false }));
+        scene.add(bolt); flash('#ffffff', 0.95); Sound.thunder();
+        F.pending = { t: 0.55, fn: function () { scene.remove(bolt); bolt = null; explode(center, 1.2); breakRocket(20); finishPhase(4.5); } };
+        break; }
+    case 'explode': {
+        badge(T('🔥 고체 연료통 이음매에서 불꽃이 새어 나와요'), 'bad');
+        F.leak = 1.6;
+        F.pending = { t: 1.6, fn: function () { F.leak = 0; explode(center, 1.5); breakRocket(24); badge(T('💥 공중 폭발'), 'bad'); finishPhase(4.5); } };
+        break; }
+    case 'breakup':
+        badge(T('💥 기체가 부러졌어요'), 'bad');
+        for (var k = 0; k < 40; k++) spawn(puffTex, 0xffffff, false, center, new THREE.Vector3(rnd(-25, 25), rnd(-20, 20), rnd(-25, 25)), rnd(1, 2.2), 6, 30, 0.8, 0);
+        explode(center, 0.9); breakRocket(20); finishPhase(4.5); break;
+    case 'burnup':
+        badge(T('☄️ 대기권으로 다시 떨어지며 타 버렸어요'), 'bad');
+        F.plasma = 2.4;
+        F.pending = { t: 2.4, fn: function () { F.plasma = 0; explode(center, 0.9); breakRocket(14); finishPhase(4); } };
+        break;
+    case 'crash':
+        badge(T('💥 추락'), 'bad'); explode(new THREE.Vector3(0, 4, 0), 1.6); breakRocket(24); finishPhase(4.5); break;
+    case 'parachute':
+        badge(T('🪂 캡슐 분리, 낙하산 펼침'), 'good'); Sound.fanfare();
+        rocket.visible = false; chute.visible = true; chute.position.set(0, parts.height * 0.6, 0); F.chute = true; finishPhase(5.5); break;
+    }
+}
+function finishPhase(sec) { flight.phase = 'after'; flight.timer = sec; Sound.engine(0); }
+
+/* 1단 귀환 */
+function startBooster() {
+    var F = flight;
+    clearFx(); buildRocket();
+    scene.remove(rocket);
+    parts.s2.visible = false; parts.top.visible = false;
+    scene.add(rocket);
+    rocket.position.set(0, 0, 0); rocket.rotation.set(0, 0, 0); rocket.visible = true;
+    viewMode = 'sea'; F.phase = 'land'; F.ei = 0;
+    var ev = F.sim.booster.events, sm = F.sim.booster.samples;
+    F.t = sm[0].t; idle = false;
+    setEnvironment(sm[0].h, 0, 'sea');
+    homeCamera();
+    badge(T('↩️ 1단 로켓이 돌아옵니다'));
+}
+function onLandEvent(e) {
+    var F = flight, center = new THREE.Vector3(0, parts.h1 * 0.5, 0);
+    switch (e.type) {
+    case 'sep': break;
+    case 'landburn': badge(T('🔥 착륙 연소 시작')); break;
+    case 'fuelout': badge(T('⛽ 1단 연료가 바닥났어요'), 'bad'); break;
+    case 'touchdown': badge(T('✅ 바지선 착륙 성공'), 'good'); setLegs(1); Sound.fanfare(); finishPhase(4.5); break;
+    case 'tipover': badge(T('⚠️ 착륙 다리가 없어 쓰러집니다'), 'bad'); F.tip = 0; finishPhase(5); break;
+    case 'crash': badge(T('💥 착륙 실패: 너무 빠르게 부딪혔어요'), 'bad'); explode(new THREE.Vector3(0, 4, 0), 1.4); breakRocket(22); finishPhase(4.5); break;
+    case 'breakup': badge(T('💥 자세를 잃고 부서졌어요'), 'bad'); explode(center, 1); breakRocket(18); finishPhase(4.5); break;
+    case 'burnup': badge(T('☄️ 너무 빠르게 재진입해 타 버렸어요'), 'bad'); explode(center, 1); breakRocket(14); finishPhase(4.5); break;
+    }
+}
+
+function stepFlight(dt) {
+    var F = flight; if (!F || F.state === 'done') return;
+    var sim = F.sim;
+    if (F.pending) { F.pending.t -= dt; if (F.pending.t <= 0) { var fn = F.pending.fn; F.pending = null; fn(); } }
+    if (F.leak > 0) {
+        var jp = rocket.localToWorld(new THREE.Vector3(parts.R, parts.h1 * 0.35, 0));
+        for (var i = 0; i < 4; i++) spawn(fireTex, 0xffa030, true, jp, new THREE.Vector3(rnd(25, 45), rnd(-14, 4), rnd(-5, 5)), rnd(0.2, 0.5), 2, 9, 1, 0);
+        shake = Math.max(shake, 0.4);
+    }
+    if (F.plasma > 0) {
+        for (var j = 0; j < 6; j++) spawn(fireTex, j % 2 ? 0xff5a1f : 0xffc06a, true, rocket.localToWorld(new THREE.Vector3(rnd(-3, 3), rnd(0, parts.height), rnd(-3, 3))), new THREE.Vector3(rnd(-4, 4), rnd(20, 60), rnd(-4, 4)), rnd(0.3, 0.8), 6, 16, 0.9, 0);
+        shake = Math.max(shake, 0.6); flashEdge();
+    }
+    if (F.phase === 'count') {
+        F.timer -= dt;
+        var n = Math.ceil(F.timer - 1);
+        if (n !== F.count && n >= 1) { F.count = n; $('countdown').textContent = n; Sound.beep(660); }
+        if (F.timer <= 1 && F.count !== 0) { F.count = 0; $('countdown').textContent = T('발사!'); Sound.beep(1320); }
+        if (F.timer <= 0) { $('countdown').textContent = ''; F.phase = 'fly'; }
+        return;
+    }
+    if (F.phase === 'fly') {
+        F.t += dt * timeWarp(F.t, sim.events) * userSpeed;
+        var nextE = sim.events[F.ei];
+        if (nextE && F.t >= nextE.t) F.t = nextE.t;
+        var s = sampleAt(sim.samples, F.t);
+        var weak = sim.result.cause === 'pad_weak';
+        var h = weak ? 0 : s.h;
+        var rot = -(90 - s.pitch) * Math.PI / 180;
+        rocket.rotation.z = weak ? Math.sin(F.t * 30) * 0.006 : rot;
+        rocket.position.x = 0;
+        if (sim.result.cause === 'tower') rocket.position.x = -Math.min(5.5, h / 38 * 5.5);
+        setEnvironment(h, s.x, 'pad');
+        updateHud(F.t, h, s.v, s.stage === 1 ? s.fuel1 : s.fuel2);
+        var on = s.thr > 0 && s.stage === 1 ? s.thr : 0;
+        if (on) exhaust(parts.nozzles, 0.8, on, h, 1);
+        if (s.thr > 0 && s.stage === 2 && F.sepTime != null) { exhaust([new THREE.Vector3(0, 0, 0)], parts.joint + 0.2, s.thr, h, 1.3); }
+        if (weak) exhaust(parts.nozzles, 0.8, 0.8, 0, 1);
+        var burning = weak || s.thr > 0;
+        Sound.engine(burning ? 0.55 * clamp(1 - h / 90000, 0.15, 1) : 0);
+        if (burning && h < 2000) shake = Math.max(shake, 0.25 * (1 - h / 2000));
+        if (s.q > 25000) shake = Math.max(shake, (s.q - 25000) / 40000);
+        if (nextE && F.t >= nextE.t) { F.ei++; onEvent(nextE); }
+        return;
+    }
+    if (F.phase === 'land') {
+        var bs = sim.booster.samples, be = sim.booster.events;
+        var cur = sampleAt(bs, F.t);
+        var sp = cur.h < 400 ? 1.4 : cur.h < 2500 ? 2.5 : cur.burn === 'entry' ? 4 : 12;
+        F.t += dt * sp * userSpeed;
+        var ne = be[F.ei];
+        if (ne && F.t >= ne.t) F.t = ne.t;
+        cur = sampleAt(bs, F.t);
+        setEnvironment(cur.h, 0, 'sea');
+        updateHud(F.t, cur.h, cur.v, cur.fuel);
+        rocket.rotation.z = !design.gridfins && cur.h < 45000 ? Math.sin(F.t * 0.35) * Math.min(1.4, (45000 - cur.h) / 20000) : 0;
+        if (cur.burn !== 'coast') exhaust(parts.nozzles.slice(0, cur.burn === 'entry' ? 3 : 1), 0.8, 1, Math.max(cur.h, 100), cur.h < 60 ? 0.6 : 1);
+        Sound.engine(cur.burn !== 'coast' ? 0.45 : 0.06);
+        if (cur.h < 700) setLegs(clamp((700 - cur.h) / 400, 0, 1));
+        if (ne && F.t >= ne.t) { F.ei++; onLandEvent(ne); }
+        return;
+    }
+    if (F.phase === 'after') {
+        F.timer -= dt;
+        if (F.deploy != null) {
+            F.deploy = Math.min(1, F.deploy + dt / 3);
+            parts.wings.forEach(function (w) { w.scale.x = 0.05 + 0.95 * F.deploy; });
+            parts.sat.position.y += dt * 1.1;
+        }
+        if (F.chute) { chute.position.y -= dt * 3; chute.rotation.z = Math.sin(performance.now() / 600) * 0.12; }
+        if (F.tip != null) {
+            F.tip += dt;
+            var a = Math.min(Math.PI / 2, F.tip * F.tip * 0.35);
+            rocket.rotation.z = -a;
+            if (a >= Math.PI / 2 - 0.01 && !F.tipped) { F.tipped = true; explode(new THREE.Vector3(parts.h1 * 0.6, 3, 0), 1.2); breakRocket(14); }
+        }
+        if (F.timer <= 0) {
+            if (sim.booster && viewMode !== 'sea') startBooster(); else endFlight();
+        }
+    }
+}
+var edgeT = 0;
+function flashEdge() { var now = performance.now(); if (now - edgeT > 600) { edgeT = now; flash('#ff6a1a', 0.3); } }
+
+/* ---------------- 결과·기록 ---------------- */
+var HINTS = {
+    pad_weak: '이륙 추력과 로켓의 무게를 비교해 보세요. 어느 쪽이 더 큰가요?',
+    tower: '지상 바람이 얼마나 센가요? 로켓이 탑 옆을 빨리 지나가려면 무엇이 달라져야 할까요?',
+    lightning: '발사한 날의 하늘 상태를 확인해 보세요. 이런 날 로켓을 쏘아도 될까요?',
+    cold_seal: '기온과 연료 종류를 함께 살펴보세요. 고체 연료통의 고무 이음매는 추위에 약해져요.',
+    maxq: '너무 낮은 곳에서 너무 빨라졌어요. 추력, 엔진 수, 추력 줄이기 설정을 확인해 보세요.',
+    shear: '높이 11 km의 바람 세기를 확인해 보세요. 다른 날씨에서는 어떨까요?',
+    turn_crash: '로켓을 너무 많이 기울이면 위로 오르기 전에 어떻게 될까요?',
+    fell: '속력과 고도 그래프를 보세요. 궤도에 필요한 속력에 도달했나요? 2단이 있나요?',
+    reentry: '궤도 속력(약 7,800 m/s)에 닿기 전에 무엇이 떨어졌나요? 연료, 탑재물, 남긴 연료, 기울기를 살펴보세요.',
+    m1_ok: '목표를 달성했어요. 연료를 더 적게 써도 100 km에 도달할 수 있을까요?',
+    m1_low: '최고 고도가 100 km에 못 미쳤어요. 기울이는 정도와 연료를 살펴보세요.',
+    orbit_ok: '궤도에 올랐어요. 더 무거운 위성도 올릴 수 있을까요?',
+    l_ok: '1단도 무사히 돌아왔어요. 착륙용 연료를 얼마까지 줄일 수 있을까요?',
+    l_tumble: '돌아오는 로켓의 자세를 잡아 주는 부품이 있었나요?',
+    l_heat: '돌아올 때 속력을 줄일 연료가 충분했나요?',
+    l_solid: '고체 연료는 한 번 불을 붙이면 끄고 다시 켤 수 있을까요?',
+    l_nofuel: '착륙 연소 중에 연료가 어떻게 되었나요?',
+    l_hard: '닿는 순간의 속력을 확인해 보세요. 무거운 로켓을 멈추려면 무엇이 필요할까요?',
+    l_nolegs: '바지선에 닿는 순간 로켓을 받쳐 주는 것이 있었나요?'
+};
+var CAUSE_SHORT = {
+    pad_weak: '이륙 못 함', tower: '발사탑 충돌', lightning: '낙뢰', cold_seal: '공중 폭발', maxq: '기체 파손', shear: '기체 파손',
+    turn_crash: '추락', fell: '추락', reentry: '대기권 연소', m1_ok: '100 km 성공', m1_low: '고도 부족', orbit_ok: '궤도 성공'
+};
+var LAND_SHORT = { l_ok: '착륙 성공', l_tumble: '귀환 중 파손', l_heat: '재진입 연소', l_solid: '착륙 실패', l_nofuel: '착륙 실패', l_hard: '착륙 실패', l_nolegs: '착륙 후 전도' };
+var lastRec = null;
+function endFlight() {
+    var F = flight; F.state = 'done'; Sound.engine(0);
+    var rec = F.rec;
+    records.push(rec); if (records.length > 30) records.shift();
+    lastRec = rec; saveRecords(); renderRecords(); renderResult();
+    showPanel('result-panel');
+}
+function saveRecords() { try { sessionStorage.setItem('svl_rocket_records', JSON.stringify(records)); } catch (e) {} }
+function resultName(r) {
+    var s = T(CAUSE_SHORT[r.cause] || r.cause);
+    if (r.land) s += ' / ' + T(LAND_SHORT[r.land] || r.land);
+    return s;
+}
+function spec(el, rows) {
+    el.innerHTML = '';
+    rows.forEach(function (r) {
+        var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b');
+        a.textContent = r[0]; b.textContent = r[1]; d.appendChild(a); d.appendChild(b); el.appendChild(d);
+    });
+}
+function renderResult() {
+    if (!flight || !lastRec) return;
+    var r = flight.sim.result, rec = lastRec;
+    $('r-title').textContent = rec.ok ? T('✅ 임무 성공') : T('❌ 임무 실패');
+    var rows = [
+        [T('결과 장면'), resultName(rec)],
+        [T('최고 고도'), fmtAlt(r.maxAlt)],
+        [T('가장 빠른 속력'), fmt(r.maxV) + ' m/s'],
+        [T('공기가 미는 압력의 최댓값'), fmt(r.maxQ / 1000) + ' kPa'],
+        [T('지상 바람 / 11 km 바람'), fmt(wx.wind) + ' / ' + fmt(wx.jet) + ' m/s'],
+        [T('이륙 추력 / 무게'), fmt(flight.sim.build.thrustSL) + ' / ' + fmt(flight.sim.build.lift * 9.8) + ' kN']
+    ];
+    if (r.orbit) rows.push([T('궤도 속력'), fmt(r.orbit.speed) + ' m/s'], [T('2단 남은 연료'), fmt(r.orbit.fuelLeft, 1) + ' t']);
+    if (r.booster) rows.push([T('1단이 닿은 속력'), fmt(r.booster.speed) + ' m/s'], [T('1단 남은 연료'), fmt(r.booster.fuelLeft, 1) + ' t']);
+    spec($('r-spec'), rows);
+    $('r-hypo').textContent = T('나의 예상') + ': ' + (rec.hypo || T('(적지 않았어요)'));
+    $('reason').value = rec.reason;
+    $('r-hint').hidden = true;
+    drawGraph(flight.sim.samples);
+}
+function drawGraph(sm) {
+    var c = $('r-graph'), g = c.getContext('2d'), W = c.width, H = c.height;
+    g.clearRect(0, 0, W, H);
+    var tMax = sm[sm.length - 1].t || 1, hMax = 1, vMax = 1;
+    sm.forEach(function (s) { hMax = Math.max(hMax, s.h); vMax = Math.max(vMax, s.v); });
+    [['h', hMax, '#0a84ff'], ['v', vMax, '#ff375f']].forEach(function (k) {
+        g.strokeStyle = k[2]; g.lineWidth = 4; g.beginPath();
+        sm.forEach(function (s, i) { var x = 8 + s.t / tMax * (W - 16), y = H - 26 - s[k[0]] / k[1] * (H - 56); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+        g.stroke();
+    });
+    g.font = 'bold 22px sans-serif'; g.fillStyle = '#0a84ff'; g.textAlign = 'left'; g.fillText(fmtAlt(hMax), 10, 22);
+    g.fillStyle = '#ff375f'; g.textAlign = 'right'; g.fillText(fmt(vMax) + ' m/s', W - 10, 22);
+    g.fillStyle = '#8e8e93'; g.fillText(fmt(tMax) + ' s', W - 10, H - 4);
+}
+var FIELDS = [['mission', '임무'], ['fuel', '연료'], ['fuel1', '1단 연료'], ['engines', '엔진'], ['fuel2', '2단 연료'], ['payload', '탑재물'], ['turn', '기울기'], ['reserve', '남길 연료'], ['nose', '머리 모양'], ['fins', '꼬리날개'], ['gridfins', '격자 날개'], ['legs', '착륙 다리'], ['throttleQ', '추력 줄이기']];
+var VAL = { sharp: '뾰족', round: '둥글게', flat: '평평', none: '없음', small: '작게', large: '크게' };
+function valText(k, v) {
+    if (typeof v === 'boolean') return T(v ? '있음' : '없음');
+    if (k === 'fuel') return T(FUEL_NAME[v]);
+    if (k === 'nose' || k === 'fins') return T(VAL[v]);
+    if (k === 'fuel1' || k === 'fuel2' || k === 'payload') return v + ' t';
+    if (k === 'reserve') return v + '%';
+    return String(v);
+}
+function renderRecords() {
+    var box = $('record-list'); box.innerHTML = '';
+    if (!records.length) { var e = document.createElement('div'); e.className = 'summary-box'; e.textContent = T('아직 발사 기록이 없어요.'); box.appendChild(e); return; }
+    for (var i = records.length - 1; i >= 0; i--) {
+        var r = records[i], prev = records[i - 1];
+        var card = document.createElement('div'); card.className = 'rec ' + (r.ok ? 'ok' : 'no');
+        var head = document.createElement('b'); head.textContent = '#' + (i + 1) + ' ' + resultName(r) + ' · ' + fmtAlt(r.alt); card.appendChild(head);
+        var line = document.createElement('div');
+        var changed = [];
+        if (prev) {
+            FIELDS.forEach(function (f) { if (prev.d[f[0]] !== r.d[f[0]]) changed.push(T(f[1]) + ' ' + valText(f[0], prev.d[f[0]]) + ' → ' + valText(f[0], r.d[f[0]])); });
+            if (prev.wx !== r.wx) changed.push(T('날씨') + ' ' + T(WX_NAME[prev.wx]) + ' → ' + T(WX_NAME[r.wx]));
+            line.textContent = T('바꾼 조건') + ': ' + (changed.join(', ') || T('없음'));
+        } else {
+            line.textContent = FIELDS.slice(0, 7).map(function (f) { return T(f[1]) + ' ' + valText(f[0], r.d[f[0]]); }).join(', ') + ', ' + T(WX_NAME[r.wx]);
+        }
+        card.appendChild(line);
+        if (changed.length > 1) { var w = document.createElement('div'); w.className = 'warn'; w.textContent = T('두 가지 이상 바꾸면 원인을 알기 어려워요.'); card.appendChild(w); }
+        if (r.reason) { var p = document.createElement('div'); p.textContent = '✏️ ' + r.reason; card.appendChild(p); }
+        box.appendChild(card);
+    }
+}
+function copyRecords() {
+    var head = [T('번호')].concat(FIELDS.map(function (f) { return T(f[1]); }), [T('날씨'), T('결과'), T('최고 고도'), T('나의 예상'), T('내가 찾은 원인')]);
+    var rows = records.map(function (r, i) {
+        return [i + 1].concat(FIELDS.map(function (f) { return valText(f[0], r.d[f[0]]); }), [T(WX_NAME[r.wx]), resultName(r), fmtAlt(r.alt), r.hypo, r.reason]).map(function (x) { return String(x).replace(/[\t\n]+/g, ' '); }).join('\t');
+    });
+    var text = head.join('\t') + '\n' + rows.join('\n');
+    function done() { badge(T('📋 표를 복사했어요. 스프레드시트에 붙여 넣으세요.')); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt('', text); });
+    else window.prompt('', text);
+}
+
+/* ---------------- 조립·날씨 UI ---------------- */
+var PANELS = { 'build-panel': 'tab-build', 'weather-panel': 'tab-weather', 'record-panel': 'tab-record', 'result-panel': null };
+function showPanel(id) {
+    Object.keys(PANELS).forEach(function (k) {
+        $(k).classList.toggle('show', k === id);
+        if (PANELS[k]) $(PANELS[k]).classList.toggle('active', k === id);
+    });
+}
+function busy() { return flight && flight.state !== 'done'; }
+function refreshBuild() {
+    document.querySelectorAll('.seg[data-key]').forEach(function (s) {
+        s.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', String(design[s.dataset.key]) === b.dataset.v); });
+    });
+    var f = P.FUELS[design.fuel];
+    var i1 = document.querySelector('input[data-key="fuel1"]'), i2 = document.querySelector('input[data-key="fuel2"]');
+    i1.max = f.max1; i2.max = f.max2;
+    design.fuel1 = Math.min(design.fuel1, f.max1); design.fuel2 = Math.min(design.fuel2, f.max2);
+    document.querySelectorAll('input[data-key]').forEach(function (i) {
+        if (i.type === 'checkbox') i.checked = design[i.dataset.key]; else i.value = design[i.dataset.key];
+    });
+    $('t-fuel1').textContent = design.fuel1 + ' t';
+    $('t-fuel2').textContent = design.fuel2 + ' t';
+    $('t-engines').textContent = T('{0}기', design.engines);
+    $('t-payload').textContent = design.payload + ' t';
+    $('t-turn').textContent = String(design.turn);
+    $('t-reserve').textContent = design.reserve + '%';
+    $('row-reserve').style.display = design.mission === 3 ? '' : 'none';
+    $('fuel-info').textContent = T('엔진 1기 추력 {0} kN · 연료 효율(비추력) {1}초', f.thrustSL, f.ispSL) + ' · ' + T({
+        kerosene: '값이 싸고 다루기 쉬워요.', methane: '효율이 좋고 그을음이 적어요.',
+        hydrogen: '효율이 가장 좋지만 부피가 커서 연료통이 무거워요.', solid: '힘이 세지만 한번 켜면 끌 수 없어요.'
+    }[design.fuel]);
+    var b = P.build(design);
+    $('s-mass').textContent = fmt(b.lift) + ' t';
+    $('s-weight').textContent = fmt(b.lift * 9.8) + ' kN';
+    $('s-thrust').textContent = fmt(b.thrustSL) + ' kN';
+    $('s-height').textContent = fmt(b.height) + ' m';
+}
+function change(key, val) {
+    if (busy()) return;
+    design[key] = val;
+    refreshBuild(); resetScene();
+}
+document.querySelectorAll('.seg[data-key]').forEach(function (s) {
+    s.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var k = s.dataset.key, v = k === 'mission' ? +b.dataset.v : b.dataset.v;
+        change(k, v);
+    });
+});
+document.querySelectorAll('input[data-key]').forEach(function (i) {
+    i.addEventListener('input', function () { change(i.dataset.key, i.type === 'checkbox' ? i.checked : +i.value); });
+});
+function renderWeather() {
+    $('w-temp').textContent = fmt(wx.temp) + ' ℃';
+    $('w-press').textContent = fmt(wx.pressure) + ' hPa';
+    $('w-wind').textContent = fmt(wx.wind) + ' m/s';
+    $('w-jet').textContent = fmt(wx.jet) + ' m/s';
+    $('w-sky').textContent = T(wx.sky);
+    document.querySelectorAll('#wx-list button').forEach(function (b) { b.classList.toggle('active', b.dataset.w === wxKey); });
+}
+function setWeather(key, data) {
+    wxKey = key; wx = data; renderWeather(); resetScene();
+}
+function liveWeather() {
+    $('w-note').textContent = T('🛰️ 오늘 날씨를 가져오는 중…');
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=34.43&longitude=127.54&current=temperature_2m,pressure_msl,wind_speed_10m,weather_code,wind_speed_250hPa&wind_speed_unit=ms&timezone=Asia%2FSeoul';
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+    fetch(url, { cache: 'no-store', signal: ctl && ctl.signal }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        clearTimeout(timer);
+        var c = j.current, code = c.weather_code;
+        if (busy()) return;
+        setWeather('live', {
+            temp: c.temperature_2m, pressure: c.pressure_msl, wind: c.wind_speed_10m,
+            jet: typeof c.wind_speed_250hPa === 'number' ? c.wind_speed_250hPa : 40,
+            storm: code >= 95, sky: code >= 95 ? '천둥·번개와 비' : code >= 51 ? '비 또는 눈' : code >= 2 ? '흐림' : '맑음'
+        });
+        $('w-note').textContent = T('발사할지 연기할지는 여러분이 판단해요. 비교 실험을 할 때는 날씨를 바꾸지 마세요.');
+    }).catch(function () {
+        clearTimeout(timer);
+        $('w-note').textContent = T('날씨 서버에 연결하지 못했어요. 다른 날씨를 골라 주세요.');
+    });
+}
+$('wx-list').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || busy()) return;
+    if (b.dataset.w === 'live') liveWeather(); else setWeather(b.dataset.w, WEATHER[b.dataset.w]);
+});
+function tab(id) { if (busy()) return; showPanel($(id).classList.contains('show') ? null : id); }
+$('tab-build').addEventListener('click', function () { tab('build-panel'); });
+$('tab-weather').addEventListener('click', function () { tab('weather-panel'); });
+$('tab-record').addEventListener('click', function () { tab('record-panel'); });
+$('btn-play').addEventListener('click', launch);
+$('btn-go2').addEventListener('click', launch);
+$('btn-reset').addEventListener('click', function () {
+    design = Object.assign({}, DEFAULT); $('hypo').value = '';
+    wxKey = 'clear'; wx = WEATHER.clear; userSpeed = 1; $('lbl-speed').textContent = T('{0}배', 1);
+    refreshBuild(); renderWeather(); resetScene(); showPanel('build-panel');
+});
+$('btn-align').addEventListener('click', homeCamera);
+$('btn-speed').addEventListener('click', function () {
+    userSpeed = userSpeed === 1 ? 2 : userSpeed === 2 ? 4 : 1; $('lbl-speed').textContent = T('{0}배', userSpeed);
+});
+$('btn-sound').addEventListener('click', function () { Sound.init(); $('ico-sound').textContent = Sound.toggle() ? '🔊' : '🔇'; });
+$('btn-help').addEventListener('click', function () { $('help-modal').classList.add('show'); });
+$('modal-close').addEventListener('click', function () { $('help-modal').classList.remove('show'); });
+$('help-modal').addEventListener('click', function (e) { if (e.target === this) this.classList.remove('show'); });
+$('btn-hint').addEventListener('click', function () {
+    var r = lastRec; if (!r) return;
+    var el = $('r-hint'); el.hidden = false;
+    var keys = [r.cause]; if (r.land) keys.push(r.land);
+    el.textContent = keys.map(function (k) { return T(HINTS[k] || ''); }).join(' ');
+});
+$('btn-replay').addEventListener('click', function () {
+    if (!lastRec || !flight) return;
+    var sim = flight.sim, rec = lastRec;
+    resetScene();
+    flight = { sim: sim, rec: rec, phase: 'count', t: 0, ei: 0, state: 'run', timer: 4.2, count: 4, replay: true };
+    idle = false; showPanel(null);
+});
+$('btn-redesign').addEventListener('click', function () { resetScene(); showPanel('build-panel'); });
+$('reason').addEventListener('input', function () { if (lastRec) { lastRec.reason = this.value; saveRecords(); renderRecords(); } });
+$('btn-copy').addEventListener('click', copyRecords);
+$('btn-clear').addEventListener('click', function () { records = []; saveRecords(); renderRecords(); });
+
+/* 다시 보기는 기록에 두 번 쌓지 않는다 */
+var endOriginal = endFlight;
+endFlight = function () {
+    if (flight.replay) { flight.state = 'done'; Sound.engine(0); showPanel('result-panel'); return; }
+    endOriginal();
+};
+
+$('theme-toggle').addEventListener('click', function () {
+    var d = document.body.classList.toggle('dark-mode');
+    this.textContent = d ? '☀️' : '🌙';
+    setEnvironment(world.h, world.x, viewMode);
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+    document.addEventListener(ev, function () { window.dispatchEvent(new Event('resize')); });
+});
+$('fullscreenBtn').addEventListener('click', function () {
+    try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            var q = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+            if (q) q.call(document.documentElement);
+        } else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) {}
+});
+/* 언어를 바꾸면 조립한 문구를 다시 쓴다 */
+var lastLang = null;
+setInterval(function () {
+    var l = window.SVL_I18N && window.SVL_I18N.lang ? window.SVL_I18N.lang() : 'ko';
+    if (l !== lastLang) { lastLang = l; $('hypo').placeholder = T('나의 예상: 무엇을 바꾸었고, 결과가 어떻게 될까요?'); $('reason').placeholder = T('결과의 원인은 무엇일까요? 장면과 수치를 근거로 써 보세요.'); refreshBuild(); renderWeather(); renderRecords(); if (lastRec && flight && flight.state === 'done') renderResult(); $('lbl-speed').textContent = T('{0}배', userSpeed); }
+}, 500);
+
+window.addEventListener('resize', function () {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------------- 루프 ---------------- */
+var clock = new THREE.Clock(), camOff = new THREE.Vector3();
+function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(0.05, clock.getDelta());
+    stepFlight(dt); stepWeather(dt); stepParticles(dt); stepDebris(dt);
+    boomLight.intensity *= Math.pow(0.08, dt);
+    engineLight.intensity *= Math.pow(0.001, dt);
+    /* 큰 화면에서는 오른쪽 패널에 가리지 않게 로켓을 왼쪽에 둔다 */
+    var open = document.querySelector('.sub-panel.show');
+    var w = innerWidth, hh = innerHeight;
+    if (w > 900 && open) camera.setViewOffset(w, hh, open.offsetWidth * 0.5 + 60, 0, w, hh);
+    else if (w <= 900 && hh > 500 && open) camera.setViewOffset(w, hh, 0, hh * 0.18, w, hh);
+    else camera.clearViewOffset();
+    controls.update();
+    camOff.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * 0.8);
+    shake *= Math.pow(0.05, dt);
+    camera.position.add(camOff);
+    renderer.render(scene, camera);
+    camera.position.sub(camOff);
+}
+
+window.RocketLab = { launch: launch, state: function () { return flight ? flight.state + ':' + flight.phase : 'idle'; }, set: function (d, w) { Object.assign(design, d); if (w) { wxKey = w; wx = WEATHER[w]; } refreshBuild(); renderWeather(); resetScene(); }, speed: function (v) { userSpeed = v; } };
+
+refreshBuild(); renderWeather(); renderRecords(); resetScene();
+animate();
+})();
+</script>
+
+<script>
+/* ============ 모바일 화면 재조정 + 전체화면 대체 동작 (자동 생성) ============ */
+(function () {
+    var docEl = document.documentElement;
+    var btn = document.getElementById('fullscreenBtn');
+    var icon = document.getElementById('fullscreenIcon');
+    var text = document.getElementById('fullscreenText');
+
+    function realFs() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+                  document.mozFullScreenElement || document.msFullscreenElement);
+    }
+    function pseudo() { return docEl.classList.contains('pseudo-fs'); }
+    function setUI() {
+        var on = realFs() || pseudo();
+        if (icon) icon.textContent = on ? '🗗' : '⛶';
+        if (text) text.textContent = on ? '창모드' : '전체화면';
+        if (btn) btn.setAttribute('aria-label', on ? '창모드로 전환' : '전체화면으로 전환');
+        document.body.classList.toggle('is-fullscreen', on);
+    }
+    function toast(msg) {
+        var t = document.getElementById('ux-toast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'ux-toast';
+            t.style.cssText = 'position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+                'background:rgba(28,28,30,.88);color:#fff;font-size:12px;line-height:1.4;padding:9px 14px;border-radius:14px;' +
+                'z-index:9999;max-width:86vw;text-align:center;pointer-events:none;transition:opacity .3s;' +
+                'font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+            document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.style.opacity = '1';
+        clearTimeout(t._t);
+        t._t = setTimeout(function () { t.style.opacity = '0'; }, 2600);
+    }
+
+    if (btn) {
+        btn.addEventListener('click', function () {
+            var wasReal = realFs();
+            var wasPseudo = pseudo();
+            setTimeout(function () {
+                if (wasReal) { setUI(); return; }          // 진짜 전체화면에서 나온 경우
+                if (wasPseudo) { docEl.classList.remove('pseudo-fs'); setUI(); return; }  // 몰입 모드 해제
+                if (!realFs()) {                            // 전체화면 API가 동작하지 않는 환경
+                    docEl.classList.add('pseudo-fs');
+                    try { window.scrollTo(0, 1); } catch (e) {}
+                    toast('이 브라우저는 전체화면을 지원하지 않아 상단 정보를 숨긴 몰입 모드로 표시합니다');
+                }
+                setUI();
+            }, 380);
+        }, false);
+    }
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) {
+        document.addEventListener(ev, setUI);
+    });
+
+    /* 좁은 화면에서는 3D 장면이 잘리지 않도록 시야각을 넓혀 전체가 들어오게 한다 */
+    function mobileFit() {
+        try {
+            if (typeof camera === 'undefined' || !camera || !camera.isPerspectiveCamera) return;
+            if (!camera.userData) camera.userData = {};
+            if (!camera.userData.baseFov) camera.userData.baseFov = camera.fov;
+            var w = window.innerWidth, h = window.innerHeight, f = 1;
+            var k = 0.62;
+            var attr = document.documentElement.getAttribute('data-mzoom');
+            if (attr) { var v = parseFloat(attr); if (!isNaN(v) && v > 0) k = v; }
+            if (w < h) f = 1 + (1 - w / h) * k;
+            else if (h <= 500) f = 1 + k * 0.16;
+            camera.fov = Math.min(88, camera.userData.baseFov * f);
+            camera.updateProjectionMatrix();
+        } catch (e) {}
+    }
+    mobileFit();
+
+    /* 화면 회전·주소창 변화·전체화면 전환 후 렌더러 크기 재계산 */
+    var rt = null;
+    function refit() {
+        clearTimeout(rt);
+        rt = setTimeout(function () {
+            mobileFit();
+            try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+        }, 240);
+    }
+    window.addEventListener('orientationchange', refit);
+    window.addEventListener('pageshow', refit);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refit(); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+
+    setUI();
+})();
+</script>
+
+<script src="../../common/feedback.js" defer></script>
+<script src="../../common/ui-layout.js" defer></script>
+
+<script src="../../common/lib/qrcode.min.js" defer></script>
+<script src="../../common/qr-modal.js" defer></script>
+<script src="/labs/common/analytics.js" defer></script>
+</body>
+</html>
