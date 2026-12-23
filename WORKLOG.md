@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-23 02:32 · cec403f · Claude
+가상실험: 로켓 제작·발사 3D 추가(3단계 임무·날씨·실패 장면·1단 착륙) + 탐구학습지·목록 등록
+- `README.md`
+- `class/worksheet_archive.html`
+- `data/labs.json`
+- `index.html`
+- `index_3d.html`
+- `labs/physics/mechanics/rocket_launch.html`
+- `labs/physics/mechanics/rocket_launch.i18n.js`
+- `labs/physics/mechanics/rocket_launch.webmanifest`
+- … 외 2개 파일
+
 ### 2026-12-22 09:49 · 131fc34 · CHANEWW
 chore: labs.json 동기화(index.html·index_3d.html) — 2차시험 범위 문구 제거 반영
 - `index.html`
@@ -366,7 +378,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 docs: fix stale folder counts in README structure map; smoke_test checks them
 - `README.md`
 - `scripts/smoke_test.py`
-
-### 2026-12-12 19:21 · de9755b · PARK
-ci: add smoke-test workflow (labs.json sync, static audit, Playwright sweep)
-- `.github/workflows/smoke-test.yml`
