@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-23 14:50 · 5d0c61a · CHANEWW
+젤리톡 자동화 규칙: 다음 영상부터 비공개 업로드까지만 수행(예약·공개 보류)
+- `jellytalk/index.html`
+- `jellytalk/sw.js`
+
 ### 2026-12-23 02:32 · cec403f · Claude
 가상실험: 로켓 제작·발사 3D 추가(3단계 임무·날씨·실패 장면·1단 착륙) + 탐구학습지·목록 등록
 - `README.md`
@@ -373,8 +378,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 - `desk/index.html`
 - `desk/styles.css`
 - `desk/sw.js`
-
-### 2026-12-12 19:30 · e49529b · CHANEWW
-docs: fix stale folder counts in README structure map; smoke_test checks them
-- `README.md`
-- `scripts/smoke_test.py`
