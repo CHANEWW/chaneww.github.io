@@ -184,7 +184,8 @@
     var st = new THREE.CanvasTexture(c); st.encoding = THREE.sRGBEncoding;
     g.add(new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false })));
 
-    var ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), R.grass({ repeat: [14, 14] }));
+    var gm = R.grass({ repeat: [14, 14] }); gm.color.setHex(0xa9b596);
+    var ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), gm);
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true;
     g.add(ground);
 
@@ -207,7 +208,7 @@
       d.scale.setScalar(0.5 + rnd() * 1.1);
       d.updateMatrix();
       blades.setMatrixAt(k, d.matrix);
-      blades.setColorAt(k, col.setHSL(0.24 + rnd() * 0.07, 0.42, 0.24 + rnd() * 0.2));
+      blades.setColorAt(k, col.setHSL(0.24 + rnd() * 0.07, 0.42, 0.18 + rnd() * 0.16));
     }
     g.add(blades);
 
