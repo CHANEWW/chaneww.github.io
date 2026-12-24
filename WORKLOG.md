@@ -6,6 +6,13 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:47 · bbe3b28 · 박찬우
+가상실험: 우주 체육대회(별 하늘·행성·지면)·기단(산줄기·바다 색)·산개 성단(반사 성운)·가계도(가족 모형) 사실감 개선
+- `labs/biology/reproduction/pedigree_blood_predictor.html`
+- `labs/earthscience/atmosphere/air_masses_korea.html`
+- `labs/earthscience/space/interstellar_nebula.html`
+- `labs/physics/mechanics/space_sports_gravity.html`
+
 ### 2026-12-24 18:44 · 4853c88 · 박찬우
 가상실험: 꿀벌·꽃·쥐·기공·효소·피부 단면·병원체·혈관 속 장면·잎 세포 모형을 사실적으로 개선
 - `labs/biology/energy/antigen_antibody_vaccine.html`
@@ -398,7 +405,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 ### 2026-12-12 23:47 · 61cc17b · CHANEWW
 피클로드: PWA 배경·테마 색을 새 팔레트로
 - `desk/manifest.webmanifest`
-
-### 2026-12-12 23:47 · 289f1b5 · CHANEWW
-피클로드: 작은 아이콘 버튼 터치 영역 확장
-- `desk/styles.css`
