@@ -8,19 +8,30 @@
    ============================================================ */
 (function () {
   'use strict';
-  var S = window.SVL, R = window.SVLReal;
-  if (!S || !R || !window.THREE) return;
-  var scene = S.scene, renderer = S.renderer, camera = S.camera;
+  var R = window.SVLReal;
+  if (!R || !window.THREE) return;
 
-  var low = Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.deviceMemory || 8) <= 4;
+  /* 바닥으로 쓰던 큰 평면이나 둥근 판을 찾아 숨기고 그 높이를 돌려준다 */
+  function hideFloor(scene) {
+    var y = 0;
+    scene.children.forEach(function (o) {
+      var p = o.isMesh && o.geometry && o.geometry.parameters;
+      if (!p) return;
+      if (p.width >= 50 && p.height >= 30 && p.depth == null) { y = o.position.y; o.visible = false; }
+      if (p.radiusTop === 6.6 || (p.radius === 6.6 && p.tube)) o.visible = false;
+    });
+    return y;
+  }
+  function isLow() { return Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.deviceMemory || 8) <= 4; }
+
+  /* o = { scene, renderer, camera, scale, y, tune } */
+  function lab(o) {
+  var scene = o.scene, renderer = o.renderer, camera = o.camera, k0 = o.scale || 1;
+  var low = isLow();
   if (low) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-
-  /* 원래의 둥근 판과 테두리는 숨긴다 */
-  scene.children.forEach(function (o) {
-    var p = o.isMesh && o.geometry && o.geometry.parameters;
-    if (p && (p.radiusTop === 6.6 || (p.radius === 6.6 && p.tube))) o.visible = false;
-    if (o.isDirectionalLight && o.castShadow && low) o.shadow.mapSize.set(1024, 1024);
-  });
+  var floorY = hideFloor(scene);
+  if (o.y != null) floorY = o.y;
+  if (low) scene.children.forEach(function (c) { if (c.isDirectionalLight && c.castShadow) c.shadow.mapSize.set(1024, 1024); });
 
   /* 새하얀 받침판은 빛에 날아가므로 한 톤 낮춘다 */
   scene.traverse(function (o) {
@@ -30,7 +41,7 @@
   });
 
   var room = new THREE.Group(), back = new THREE.Group();
-  scene.add(room, back);
+  [room, back].forEach(function (g) { g.scale.setScalar(k0); g.position.y = floorY; scene.add(g); });
 
   function std(o) { return new THREE.MeshStandardMaterial(o); }
   function box(g, w, h, d, m, x, y, z, receive) {
@@ -145,12 +156,87 @@
     });
     win.material.color.setHex(dark ? 0x26344f : 0xffffff);
   }
-  tune();
-  new MutationObserver(tune).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  if (o.tune) {
+    tune();
+    new MutationObserver(tune).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
 
   /* 카메라가 벽 뒤로 돌아가면 벽을 숨긴다 */
   (function watch() {
-    back.visible = camera.position.z > WZ + 1;
+    back.visible = camera.position.z > (WZ + 1) * k0;
     requestAnimationFrame(watch);
   })();
+  }
+
+  /* ---------- 야외 정원: 하늘 · 흙과 풀 · 나무 · 울타리 ---------- */
+  function garden(o) {
+    var scene = o.scene, renderer = o.renderer, k0 = o.scale || 1, low = isLow();
+    if (low) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    var y = hideFloor(scene);
+    if (o.y != null) y = o.y;
+    var g = new THREE.Group(); g.scale.setScalar(k0); g.position.y = y; scene.add(g);
+    var rnd = R.rng(41);
+
+    var c = document.createElement('canvas'); c.width = 4; c.height = 256;
+    var x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#5f9fe0'); gr.addColorStop(0.45, '#b9dcf5'); gr.addColorStop(0.55, '#eaf3ee'); gr.addColorStop(1, '#8aa06a');
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
+    var st = new THREE.CanvasTexture(c); st.encoding = THREE.sRGBEncoding;
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false })));
+
+    var ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), R.grass({ repeat: [14, 14] }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true;
+    g.add(ground);
+
+    /* 풀잎: 한 번에 그리는 인스턴스 */
+    var blade = new THREE.PlaneGeometry(0.09, 0.55, 1, 3);
+    var bp = blade.attributes.position;
+    for (var i = 0; i < bp.count; i++) {
+      var t = (bp.getY(i) + 0.275) / 0.55;
+      bp.setXYZ(i, bp.getX(i) * (1 - t * 0.9), t * 0.55, t * t * 0.18);
+    }
+    blade.computeVertexNormals();
+    var n = low ? 900 : 2600;
+    var blades = new THREE.InstancedMesh(blade, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }), n);
+    var d = new THREE.Object3D(), col = new THREE.Color();
+    var keep = o.clear || 7;
+    for (var k = 0; k < n; k++) {
+      var a = rnd() * Math.PI * 2, rad = keep + Math.pow(rnd(), 1.6) * 22;
+      d.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+      d.rotation.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4);
+      d.scale.setScalar(0.5 + rnd() * 1.1);
+      d.updateMatrix();
+      blades.setMatrixAt(k, d.matrix);
+      blades.setColorAt(k, col.setHSL(0.24 + rnd() * 0.07, 0.42, 0.24 + rnd() * 0.2));
+    }
+    g.add(blades);
+
+    /* 먼 나무와 덤불 */
+    var trunk = R.wood(0x6b4a2b, { rings: 30 });
+    var leafGeo = new THREE.IcosahedronGeometry(1, 2);
+    var lp = leafGeo.attributes.position, v = new THREE.Vector3();
+    for (var q = 0; q < lp.count; q++) {
+      v.fromBufferAttribute(lp, q);
+      v.multiplyScalar(1 + 0.22 * Math.sin(v.x * 9 + v.y * 7) * Math.sin(v.z * 8));
+      lp.setXYZ(q, v.x, v.y, v.z);
+    }
+    leafGeo.computeVertexNormals();
+    var greens = [0x4f7d3a, 0x5f8f45, 0x3f6b34, 0x6d9a4a].map(function (h) { return new THREE.MeshStandardMaterial({ color: h, roughness: 0.95, flatShading: true }); });
+    var trees = low ? 14 : 26;
+    for (var m = 0; m < trees; m++) {
+      var ang = Math.PI * (0.62 + m / trees * 1.76) + rnd() * 0.12, far = 24 + rnd() * 10;
+      var tx = Math.cos(ang) * far, tz = Math.sin(ang) * far, h = 2.4 + rnd() * 2;
+      var tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, h, 8), trunk);
+      tr.position.set(tx, h / 2, tz); g.add(tr);
+      for (var e = 0; e < 4; e++) {
+        var cr = new THREE.Mesh(leafGeo, greens[(m + e) % 4]);
+        cr.position.set(tx + (rnd() - 0.5) * 2, h + rnd() * 1.6, tz + (rnd() - 0.5) * 2);
+        cr.scale.setScalar(1.1 + rnd());
+        g.add(cr);
+      }
+    }
+  }
+
+  window.SVLRoom = { lab: lab, garden: garden };
+  if (window.SVL && window.SVL.scene) lab({ scene: window.SVL.scene, renderer: window.SVL.renderer, camera: window.SVL.camera, tune: true });
 })();
