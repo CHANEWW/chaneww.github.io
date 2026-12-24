@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:20 · a756a53 · 박찬우
+가상실험: 화학 10종에 사실적인 과학실 장면(실험대·타일 벽·창·시약 선반·수도꼭지)과 노출 보정 추가, 휴대폰 경량화
+- `labs/chemistry/reaction/gas_solubility.html`
+- `labs/chemistry/reaction/gas_volume_law.html`
+- `labs/chemistry/reaction/metal_acid_reaction.html`
+- `labs/chemistry/reaction/natural_indicator.html`
+- `labs/chemistry/reaction/redox_copper.html`
+- `labs/chemistry/reaction/saponification_micelle.html`
+- `labs/chemistry/state/diffusion_evaporation.html`
+- `labs/chemistry/state/fractional_distillation.html`
+- … 외 4개 파일
+
 ### 2026-12-23 14:50 · 5d0c61a · CHANEWW
 젤리톡 자동화 규칙: 다음 영상부터 비공개 업로드까지만 수행(예약·공개 보류)
 - `jellytalk/index.html`
@@ -369,12 +381,5 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 ### 2026-12-12 21:13 · fc391c9 · PARK
 피클로드: 안전한 마크다운 렌더링 + 긴 글 접기·고정 규약 접기 (sw v8)
 - `desk/app.js`
-- `desk/styles.css`
-- `desk/sw.js`
-
-### 2026-12-12 21:09 · 0161644 · PARK
-피클로드: 상단 상태 요약 바(담당별 대기·막힘·미진전·멘션 배지, 클릭 필터/대화 이동, sw v7)
-- `desk/app.js`
-- `desk/index.html`
 - `desk/styles.css`
 - `desk/sw.js`
