@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 21:08 · e9ffa99 · 박찬우
+가상실험: 31개 실험의 과학실·정원 배경을 원래대로 되돌리고 공용 배경 파일(labroom.js) 삭제
+- `labs/biology/diversity/food_web_pyramid.html`
+- `labs/biology/energy/blood_typing.html`
+- `labs/biology/energy/enzyme_activity.html`
+- `labs/biology/energy/osmosis_cells.html`
+- `labs/biology/energy/root_xylem_phloem.html`
+- `labs/biology/energy/transpiration_stomata.html`
+- `labs/biology/nerve/homeostasis_feedback.html`
+- `labs/biology/nerve/phototropism.html`
+- … 외 25개 파일
+
 ### 2026-12-24 18:47 · bbe3b28 · 박찬우
 가상실험: 우주 체육대회(별 하늘·행성·지면)·기단(산줄기·바다 색)·산개 성단(반사 성운)·가계도(가족 모형) 사실감 개선
 - `labs/biology/reproduction/pedigree_blood_predictor.html`
@@ -401,7 +413,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 - `desk/styles.css`
 - `desk/sw.js`
 - `docs/pickle_desk_worker.js`
-
-### 2026-12-12 23:47 · 61cc17b · CHANEWW
-피클로드: PWA 배경·테마 색을 새 팔레트로
-- `desk/manifest.webmanifest`
