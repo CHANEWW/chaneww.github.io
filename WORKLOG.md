@@ -6,6 +6,17 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:25 · 89a3328 · 박찬우
+가상실험: 먹이 그물 동물(토끼·여우·개구리·매·메뚜기·풀)과 식물 잎·꽃잎 모형을 사실적으로 교체, 뿌리 실험 지면 조정
+- `labs/biology/diversity/food_web_pyramid.html`
+- `labs/biology/energy/root_xylem_phloem.html`
+- `labs/biology/nerve/phototropism.html`
+- `labs/biology/reproduction/mendel_peas.html`
+- `labs/biology/reproduction/pollination_seed_dispersal.html`
+- `labs/common/labroom.js`
+- `labs/common/organic.js`
+- `sw.js`
+
 ### 2026-12-24 18:23 · 35066ac · 박찬우
 가상실험: 생명과학 13종 배경을 사실적인 과학실·야외 정원(하늘·풀·나무)으로 교체, 휴대폰 경량화
 - `labs/biology/diversity/food_web_pyramid.html`
@@ -378,13 +389,6 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 ### 2026-12-12 21:44 · ddbe32b · CHANEWW
 피클로드: 경과 시간·30분 미진전 게이지, 삭제 실행취소(5초) 토스트 (sw v10)
 - `desk/README.md`
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
-
-### 2026-12-12 21:16 · 423566f · PARK
-피클로드: 검색 + 분류 필터 + 오래된 순 정렬, 필터 상태 유지 (sw v9)
 - `desk/app.js`
 - `desk/index.html`
 - `desk/styles.css`
