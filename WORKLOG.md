@@ -6,6 +6,12 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:28 · 8d0942e · 박찬우
+가상실험: 자극 전달 경로·항상성 실험의 몸통·머리·대뇌를 해부 모형에 가깝게 교체
+- `labs/biology/nerve/homeostasis_feedback.html`
+- `labs/biology/nerve/reflex_conscious_pathway.html`
+- `labs/common/organic.js`
+
 ### 2026-12-24 18:27 · 93288ab · 박찬우
 가상실험: 소리의 3요소·광전 효과·수소 스펙트럼·상태 변화·발열흡열·열팽창·반응 속도·이슬점 실험을 사실적인 과학실 장면으로 교체
 - `labs/chemistry/kinetics/reaction_rate.html`
@@ -389,11 +395,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 ### 2026-12-12 23:43 · a78a150 · CHANEWW
 피클로드: 다크 배경 차콜 톤 정리, 보조 라벨 대비 보완
 - `desk/styles.css`
-
-### 2026-12-12 23:40 · 7012fa8 · CHANEWW
-피클로드: 낮 애플 글래스·밤 리니어 다크 디자인 리뉴얼 (sw v11)
-- `desk/README.md`
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
