@@ -6,6 +6,17 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:44 · 4853c88 · 박찬우
+가상실험: 꿀벌·꽃·쥐·기공·효소·피부 단면·병원체·혈관 속 장면·잎 세포 모형을 사실적으로 개선
+- `labs/biology/energy/antigen_antibody_vaccine.html`
+- `labs/biology/energy/enzyme_activity.html`
+- `labs/biology/energy/photosynthesis.html`
+- `labs/biology/energy/transpiration_stomata.html`
+- `labs/biology/nerve/animal_vision_3d.html`
+- `labs/biology/nerve/skin_taste_receptors.html`
+- `labs/biology/reproduction/pollination_seed_dispersal.html`
+- `labs/common/organic.js`
+
 ### 2026-12-24 18:28 · 8d0942e · 박찬우
 가상실험: 자극 전달 경로·항상성 실험의 몸통·머리·대뇌를 해부 모형에 가깝게 교체
 - `labs/biology/nerve/homeostasis_feedback.html`
@@ -390,8 +401,4 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 
 ### 2026-12-12 23:47 · 289f1b5 · CHANEWW
 피클로드: 작은 아이콘 버튼 터치 영역 확장
-- `desk/styles.css`
-
-### 2026-12-12 23:43 · a78a150 · CHANEWW
-피클로드: 다크 배경 차콜 톤 정리, 보조 라벨 대비 보완
 - `desk/styles.css`
