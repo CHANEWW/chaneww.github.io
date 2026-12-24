@@ -24,7 +24,6 @@ var PRECACHE = [
     '/labs/common/particle-fx.js',
     '/labs/common/reagent-fx.js',
     '/labs/common/realism.js',
-    '/labs/common/labroom.js',
     '/labs/common/organic.js',
     '/labs/common/ui-layout.css',
     '/labs/common/ui-layout.js',
