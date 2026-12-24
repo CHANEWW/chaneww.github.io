@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 21:23 · 487cd21 · 박찬우
+가상실험: 항원-항체·우주 체육대회 배경을 원래대로 되돌림
+- `labs/biology/energy/antigen_antibody_vaccine.html`
+- `labs/physics/mechanics/space_sports_gravity.html`
+
 ### 2026-12-24 21:08 · e9ffa99 · 박찬우
 가상실험: 31개 실험의 과학실·정원 배경을 원래대로 되돌리고 공용 배경 파일(labroom.js) 삭제
 - `labs/biology/diversity/food_web_pyramid.html`
@@ -405,11 +410,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 - `dashboard/index.html`
 - `dashboard/sw.js`
 - `docs/start_sync_worker.js`
-
-### 2026-12-13 00:00 · 890574c · CHANEWW
-피클로드: 담당별 최근 /pulse 생존 표시(초록·노랑·회색불) + Worker v6
-- `desk/README.md`
-- `desk/app.js`
-- `desk/styles.css`
-- `desk/sw.js`
-- `docs/pickle_desk_worker.js`
