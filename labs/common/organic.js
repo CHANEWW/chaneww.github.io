@@ -281,5 +281,90 @@
   };
   O.brain = function () { return R.brainGeometry({ step: low ? 0.032 : 0.022 }); };
 
+  /* ---------- 꿀벌: 머리가 +x. userData.wing 은 날갯짓용 ---------- */
+  O.bee = function () {
+    var g = new THREE.Group(), r = R.rng(61);
+    var black = plain(0x1d1712, 0.75), gold = plain(0xd89b17, 0.8), tawny = plain(0xa87428, 0.95);
+    ball(g, 0.1, tawny, 0.05, 0.01, 0, 1, 0.95, 0.95);
+    /* 배: 띠가 번갈아 있는 마디 */
+    for (var i = 0; i < 6; i++) {
+      var t = i / 5, rad = 0.075 + Math.sin(Math.PI * (t * 0.75 + 0.15)) * 0.045;
+      ball(g, rad, i % 2 ? black : gold, -0.07 - i * 0.045, -0.005 - t * t * 0.03, 0, 0.62, 1, 1);
+    }
+    ball(g, 0.078, black, 0.19, 0.01, 0, 0.9, 1, 1.05);
+    [-1, 1].forEach(function (s) {
+      ball(g, 0.038, plain(0x14100c, 0.1), 0.215, 0.025, s * 0.062, 0.8, 1.25, 0.6);
+      rod(g, [0.245, 0.055, s * 0.028], [0.32, 0.13, s * 0.06], 0.008, black);
+      rod(g, [0.32, 0.13, s * 0.06], [0.39, 0.09, s * 0.085], 0.007, black);
+      [0.1, 0.03, -0.05].forEach(function (x, k) {
+        var knee = [x + (1 - k) * 0.05, -0.11, s * 0.13];
+        rod(g, [x, -0.05, s * 0.06], knee, 0.014, black);
+        rod(g, knee, [knee[0] + (1 - k) * 0.045, -0.2, s * 0.15], 0.01, black);
+      });
+    });
+    /* 가슴 털 */
+    var hair = new THREE.CylinderGeometry(0.0015, 0.003, 0.04, 3), hm = plain(0xcaa050, 1);
+    var up = new THREE.Vector3(0, 1, 0), n = low ? 60 : 160;
+    for (var h = 0; h < n; h++) {
+      var d = new THREE.Vector3(r() - 0.5, r() - 0.3, r() - 0.5).normalize();
+      var m = new THREE.Mesh(hair, hm);
+      m.position.set(0.05, 0.01, 0).addScaledVector(d, 0.11);
+      m.quaternion.setFromUnitVectors(up, d);
+      g.add(m);
+    }
+    var wingTex = canvasTex(128, 64, function (c, w, h2) {
+      c.fillStyle = '#eef6fc'; c.fillRect(0, 0, w, h2);
+      c.strokeStyle = 'rgba(90,75,55,.85)'; c.lineWidth = 1.6;
+      [[0.25, 0.1], [0.45, 0.3], [0.55, 0.65], [0.72, 0.85]].forEach(function (v) { c.beginPath(); c.moveTo(0, h2 / 2); c.quadraticCurveTo(w * 0.4, h2 * v[0], w * 0.95, h2 * v[1]); c.stroke(); });
+    });
+    var wm = new THREE.MeshStandardMaterial({ map: wingTex, transparent: true, opacity: 0.55, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    var geo = O.petal(0.15);
+    [-1, 1].forEach(function (s) {
+      var w = new THREE.Group();
+      [[1, 0.02], [0.72, -0.05]].forEach(function (k) {
+        var leaf = new THREE.Mesh(geo, wm);
+        leaf.scale.set(k[0], 0.15, k[0] * 0.55);
+        leaf.position.set(0.15 * k[0], 0, 0);
+        var arm = new THREE.Group();
+        arm.add(leaf);
+        arm.position.x = k[1];
+        arm.rotation.y = -s * (1.9 + (k[0] < 1 ? 0.45 : 0));
+        w.add(arm);
+      });
+      w.position.set(0.04, 0.095, s * 0.04);
+      w.rotation.x = -s * 0.3;
+      g.add(w);
+      if (s === 1) g.userData.wing = w;
+    });
+    return g;
+  };
+
+  /* 쥐: 머리가 +x, 재질은 실험이 정한다(열화상 등) */
+  O.mouseBody = function () {
+    var S = R.sdf, E = S.ell, C = S.cone;
+    var sdf = S.union([
+      [E([-0.08, 0, 0], [0.28, 0.21, 0.21]), 0.08], [E([0.13, 0.01, 0], [0.19, 0.16, 0.16]), 0.12],
+      [C([0.22, 0.05, 0], [0.46, 0, 0], 0.12, 0.025), 0.07]
+    ], [[C([0.14, -0.1, 0.1], [0.22, -0.2, 0.12], 0.045, 0.025), 0.03], [E([-0.17, -0.11, 0.12], [0.13, 0.09, 0.08]), 0.05]]);
+    var geo = S.mesh(sdf, [-0.42, -0.26, -0.26], [0.52, 0.27, 0.26], low ? 0.028 : 0.018);
+    var p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+    for (var i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) + p.getZ(i); uv[i * 2 + 1] = p.getY(i) * 1.5 + p.getZ(i); }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return geo;
+  };
+
+  /* 잎이 우거진 덩어리(덤불·나무 머리): 반지름 r */
+  O.foliage = function (r) {
+    var geo = new THREE.IcosahedronGeometry(r, low ? 3 : 4), p = geo.attributes.position, v = new THREE.Vector3();
+    for (var i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      var k = 30 / r;
+      v.multiplyScalar(1 + 0.16 * Math.sin(v.x * k * 0.31) * Math.sin(v.y * k * 0.37) * Math.sin(v.z * k * 0.29) + 0.07 * Math.sin(v.x * k * 0.83 + v.z * k * 0.71));
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+
   window.SVLOrganic = O;
 })();
