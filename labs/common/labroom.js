@@ -17,7 +17,8 @@
     scene.children.forEach(function (o) {
       var p = o.isMesh && o.geometry && o.geometry.parameters;
       if (!p) return;
-      if (p.width >= 50 && p.height >= 30 && p.depth == null) { y = o.position.y; o.visible = false; }
+      if (p.width >= 25 && p.height >= 25 && p.depth == null) { y = o.position.y; o.visible = false; }
+      if (o.geometry.type === 'CircleGeometry' && p.radius >= 15) { y = o.position.y; o.visible = false; }
       if (p.radiusTop === 6.6 || (p.radius === 6.6 && p.tube)) o.visible = false;
     });
     return y;
