@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:23 · 35066ac · 박찬우
+가상실험: 생명과학 13종 배경을 사실적인 과학실·야외 정원(하늘·풀·나무)으로 교체, 휴대폰 경량화
+- `labs/biology/diversity/food_web_pyramid.html`
+- `labs/biology/energy/blood_typing.html`
+- `labs/biology/energy/enzyme_activity.html`
+- `labs/biology/energy/osmosis_cells.html`
+- `labs/biology/energy/root_xylem_phloem.html`
+- `labs/biology/energy/transpiration_stomata.html`
+- `labs/biology/nerve/homeostasis_feedback.html`
+- `labs/biology/nerve/phototropism.html`
+- … 외 6개 파일
+
 ### 2026-12-24 18:20 · a756a53 · 박찬우
 가상실험: 화학 10종에 사실적인 과학실 장면(실험대·타일 벽·창·시약 선반·수도꼭지)과 노출 보정 추가, 휴대폰 경량화
 - `labs/chemistry/reaction/gas_solubility.html`
@@ -375,11 +387,5 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 피클로드: 검색 + 분류 필터 + 오래된 순 정렬, 필터 상태 유지 (sw v9)
 - `desk/app.js`
 - `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
-
-### 2026-12-12 21:13 · fc391c9 · PARK
-피클로드: 안전한 마크다운 렌더링 + 긴 글 접기·고정 규약 접기 (sw v8)
-- `desk/app.js`
 - `desk/styles.css`
 - `desk/sw.js`
