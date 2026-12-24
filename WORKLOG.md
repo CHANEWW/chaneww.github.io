@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-24 18:27 · 93288ab · 박찬우
+가상실험: 소리의 3요소·광전 효과·수소 스펙트럼·상태 변화·발열흡열·열팽창·반응 속도·이슬점 실험을 사실적인 과학실 장면으로 교체
+- `labs/chemistry/kinetics/reaction_rate.html`
+- `labs/chemistry/reaction/exo_endothermic.html`
+- `labs/chemistry/state/thermalstatechange.html`
+- `labs/common/labroom.js`
+- `labs/earthscience/geosphere/dewpoint_humidity.html`
+- `labs/physics/atomic/bohr_spectrum.html`
+- `labs/physics/light/sound3.html`
+- `labs/physics/modern/photoelectric.html`
+- … 외 1개 파일
+
 ### 2026-12-24 18:25 · 89a3328 · 박찬우
 가상실험: 먹이 그물 동물(토끼·여우·개구리·매·메뚜기·풀)과 식물 잎·꽃잎 모형을 사실적으로 교체, 뿌리 실험 지면 조정
 - `labs/biology/diversity/food_web_pyramid.html`
@@ -380,14 +392,6 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 
 ### 2026-12-12 23:40 · 7012fa8 · CHANEWW
 피클로드: 낮 애플 글래스·밤 리니어 다크 디자인 리뉴얼 (sw v11)
-- `desk/README.md`
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
-
-### 2026-12-12 21:44 · ddbe32b · CHANEWW
-피클로드: 경과 시간·30분 미진전 게이지, 삭제 실행취소(5초) 토스트 (sw v10)
 - `desk/README.md`
 - `desk/app.js`
 - `desk/index.html`
