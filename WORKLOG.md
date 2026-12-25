@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-25 16:48 · e915acd · CHANEWW
+대시보드: 개인 복무 달력 페이지(dashboard/bokmu.html) 삭제 및 복무 탭·참조 정리
+- `dashboard/bokmu.html`
+- `dashboard/index.html`
+
 ### 2026-12-25 15:20 · 070ca24 · 박찬우
 가상실험: 지구의 크기 측정 3D 추가(에라토스테네스 그림자 각 측정·제주-서울 비교·두 가정 바꾸기) + 탐구학습지·목록 등록
 - `README.md`
@@ -412,7 +417,3 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 - `desk/styles.css`
 - `desk/sw.js`
 - `docs/pickle_desk_worker.js`
-
-### 2026-12-13 14:31 · 62848a0 · CHANEWW
-동기화 Worker: /ping version 4 — 국가별 접속 로그(geo) 저장 수정 배포 확인용
-- `docs/start_sync_worker.js`
