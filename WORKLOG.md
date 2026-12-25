@@ -6,6 +6,18 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-25 15:20 · 070ca24 · 박찬우
+가상실험: 지구의 크기 측정 3D 추가(에라토스테네스 그림자 각 측정·제주-서울 비교·두 가정 바꾸기) + 탐구학습지·목록 등록
+- `README.md`
+- `class/worksheet_archive.html`
+- `data/labs.json`
+- `index.html`
+- `index_3d.html`
+- `labs/earthscience/space/earth_size_eratosthenes.html`
+- `labs/earthscience/space/earth_size_eratosthenes.i18n.js`
+- `labs/earthscience/space/earth_size_eratosthenes.webmanifest`
+- … 외 1개 파일
+
 ### 2026-12-24 21:23 · 487cd21 · 박찬우
 가상실험: 항원-항체·우주 체육대회 배경을 원래대로 되돌림
 - `labs/biology/energy/antigen_antibody_vaccine.html`
@@ -403,10 +415,4 @@ desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
 
 ### 2026-12-13 14:31 · 62848a0 · CHANEWW
 동기화 Worker: /ping version 4 — 국가별 접속 로그(geo) 저장 수정 배포 확인용
-- `docs/start_sync_worker.js`
-
-### 2026-12-13 14:30 · 1f9cc77 · CHANEWW
-대시보드: 국가별 접속 로그(geo) 카드가 동기화 뒤 사라지던 문제 수정(동기화 Worker TYPES에 geo 추가·이 기기 보존)
-- `dashboard/index.html`
-- `dashboard/sw.js`
 - `docs/start_sync_worker.js`
