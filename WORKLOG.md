@@ -6,6 +6,11 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-26 22:37 · 9f6cfc3 · CHANEWW
+젤리톡 자동화 규칙: 유튜브 썸네일 v3-b 규격·예약 공개 기준 07:00 KST 반영
+- `jellytalk/index.html`
+- `jellytalk/sw.js`
+
 ### 2026-12-25 16:48 · e915acd · CHANEWW
 대시보드: 개인 복무 달력 페이지(dashboard/bokmu.html) 삭제 및 복무 탭·참조 정리
 - `dashboard/bokmu.html`
@@ -409,11 +414,3 @@ desk: 자동화 규칙에 맥북 예약 깨우기 영상 제작 방식 반영
 desk: 탭바 4칸 가로 배치
 - `desk/styles.css`
 - `desk/sw.js`
-
-### 2026-12-13 18:56 · c00c37f · PARK
-desk: 자동화 규칙 탭 추가, 대화 글자 제한 10000자 (worker v7)
-- `desk/app.js`
-- `desk/index.html`
-- `desk/styles.css`
-- `desk/sw.js`
-- `docs/pickle_desk_worker.js`
