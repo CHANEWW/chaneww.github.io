@@ -1,0 +1,148 @@
+name: supabase keepalive
+
+# Science Brawl 실시간 멀티플레이용 Supabase 무료 프로젝트(cpagalouroonhfdfqydu)가
+# 7일 미활동으로 자동 일시정지(Pause) 되는 것을 막기 위한 가벼운 핑.
+#   - 3일마다 UTC 03:00 = KST 12:00 에 돌고, Actions 탭에서 수동 실행도 된다.
+#   - 주소·키는 game/science_brawl.html 의 SUPABASE_URL · SUPABASE_KEY(공개 publishable key)를
+#     실행 때 그대로 읽어 쓴다. 워크플로 파일에 키를 복제하지 않으며, service_role 같은 비밀 키는 쓰지 않는다.
+#   - /auth/v1/health 는 프로젝트 생존 확인용이고 DB 를 거치지 않는다. 실제 DB 활동(Data API 행 읽기)까지
+#     남기려면 Supabase Dashboard > SQL Editor 에서 아래를 한 번 실행해 keep_alive 테이블을 만든다.
+#     (만들면 이 워크플로의 1) 단계가 자동으로 200 을 받아 진짜 DB 쿼리가 된다. 없으면 404 로 안내만 하고 넘어간다.)
+#       create table if not exists public.keep_alive (
+#         id int primary key,
+#         note text not null default 'ping target, safe to read'
+#       );
+#       insert into public.keep_alive (id) values (1) on conflict do nothing;
+#       alter table public.keep_alive enable row level security;
+#       create policy "anyone can read keep_alive" on public.keep_alive for select to anon using (true);
+#       grant select on table public.keep_alive to anon;
+
+on:
+  schedule:
+    - cron: '0 3 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (science_brawl.html 만)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: game/science_brawl.html
+          sparse-checkout-cone-mode: false
+
+      - name: Ping Supabase
+        shell: bash
+        run: |
+          set -uo pipefail
+
+          SRC="game/science_brawl.html"
+          URL=$(sed -n "s/^.*var SUPABASE_URL = '\([^']*\)';.*$/\1/p" "$SRC" | head -n 1)
+          KEY=$(sed -n "s/^.*var SUPABASE_KEY = '\([^']*\)';.*$/\1/p" "$SRC" | head -n 1)
+
+          if [[ ! "$URL" =~ ^https://[a-z0-9]+\.supabase\.co$ ]]; then
+            echo "::error::$SRC 에서 SUPABASE_URL 을 읽지 못했습니다."
+            exit 1
+          fi
+          if [[ ! "$KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+            echo "::error::$SRC 에서 publishable key(SUPABASE_KEY)를 읽지 못했습니다."
+            exit 1
+          fi
+          echo "대상: $URL (publishable key 길이 ${#KEY} — 값은 출력하지 않음)"
+
+          BODY_FILE=$(mktemp)
+          ERR_FILE=$(mktemp)
+          HTTP_CODE=000
+          BODY=""
+
+          # request <label> <url> [curl 추가 옵션...] — 네트워크 오류만 짧게 3번 재시도한다.
+          request() {
+            local label="$1" target="$2"
+            shift 2
+            local rc i
+            for i in 1 2 3; do
+              : > "$BODY_FILE"
+              HTTP_CODE=$(curl -sS -m 25 -o "$BODY_FILE" -w '%{http_code}' "$target" \
+                -H "apikey: $KEY" "$@" 2>"$ERR_FILE")
+              rc=$?
+              if [[ $rc -eq 0 ]]; then break; fi
+              HTTP_CODE=000
+              echo "[$label] 네트워크 오류(curl rc=$rc) — 재시도 $i/3"
+              sleep $((i * 5))
+            done
+            BODY=$(head -c 300 "$BODY_FILE" 2>/dev/null | tr '\n\r' '  ')
+            if [[ $rc -ne 0 ]]; then
+              echo "[$label] 요청 실패: $(head -c 200 "$ERR_FILE" 2>/dev/null)"
+            fi
+            return 0
+          }
+
+          FAIL=0
+          DB_OK=0
+
+          # 1) 실제 DB 쿼리(Data API). keep_alive 테이블이 아직 없으면 404 PGRST205 로 끝나고
+          #    PostgREST 메모리 캐시에서만 답하므로 DB 활동은 아니다(아래 안내 출력).
+          request "데이터 API keep_alive" "$URL/rest/v1/keep_alive?select=id&limit=1" \
+            -H "Authorization: Bearer $KEY"
+          echo "[데이터 API /rest/v1/keep_alive] HTTP $HTTP_CODE · $BODY"
+          case "$HTTP_CODE" in
+            200)
+              DB_OK=1
+              ;;
+            404)
+              if [[ "$BODY" == *PGRST205* ]]; then
+                echo "  → keep_alive 테이블 없음: 이번 실행은 DB 쿼리 없이 진행합니다."
+              else
+                echo "::error::예상 밖의 404 응답입니다."; FAIL=1
+              fi
+              ;;
+            *)
+              echo "::error::데이터 API 응답이 예상(200 또는 404 PGRST205)과 다릅니다."; FAIL=1
+              ;;
+          esac
+
+          # 2) Data API 루트. publishable key 로는 2026년 정책상 401 "Secret API key required" 가 정상이고,
+          #    예전처럼 열려 있으면 200 이다. 둘 다 아니면 실패(프로젝트 정지·키 변경 등).
+          request "REST 루트" "$URL/rest/v1/" -H "Authorization: Bearer $KEY"
+          echo "[REST 루트 /rest/v1/] HTTP $HTTP_CODE · $BODY"
+          case "$HTTP_CODE" in
+            200)
+              ;;
+            401)
+              if [[ "$BODY" == *"Secret API key required"* ]]; then
+                echo "  → publishable key 로는 루트 스펙이 막힌 정상 응답(게이트웨이 살아 있음)."
+              else
+                echo "::error::401 이지만 예상한 키 정책 응답이 아닙니다(키 변경?): $BODY"; FAIL=1
+              fi
+              ;;
+            *)
+              echo "::error::REST 루트 응답이 예상(200 또는 401 Secret API key required)과 다릅니다."; FAIL=1
+              ;;
+          esac
+
+          # 3) Auth health — 프로젝트가 정지되지 않고 응답하는지 확인한다.
+          request "Auth health" "$URL/auth/v1/health"
+          echo "[Auth health /auth/v1/health] HTTP $HTTP_CODE · $BODY"
+          if [[ "$HTTP_CODE" != "200" || "$BODY" != *version* ]]; then
+            echo "::error::Auth health 가 200(GoTrue) 이 아닙니다 — 프로젝트 정지 여부를 대시보드에서 확인하세요."; FAIL=1
+          fi
+
+          echo "---- 결과 ----"
+          echo "DB 쿼리(keep_alive): $([[ $DB_OK -eq 1 ]] && echo 성공 || echo 없음)"
+          echo "실패 항목: $FAIL"
+          if [[ $FAIL -ne 0 ]]; then
+            exit 1
+          fi
+          if [[ $DB_OK -ne 1 ]]; then
+            echo "::notice::이번 실행은 /auth/v1/health·REST 핑만 있고 실제 DB 쿼리는 없었습니다. keep_alive 테이블을 만들면 다음 실행부터 Data API 로 한 행을 읽어 DB 활동이 남습니다."
+          fi
+          echo "OK"
