@@ -6,6 +6,10 @@
 
 <!-- WORKLOG_LATEST -->
 
+### 2026-12-27 09:46 · c0c63e5 · PARK
+ci: add supabase keepalive workflow for Science Brawl
+- `.github/workflows/supabase-keepalive.yml`
+
 ### 2026-12-26 22:37 · 9f6cfc3 · CHANEWW
 젤리톡 자동화 규칙: 유튜브 썸네일 v3-b 규격·예약 공개 기준 07:00 KST 반영
 - `jellytalk/index.html`
@@ -408,9 +412,4 @@ desk: 자동화 규칙 담당별 설정에서 영어 이름 제거
 ### 2026-12-13 20:22 · 7d7fef8 · PARK
 desk: 자동화 규칙에 맥북 예약 깨우기 영상 제작 방식 반영
 - `desk/index.html`
-- `desk/sw.js`
-
-### 2026-12-13 18:58 · 0c04c3b · PARK
-desk: 탭바 4칸 가로 배치
-- `desk/styles.css`
 - `desk/sw.js`
